@@ -13,7 +13,7 @@ rm -rf $root
 install -Dm755 "${CARGO_TARGET_DIR:-target}/release/tinyasr-dictate" $root/usr/bin/tinyasr-dictate
 install -Dm644 packaging/linux/tinyasr-dictate.desktop -t $root/usr/share/applications
 install -Dm644 res/icon.png $root/usr/share/icons/hicolor/256x256/apps/tinyasr-dictate.png
-install -Dm644 THIRD_PARTY_LICENSES.txt -t $root/usr/share/doc/tinyasr-dictate
+install -Dm644 LICENSE THIRD_PARTY_LICENSES.txt -t $root/usr/share/doc/tinyasr-dictate
 tar -C $root --owner=0 --group=0 -czf dist/tinyasr-dictate-linux-x86_64.tar.gz usr
 
 if command -v dpkg-deb >/dev/null; then

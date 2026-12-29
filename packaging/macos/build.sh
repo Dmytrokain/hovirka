@@ -20,7 +20,7 @@ done
 iconutil -c icns -o "$app/Contents/Resources/app.icns" dist/icon.iconset
 rm -r dist/icon.iconset
 sed "s/VERSION/$version/" packaging/macos/Info.plist > "$app/Contents/Info.plist"
-cp THIRD_PARTY_LICENSES.txt "$app/Contents/Resources/"
+cp LICENSE THIRD_PARTY_LICENSES.txt "$app/Contents/Resources/"
 if [ -n "${SIGN:-}" ]; then
     codesign --force --options runtime --entitlements packaging/macos/entitlements.plist --sign "$SIGN" "$app"
 else

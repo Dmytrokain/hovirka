@@ -28,7 +28,7 @@ Hold a key, speak, release: your words are typed wherever the cursor is, in any 
 
 - **Private.** Your voice never leaves the computer, and dictation works on a plane too.
 - **Free, without limits.** No account, subscription, or number of words per week.
-- **Light.** A language is a 30 to 40 MB download and takes roughly 100 MB of memory. An ordinary processor is enough.
+- **Native and light.** It is one compiled program written in Rust that talks to each system directly, with no browser, Electron or Python inside. On Windows, with English and Ukrainian ready, it takes about 65 to 85 MB of memory, and about 105 MB while you dictate. Between dictations it uses no processor time. Each further language file adds about 50 MB of memory and a 30 to 40 MB download.
 - **Many languages, small ones too.** 94 languages and variants, with punctuation and capital letters.
 
 ### Compared with other kinds of dictation
@@ -111,7 +111,7 @@ tinyasr recognizes one language at a time and never guesses it. It does come wit
 - **Speed.** Detection has to hear some speech before recognition can start, which delays both the live words and the final text.
 - **Accuracy.** A short phrase often isn't enough to tell similar languages apart, and a wrong guess ruins all of it.
 
-A key per language costs no time and can't guess wrong. All chosen models stay in memory, so switching languages is instant; each takes roughly 100 MB.
+A key per language costs no time and can't guess wrong. All chosen models stay in memory, so switching languages is instant; each file takes about 50 MB.
 
 The models are in 37 files, some with several languages. `src/langs.rs` lists 94 languages and variants, such as Serbian in two scripts or regional Arabic, with each file's size and SHA-256. Languages in the same file share one download and one model in memory. English is in several files, so it uses the one another chosen language needs anyway. A download that doesn't match its checksum is thrown away.
 
@@ -199,4 +199,10 @@ With [Rust](https://rustup.rs):
 | macOS | `packaging/macos/build.sh` | Xcode command line tools |
 | Linux | `packaging/linux/build.sh` | C compiler, pkg-config, ALSA headers |
 
-For the app alone, `cargo run --release`. For a new version, change it in `Cargo.toml` and `res/app.rc`. The licenses of what's included are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+For the app alone, `cargo run --release`. For a new version, change it in `Cargo.toml` and `res/app.rc`.
+
+## License
+
+Copyright 2026 Dmytrokain. [Apache License 2.0](LICENSE), the same as tinyasr: you may use, change and share this app, also commercially, as long as you keep the license and copyright notices and say what you changed.
+
+What's included from others keeps its own licenses, listed in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
