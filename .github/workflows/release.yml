@@ -51,7 +51,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/TinyASR-Dictate-Setup.exe
+          path: dist/Hovirka-Setup.exe
           if-no-files-found: error
 
   linux:
@@ -67,8 +67,8 @@ jobs:
         with:
           name: linux
           path: |
-            dist/tinyasr-dictate-linux-x86_64.tar.gz
-            dist/tinyasr-dictate_amd64.deb
+            dist/hovirka-linux-x86_64.tar.gz
+            dist/hovirka_amd64.deb
           if-no-files-found: error
 
   publish:
@@ -100,7 +100,7 @@ jobs:
           security import "$RUNNER_TEMP/cert.p12" -k "$k" -P "$PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$k" >/dev/null
           security list-keychains -d user -s "$k" $(security list-keychains -d user | tr -d '"')
-          security find-certificate -c "TinyASR Dictate Local Signing" -p "$k" > "$RUNNER_TEMP/cert.pem"
+          security find-certificate -p "$k" > "$RUNNER_TEMP/cert.pem"
           sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/cert.pem"
           rm "$RUNNER_TEMP/cert.p12"
       - name: Build
@@ -120,5 +120,5 @@ jobs:
         run: |
           [ -n "$ED_KEY" ] || { echo "The SPARKLE_ED_KEY secret is missing." >&2; exit 1; }
           printf '%s' "$ED_KEY" > "$RUNNER_TEMP/ed.key"
-          SPARKLE_KEY_FILE="$RUNNER_TEMP/ed.key" packaging/release.sh --publish dist/TinyASR-Dictate-Setup.exe
+          SPARKLE_KEY_FILE="$RUNNER_TEMP/ed.key" packaging/release.sh --publish dist/Hovirka-Setup.exe
           rm "$RUNNER_TEMP/ed.key"
