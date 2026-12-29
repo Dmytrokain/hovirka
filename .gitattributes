@@ -1,0 +1,4 @@
+*.tzf binary
+*.onnx binary
+*.ico binary
+vendor/** -text linguist-vendored

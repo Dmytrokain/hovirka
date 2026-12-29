@@ -1,0 +1,4 @@
+/target/
+/dist/
+# A built copy to run from the project folder
+/tinyasr-dictate.exe
