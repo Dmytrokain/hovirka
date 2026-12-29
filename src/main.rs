@@ -7,6 +7,7 @@ mod controller;
 mod keys;
 mod langs;
 mod models;
+mod pill;
 mod platform;
 mod recog;
 mod settings;

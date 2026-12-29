@@ -1,5 +1,6 @@
 //! Microphone capture and conversion to the 16 kHz mono audio tinyasr needs.
 
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
@@ -20,6 +21,19 @@ pub enum Cmd {
 const MIN_HOLD: Duration = Duration::from_millis(300);
 /// Keep listening briefly after release, so the last word isn't clipped.
 const TAIL: Duration = Duration::from_millis(150);
+
+static LEVEL: AtomicU32 = AtomicU32::new(0);
+
+/// How loud the voice is right now, 0 to 1, for the label.
+pub fn level() -> f32 {
+    let rms = f32::from_bits(LEVEL.load(Relaxed));
+    ((20.0 * rms.max(1e-6).log10() + 52.0) / 36.0).clamp(0.0, 1.0)
+}
+
+/// From the size of the sound waves (root mean square).
+pub fn set_level(rms: f32) {
+    LEVEL.store(rms.to_bits(), Relaxed);
+}
 
 /// Runs on its own thread. The microphone is open only while a key is held.
 pub fn run(rx: Receiver<Cmd>, jobs: Sender<Job>) {
@@ -71,6 +85,7 @@ pub fn open(jobs: Sender<Job>, lang: String) -> Result<cpal::Stream, String> {
     let dev = microphone().ok_or("none found")?;
     let cfg = dev.default_input_config().map_err(|e| e.to_string())?;
     _ = jobs.send(Job::Begin(lang));
+    set_level(0.0);
     let s = match cfg.sample_format() {
         SampleFormat::F32 => build::<f32>(&dev, &cfg, jobs.clone()),
         SampleFormat::I16 => build::<i16>(&dev, &cfg, jobs.clone()),
@@ -94,6 +109,7 @@ where
         cfg.config(),
         move |data: &[T], _: &_| {
             let mono: Vec<f32> = data.chunks_exact(ch).map(|f| f.iter().map(|&s| f32::from_sample(s)).sum::<f32>() / ch as f32).collect();
+            set_level((mono.iter().map(|s| s * s).sum::<f32>() / mono.len().max(1) as f32).sqrt());
             _ = jobs.send(Job::Audio(rs.push(&mono)));
         },
         |e| eprintln!("audio stream: {e}"),

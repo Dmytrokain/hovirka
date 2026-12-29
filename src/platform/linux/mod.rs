@@ -19,7 +19,6 @@ use x11rb::rust_connection::RustConnection;
 use super::{APP, single};
 use crate::keys::HOTKEYS;
 use crate::{controller, settings};
-pub use label::{hide_label, show_label};
 pub use single::quit_running;
 pub use typing::type_text;
 
@@ -54,7 +53,6 @@ fn watch(first_run: bool) -> Any<()> {
     let mask = XIEventMask::RAW_KEY_PRESS | XIEventMask::RAW_KEY_RELEASE;
     conn.xinput_xi_select_events(root, &[EventMask { deviceid: Device::ALL_MASTER.into(), mask: vec![mask] }])?.check()?;
 
-    label::start();
     controller::start();
     hotkeys_changed();
     tray::start();
@@ -88,6 +86,10 @@ pub fn hotkeys_changed() {
 }
 
 pub fn hotkey_pressed() {}
+
+pub fn label() -> Result<label::Label, String> {
+    label::Label::new().map_err(|e| e.to_string())
+}
 
 pub fn is_down(code: u32) -> Option<bool> {
     let keys = X.get()?.0.query_keymap().ok()?.reply().ok()?.keys;

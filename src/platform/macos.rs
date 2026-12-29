@@ -5,8 +5,9 @@ use std::cell::OnceCell;
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::process::Command;
-use std::ptr::{NonNull, null_mut};
+use std::ptr::{NonNull, null, null_mut};
 use std::sync::atomic::{AtomicPtr, Ordering::Relaxed};
+use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use dispatch2::DispatchQueue;
@@ -15,13 +16,15 @@ use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AnyThread, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::*;
 use objc2_application_services::{AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt};
-use objc2_core_foundation::{CFBoolean, CFDictionary, CFMachPort, CFRunLoop, kCFRunLoopCommonModes};
+use objc2_core_foundation::{CFBoolean, CFData, CFDictionary, CFMachPort, CFRetained, CFRunLoop, kCFRunLoopCommonModes};
 use objc2_core_graphics::*;
-use objc2_quartz_core as _;
+use objc2_quartz_core::CATransaction;
 use objc2_foundation::{NSData, NSLocale, NSPoint, NSRect, NSSize, NSString};
 
+use super::text::Text;
 use super::{APP, single};
 use crate::controller;
+use crate::pill::{Frame, Mask, Place, Screen};
 pub use single::quit_running;
 
 /// Marks our own simulated key presses, so the event tap ignores them.
@@ -32,7 +35,6 @@ pub const UI_FONTS: (&str, &str) = ("/System/Library/Fonts/SFNS.ttf", "/System/L
 
 struct Ui {
     panel: Retained<NSPanel>,
-    text: Retained<NSTextField>,
     // Kept alive.
     _status: Retained<NSStatusItem>,
     _menu: Retained<Menu>,
@@ -95,7 +97,7 @@ fn listen(ask: bool) -> bool {
         let source = CFMachPort::new_run_loop_source(None, Some(&tap), 0);
         CFRunLoop::main().unwrap().add_source(source.as_deref(), kCFRunLoopCommonModes);
         CGEvent::tap_enable(&tap, true);
-        TAP.store(objc2_core_foundation::CFRetained::into_raw(tap).as_ptr(), Relaxed);
+        TAP.store(CFRetained::into_raw(tap).as_ptr(), Relaxed);
     }
     true
 }
@@ -249,16 +251,13 @@ impl Ui {
         panel.setLevel(NSStatusWindowLevel);
         panel.setOpaque(false);
         panel.setBackgroundColor(Some(&NSColor::clearColor()));
+        panel.setHasShadow(false);
         panel.setIgnoresMouseEvents(true);
         panel.setHidesOnDeactivate(false);
         panel.setCollectionBehavior(NSWindowCollectionBehavior::CanJoinAllSpaces | NSWindowCollectionBehavior::FullScreenAuxiliary);
 
-        let text = NSTextField::wrappingLabelWithString(&NSString::new(), mtm);
-        text.setTextColor(Some(&NSColor::whiteColor()));
-        text.setFont(Some(&NSFont::systemFontOfSize(15.0)));
         if let Some(view) = panel.contentView() {
             view.setWantsLayer(true);
-            view.addSubview(&text);
         }
 
         let menu = Menu::new(mtm);
@@ -276,48 +275,83 @@ impl Ui {
         m.setAutoenablesItems(true);
         m.setDelegate(Some(ProtocolObject::from_ref(&*menu)));
         status.setMenu(Some(&m));
-        Ui { panel, text, _status: status, _menu: menu }
+        Ui { panel, _status: status, _menu: menu }
     }
 
-    fn show(&self, mtm: MainThreadMarker, label: &str) {
-        const PAD: (f64, f64) = (18.0, 9.0);
-        const MAX_LINES: f64 = 3.0;
+    /// Shows a picture with `scale` pixels per point.
+    fn show(&self, mtm: MainThreadMarker, f: &Frame, scale: f64) {
         let Some(screen) = NSScreen::mainScreen(mtm) else { return };
         let area = screen.visibleFrame();
-        let width = 700f64.min(area.size.width * 0.9);
-        let measure = |s: &str| {
-            self.text.setStringValue(&NSString::from_str(s));
-            self.text.sizeThatFits(NSSize::new(width, 10_000.0))
-        };
-        // Long text loses its beginning.
-        let line = measure("X").height;
-        let mut size = measure(label);
-        let words: Vec<&str> = label.split_whitespace().collect();
-        let mut skip = 1;
-        while size.height > line * (MAX_LINES + 0.5) && skip + 1 < words.len() {
-            skip += 1;
-            size = measure(&format!("●  …{}", words[skip..].join(" ")));
+        let (w, h) = (f.w as f64 / scale, f.h as f64 / scale);
+        let at = NSPoint::new(area.origin.x + (area.size.width - w) / 2.0, area.origin.y + 40.0 + (f.lift as f64 - f.margin as f64) / scale);
+        let Some(layer) = self.panel.contentView().and_then(|v| v.layer()) else { return };
+        let Some(image) = image(f) else { return };
+        // Without this, macOS would fade from each picture to the next.
+        CATransaction::begin();
+        CATransaction::setDisableActions(true);
+        self.panel.setFrame_display(NSRect::new(at, NSSize::new(w, h)), false);
+        layer.setContentsScale(scale);
+        unsafe { layer.setContents(Some(image.as_ref())) };
+        CATransaction::commit();
+        if !self.panel.isVisible() {
+            self.panel.orderFrontRegardless();
         }
-        let (w, h) = (size.width.ceil() + 2.0 * PAD.0, size.height.ceil() + 2.0 * PAD.1);
-        let at = NSPoint::new(area.origin.x + (area.size.width - w) / 2.0, area.origin.y + 40.0);
-        self.panel.setFrame_display(NSRect::new(at, NSSize::new(w, h)), true);
-        self.text.setFrame(NSRect::new(NSPoint::new(PAD.0, PAD.1), NSSize::new(size.width.ceil(), size.height.ceil())));
-        if let Some(layer) = self.panel.contentView().and_then(|v| v.layer()) {
-            let color = NSColor::colorWithSRGBRed_green_blue_alpha(0.125, 0.125, 0.157, 0.92).CGColor();
-            layer.setBackgroundColor(Some(&color));
-            layer.setCornerRadius(line / 2.0 + PAD.1);
-        }
-        self.panel.orderFrontRegardless();
     }
 }
 
-pub fn show_label(text: &str) {
-    let text = text.to_string();
-    on_main(move |mtm| UI.with(|u| _ = u.get().map(|u| u.show(mtm, &text))));
+fn image(f: &Frame) -> Option<CFRetained<CGImage>> {
+    let data = CFData::from_bytes(&f.pixels);
+    let provider = CGDataProvider::with_cf_data(Some(&data))?;
+    let space = CGColorSpace::new_device_rgb()?;
+    let info = CGBitmapInfo(CGImageAlphaInfo::PremultipliedFirst.0 | CGBitmapInfo::ByteOrder32Little.0);
+    unsafe { CGImage::new(f.w, f.h, 8, 32, f.w * 4, Some(&space), info, Some(&provider), null(), false, CGColorRenderingIntent::RenderingIntentDefault) }
 }
 
-pub fn hide_label() {
-    on_main(|_| UI.with(|u| _ = u.get().map(|u| u.panel.orderOut(None))));
+/// Puts the label on screen, by way of the main thread.
+pub struct Label {
+    text: Text,
+    /// Pixels per point.
+    scale: f64,
+}
+
+pub fn label() -> Result<Label, String> {
+    Ok(Label { text: Text::new(), scale: 1.0 })
+}
+
+impl Screen for Label {
+    const FPS: u32 = 60;
+
+    fn place(&mut self) -> Place {
+        let (tx, rx) = channel();
+        on_main(move |mtm| _ = tx.send(NSScreen::mainScreen(mtm).map(|s| (s.backingScaleFactor(), s.visibleFrame().size.width))));
+        let (scale, width) = rx.recv().ok().flatten().unwrap_or((1.0, 1000.0));
+        self.scale = scale;
+        Place { scale: scale as f32, width: (width * scale) as f32, glass: true }
+    }
+
+    fn lines(&mut self, text: &str, width: f32, scale: f32) -> usize {
+        self.text.lines(text, width, scale)
+    }
+
+    fn text(&mut self, text: &str, width: f32, scale: f32) -> Mask {
+        self.text.draw(text, width, scale)
+    }
+
+    fn show(&mut self, f: &Frame) {
+        let f = Frame { pixels: f.pixels.clone(), ..*f };
+        let scale = self.scale;
+        // Waits, so that pictures can't pile up when the main thread is busy.
+        let (tx, rx) = channel();
+        on_main(move |mtm| {
+            UI.with(|u| _ = u.get().map(|u| u.show(mtm, &f, scale)));
+            _ = tx.send(());
+        });
+        _ = rx.recv();
+    }
+
+    fn hide(&mut self) {
+        on_main(|_| UI.with(|u| _ = u.get().map(|u| u.panel.orderOut(None))));
+    }
 }
 
 pub fn message(text: &str) {

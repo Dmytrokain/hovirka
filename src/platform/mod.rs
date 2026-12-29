@@ -5,7 +5,7 @@
 //! - `type_text`: types into the focused program. `is_down`: whether a hotkey is down, if the system can tell.
 //! - `hotkeys_changed`: other hotkeys were chosen.
 //! - `hotkey_pressed`: called at the start of a dictation, for anything the system needs then.
-//! - `show_label`, `hide_label`: the label near the bottom of the screen. Called from any thread.
+//! - `label`: the `pill::Screen` that puts the label on screen. Called on the label's thread.
 //! - `message`: a message box. `show_settings_window`: brings the settings window to the front.
 //! - `autostart`, `set_autostart`: starting when the user signs in.
 //! - `UI_FONTS`: font files for the settings window; without them it uses its own.
@@ -28,6 +28,8 @@ pub use linux::*;
 
 #[cfg(unix)]
 mod single;
+#[cfg(unix)]
+mod text;
 
 pub const APP: &str = "TinyASR Dictate";
 pub const SETTINGS_TITLE: &str = "TinyASR Dictate Settings";

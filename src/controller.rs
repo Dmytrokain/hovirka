@@ -1,6 +1,7 @@
 //! What happens when: the same on every system. The system's part is in `platform`.
 //!
 //! Threads: the platform's main thread sees the keys and has the windows; `controller` decides what to show;
+//! `pill` draws the label;
 //! `audio` has the microphone; `recog` recognizes speech and types the text.
 
 use std::process::Child;
@@ -11,6 +12,7 @@ use std::time::{Duration, Instant};
 use crate::audio::{self, Cmd};
 use crate::keys::{Action, HOTKEYS, Keys};
 use crate::recog::{self, Job, Outcome};
+use crate::pill::{self, Mood};
 use crate::{langs, platform, settings};
 
 /// Nothing shows before this, so ordinary shortcuts don't make it flash.
@@ -36,6 +38,7 @@ pub fn start() {
     let (job_tx, job_rx) = channel();
     _ = MESSAGES.set(tx.clone());
     KEYS.lock().unwrap().binds = settings::get().binds;
+    pill::start(platform::label);
     let jobs = job_tx.clone();
     std::thread::spawn(move || audio::run(audio_rx, jobs));
     std::thread::spawn(move || {
@@ -132,22 +135,25 @@ struct Label {
 }
 
 impl Label {
-    fn show(&mut self, text: &str) {
+    fn show(&mut self, mood: Mood, text: &str) {
         self.visible = true;
         self.hide_at = None;
-        platform::show_label(text);
+        pill::show(mood, text);
     }
 
     fn hide(&mut self) {
         self.visible = false;
         self.hide_at = None;
-        platform::hide_label();
+        pill::hide();
     }
 
     fn show_listening(&mut self) {
         if let Some((lang, _)) = &self.listening {
-            let text = if self.live.is_empty() { format!("●  Listening: {}", langs::name(lang).unwrap_or("?")) } else { format!("●  {}", self.live) };
-            self.show(&text);
+            if self.live.is_empty() {
+                self.show(Mood::Listening, &format!("Listening · {}", langs::name(lang).unwrap_or("?")));
+            } else {
+                self.show(Mood::Live, &self.live.clone());
+            }
         }
     }
 }
@@ -176,7 +182,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 if !label.visible {
                     label.hide();
                 } else if label.live.is_empty() {
-                    label.show("Transcribing…");
+                    label.show(Mood::Working, "Transcribing…");
                 } // else leave the live text up until the final text is typed
             }
             Ok(Msg::Key(Action::Cancel, _)) => {
@@ -192,7 +198,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 }
             }
             Ok(Msg::Outcome(Outcome::Problem(p))) => {
-                label.show(&p);
+                label.show(Mood::Problem, &p);
                 label.hide_at = Some(Instant::now() + PROBLEM_FOR);
             }
             Ok(Msg::Outcome(Outcome::Text(..) | Outcome::Cancelled)) => {

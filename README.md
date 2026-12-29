@@ -34,7 +34,9 @@ Choose any number of languages, each with its own key. To begin with there is En
 | Windows, Linux | Right Ctrl | Right Alt | Menu, Insert, Scroll Lock, F1 to F12 |
 | macOS | Right Option | Right Command | Right Control, F1 to F12 |
 
-- The words show near the bottom of the screen while you speak, and may still change. What gets typed is a more accurate second pass.
+<p align="center"><img src="docs/label.png" width="700" alt="The label: a dark pill with a glowing edge, bars that follow the voice, and the words so far"></p>
+
+- The words show near the bottom of the screen while you speak, and may still change. The bars beside them move with your voice, so you can see that the microphone hears you. What gets typed is a more accurate second pass.
 - Pressing another key while holding cancels, so shortcuts and AltGr characters keep working.
 - The tray or menu bar icon has the settings and the last text. Starting the app again also opens the settings.
 
@@ -72,7 +74,7 @@ The models are in 37 files, some with several languages. `src/langs.rs` lists 94
 | [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) | Finding where there is speech. Part of the program (2 MB). |
 | [cpal](https://github.com/RustAudio/cpal) | The microphone on every system |
 | [egui / eframe](https://github.com/emilk/egui) | The settings window |
-| windows-sys, objc2, x11rb, ksni, cosmic-text | Calling each system, and drawing the label on Linux |
+| windows-sys, objc2, x11rb, ksni, cosmic-text | Calling each system, and the label's text on Linux and macOS |
 
 tinyasr is a library: it turns audio samples into words, and has no program for the desktop. **Added here:** hold-to-talk keys, microphone capture and resampling, running both passes together, typing into other programs, the live label, the tray icon, settings, model downloads, and the installers.
 
@@ -85,13 +87,14 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 | `src/controller.rs` | What happens when, the same on every system |
 | `src/keys.rs` | Hold-to-talk logic and the available hotkeys |
 | `src/audio.rs` | Microphone and resampling |
+| `src/pill.rs` | Drawing and animating the label, the same on every system |
 | `src/recog.rs` | Loading models, the live pass and the final pass |
 | `src/langs.rs`, `src/models.rs` | The list of languages; downloading and checking models |
 | `src/settings.rs`, `src/settings_window.rs` | The settings file and its window |
 | `src/platform/` | Everything that differs between systems |
 | `src/cli.rs` | Checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
 
-Keys, microphone, recognition and display each have their own thread, so none holds up another. The settings window is a separate process: it saves a file, and the running app notices. That keeps the part that is always running small, and a problem in the window can't stop dictation.
+Keys, microphone, recognition and the label each have their own thread, so none holds up another. The label is redrawn 60 times a second (30 on Linux), only while it is visible. The settings window is a separate process: it saves a file, and the running app notices. That keeps the part that is always running small, and a problem in the window can't stop dictation.
 
 ### What is done differently on each system
 
@@ -100,7 +103,7 @@ Keys, microphone, recognition and display each have their own thread, so none ho
 | Seeing the keys | Low-level keyboard hook | Event tap | XInput 2 raw events |
 | Hiding F-keys from other programs | The hook swallows them | The tap swallows them | Key grab |
 | Typing | `SendInput` with Unicode | `CGEvent` with Unicode | XTEST |
-| Label | Win32 window | AppKit panel | X window, text by cosmic-text |
+| Showing the label | Layered Win32 window | AppKit panel | X window; see-through if the desktop has a compositor |
 | Icon | Notification area | Menu bar | StatusNotifierItem |
 | Start at sign-in | `Run` registry value | LaunchAgent | Autostart `.desktop` file |
 | Only one copy | Mutex | Socket | Socket |

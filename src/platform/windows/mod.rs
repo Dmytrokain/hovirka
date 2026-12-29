@@ -9,8 +9,7 @@ use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::ptr::{null, null_mut};
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
@@ -29,15 +28,11 @@ use win::w;
 const CLASS: &str = "tinyasr-dictate";
 
 const WM_TRAY: u32 = WM_APP + 1;
-/// Show `LABEL`, or hide if there is none.
-const WM_LABEL: u32 = WM_APP + 2;
 const WM_SETTINGS: u32 = WM_APP + 5;
 
 /// Regular and bold, for the settings window.
 pub const UI_FONTS: (&str, &str) = (r"C:\Windows\Fonts\segoeui.ttf", r"C:\Windows\Fonts\seguisb.ttf");
 
-static WINDOW: AtomicUsize = AtomicUsize::new(0);
-static LABEL: Mutex<Option<String>> = Mutex::new(None);
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
 
 pub fn run(first_run: bool) -> Result<(), String> {
@@ -60,12 +55,10 @@ pub fn run(first_run: bool) -> Result<(), String> {
         wc.lpszClassName = class.as_ptr();
         wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
         RegisterClassW(&wc);
-        let hwnd = CreateWindowExW(overlay::EX_STYLE, class.as_ptr(), w(APP).as_ptr(), WS_POPUP, 0, 0, 10, 10, null_mut(), null_mut(), inst, null());
+        let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, class.as_ptr(), w(APP).as_ptr(), WS_POPUP, 0, 0, 10, 10, null_mut(), null_mut(), inst, null());
         if hwnd.is_null() {
             return Err("Could not create the window.".into());
         }
-        SetLayeredWindowAttributes(hwnd, 0, 235, LWA_ALPHA);
-        WINDOW.store(hwnd as usize, Relaxed);
         TASKBAR_CREATED.store(RegisterWindowMessageW(w("TaskbarCreated").as_ptr()), Relaxed);
 
         controller::start();
@@ -110,14 +103,6 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     unsafe {
         match msg {
-            WM_LABEL => {
-                let label = LABEL.lock().unwrap().clone();
-                match label {
-                    Some(text) => overlay::show(hwnd, &text),
-                    None => _ = ShowWindow(hwnd, SW_HIDE),
-                }
-            }
-            WM_PAINT => overlay::paint(hwnd),
             WM_SETTINGS => controller::open_settings(),
             WM_TRAY if lp as u32 == WM_LBUTTONUP => controller::open_settings(),
             WM_TRAY if lp as u32 == WM_RBUTTONUP => {
@@ -194,17 +179,8 @@ pub fn is_down(code: u32) -> Option<bool> {
     Some(unsafe { GetAsyncKeyState(code as i32) } < 0)
 }
 
-fn set_label(text: Option<String>) {
-    *LABEL.lock().unwrap() = text;
-    unsafe { PostMessageW(WINDOW.load(Relaxed) as HWND, WM_LABEL, 0, 0) };
-}
-
-pub fn show_label(text: &str) {
-    set_label(Some(text.into()));
-}
-
-pub fn hide_label() {
-    set_label(None);
+pub fn label() -> Result<overlay::Overlay, String> {
+    overlay::Overlay::new()
 }
 
 pub fn message(text: &str) {
