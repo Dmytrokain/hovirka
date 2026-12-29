@@ -2,4 +2,4 @@
 /dist/
 # Models that a copy run from the project folder may use
 /models/
-/tinyasr-dictate.exe
+/hovirka.exe

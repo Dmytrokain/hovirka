@@ -1,6 +1,7 @@
 //! What differs between systems. Each one provides the same functions:
 //!
 //! - `run`: the app itself. Starts `controller`, reports keys to it, shows the tray icon, and returns on quitting.
+//! - `already_running`: whether the app itself runs.
 //! - `quit_running`: closes the running app and waits for it.
 //! - `type_text`: types into the focused program. `is_down`: whether a hotkey is down, if the system can tell.
 //! - `hotkeys_changed`: other hotkeys were chosen.
@@ -86,5 +87,46 @@ pub fn all_permitted() -> bool {
     permissions().iter().all(|p| p.access == Access::Granted)
 }
 
-pub const APP: &str = "TinyASR Dictate";
-pub const SETTINGS_TITLE: &str = "TinyASR Dictate Settings";
+pub const APP: &str = "Hovirka";
+/// The folder of the settings and the languages up to version 2.0, when the app was called TinyASR Dictate.
+const OLD_FOLDER: &str = if cfg!(target_os = "linux") { "tinyasr-dictate" } else { "TinyASR Dictate" };
+
+/// Moves the settings and the languages of a version from before the new name, once, before anything reads them.
+pub fn take_over() {
+    #[cfg(unix)]
+    single::quit(&data_dir().with_file_name(OLD_FOLDER));
+    if !already_running() {
+        take_over_folder(settings_dir());
+        take_over_folder(data_dir());
+    }
+}
+
+fn take_over_folder(new: std::path::PathBuf) {
+    let old = new.with_file_name(OLD_FOLDER);
+    if old.is_dir() && !new.exists() {
+        _ = std::fs::rename(old, new);
+    }
+}
+
+pub const SETTINGS_TITLE: &str = "Hovirka Settings";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn takes_over_the_old_folder_once() {
+        let base = std::env::temp_dir().join(format!("hovirka-test-{}", std::process::id()));
+        let (old, new) = (base.join(OLD_FOLDER), base.join("new"));
+        std::fs::create_dir_all(old.join("models")).unwrap();
+        std::fs::write(old.join("settings.ini"), "a").unwrap();
+        take_over_folder(new.clone());
+        assert!(new.join("models").is_dir() && !old.exists());
+        // Never over newer settings.
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("settings.ini"), "b").unwrap();
+        take_over_folder(new.clone());
+        assert_eq!(std::fs::read_to_string(new.join("settings.ini")).unwrap(), "a");
+        std::fs::remove_dir_all(base).unwrap();
+    }
+}

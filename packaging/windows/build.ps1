@@ -1,4 +1,4 @@
-# Tests and builds the app, then the installer: dist\TinyASR-Dictate-Setup.exe
+# Tests and builds the app, then the installer: dist\Hovirka-Setup.exe
 # Needs Rust with the MSVC build tools, and Inno Setup 7 (https://jrsoftware.org/isdl.php).
 param([string]$Iscc)
 $ErrorActionPreference = 'Stop'
@@ -29,4 +29,4 @@ if (-not (Test-Path "$ws\WinSparkle.dll")) {
 }
 & $Iscc /Qp packaging\windows\setup.iss
 if ($LASTEXITCODE) { throw 'The installer could not be built.' }
-Get-Item dist\TinyASR-Dictate-Setup.exe
+Get-Item dist\Hovirka-Setup.exe

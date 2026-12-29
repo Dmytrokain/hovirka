@@ -1,4 +1,4 @@
-TinyASR Dictate includes the following third-party software.
+Hovirka includes the following third-party software.
 
 ================================================================================
 tinyasr and its speech models (Apache-2.0)

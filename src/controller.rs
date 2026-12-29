@@ -143,9 +143,9 @@ pub fn toggle_panel() {
         Ok(e) => std::process::Command::new(e),
         Err(e) => return platform::message(&format!("Can't open the panel: {e}")),
     };
-    c.arg("--panel").env("TINYASR_LAST_TEXT", last_text());
+    c.arg("--panel").env("HOVIRKA_LAST_TEXT", last_text());
     if paused() {
-        c.env("TINYASR_PAUSED", "1");
+        c.env("HOVIRKA_PAUSED", "1");
     }
     match c.spawn() {
         Ok(child) => *p = Some(child),

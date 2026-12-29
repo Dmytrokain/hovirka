@@ -12,7 +12,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
 use super::win::w;
 
 /// The feed of the latest release on GitHub.
-const FEED: &CStr = c"https://github.com/Dmytrokain/tinyasr-dictate/releases/latest/download/appcast-windows.xml";
+const FEED: &CStr = c"https://github.com/Dmytrokain/hovirka/releases/latest/download/appcast-windows.xml";
 /// Checks that an update was made by us; the same key as on macOS.
 const KEY: &CStr = c"hNB+q1NOg34dR0b0y3m1OR0opfaEYulG1HzzkV6Wz0I=";
 const DAY: c_int = 24 * 60 * 60;

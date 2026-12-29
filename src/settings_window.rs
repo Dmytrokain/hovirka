@@ -29,10 +29,10 @@ pub fn run(mode: Mode) -> Result<(), String> {
         Mode::Setup => [600.0, 580.0],
         Mode::Panel => [PANEL_WIDTH, 360.0],
     };
-    let mut viewport = egui::ViewportBuilder::default().with_inner_size(size).with_resizable(false).with_maximize_button(false).with_icon(icon).with_app_id("tinyasr-dictate");
+    let mut viewport = egui::ViewportBuilder::default().with_inner_size(size).with_resizable(false).with_maximize_button(false).with_icon(icon).with_app_id("hovirka");
     if mode == Mode::Panel {
         // Like the system's own flyouts: no frame, above the others, gone when you click elsewhere.
-        viewport = viewport.with_decorations(false).with_always_on_top().with_taskbar(false).with_title("TinyASR Dictate");
+        viewport = viewport.with_decorations(false).with_always_on_top().with_taskbar(false).with_title("Hovirka");
     } else {
         viewport = viewport.with_title(SETTINGS_TITLE);
     }
@@ -352,8 +352,8 @@ impl Window {
             checked: Instant::now(),
             step,
             try_text: String::new(),
-            last: std::env::var("TINYASR_LAST_TEXT").unwrap_or_default(),
-            paused: std::env::var_os("TINYASR_PAUSED").is_some(),
+            last: std::env::var("HOVIRKA_LAST_TEXT").unwrap_or_default(),
+            paused: std::env::var_os("HOVIRKA_PAUSED").is_some(),
             frames: 0,
             was_focused: false,
         }
@@ -683,7 +683,7 @@ impl Window {
                 if self.try_text.trim().is_empty() {
                     quiet(ui, "You can change keys and languages later in the settings.");
                 } else {
-                    ui.label(RichText::new("It works. TinyASR Dictate stays in the tray.").color(c.good));
+                    ui.label(RichText::new("It works. Hovirka stays in the tray.").color(c.good));
                 }
                 true
             }
@@ -714,7 +714,7 @@ impl Window {
             mark(ui, 32.0);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(RichText::new("TinyASR Dictate").family(bold()));
+                ui.label(RichText::new("Hovirka").family(bold()));
                 let (text, color) = if !ready {
                     ("Finish setting up to start", c.quiet)
                 } else if self.paused {
@@ -775,7 +775,7 @@ impl Window {
         ui.add_space(4.0);
         line(ui);
         ui.add_space(2.0);
-        for (title, tell) in [("Settings…", Some(platform::Tell::Settings)), ("Quit TinyASR Dictate", None)] {
+        for (title, tell) in [("Settings…", Some(platform::Tell::Settings)), ("Quit Hovirka", None)] {
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
             if resp.hovered() {
                 ui.painter().rect_filled(r, 5.0, c.hover);

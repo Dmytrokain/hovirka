@@ -19,7 +19,7 @@ use x11rb::rust_connection::RustConnection;
 use super::{APP, single};
 use crate::keys::HOTKEYS;
 use crate::{controller, settings};
-pub use single::quit_running;
+pub use single::{already_running, quit_running};
 pub use typing::type_text;
 
 /// The connection that watches the keys.
@@ -112,7 +112,7 @@ pub fn show_settings_window() {}
 
 fn folder(var: &str, home: &str) -> PathBuf {
     let base = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute());
-    base.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(home)).join("tinyasr-dictate")
+    base.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(home)).join("hovirka")
 }
 
 pub fn settings_dir() -> PathBuf {
@@ -132,7 +132,7 @@ pub fn curl() -> Command {
 }
 
 fn autostart_file() -> PathBuf {
-    settings_dir().parent().unwrap().join("autostart/tinyasr-dictate.desktop")
+    settings_dir().parent().unwrap().join("autostart/hovirka.desktop")
 }
 
 pub fn autostart() -> bool {
@@ -144,7 +144,7 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
     let r = if on {
         // An AppImage's own path, not the place it's unpacked to.
         let exe = std::env::var_os("APPIMAGE").map(PathBuf::from).or(std::env::current_exe().ok()).unwrap_or_default();
-        let text = format!("[Desktop Entry]\nType=Application\nName={APP}\nExec=\"{}\"\nIcon=tinyasr-dictate\n", exe.display());
+        let text = format!("[Desktop Entry]\nType=Application\nName={APP}\nExec=\"{}\"\nIcon=hovirka\n", exe.display());
         std::fs::create_dir_all(f.parent().unwrap()).and_then(|_| std::fs::write(f, text))
     } else {
         std::fs::remove_file(f)

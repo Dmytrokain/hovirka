@@ -26,6 +26,7 @@ use tray::Choice;
 pub use typing::{mask_alt as hotkey_pressed, type_text};
 use win::w;
 
+/// Still the app's first name, here and in the mutex, so that it and a version from before the new name notice each other.
 const CLASS: &str = "tinyasr-dictate";
 
 const WM_TRAY: u32 = WM_APP + 1;
@@ -151,6 +152,10 @@ fn running() -> HWND {
 
 fn settings_window() -> HWND {
     unsafe { FindWindowW(null(), w(SETTINGS_TITLE).as_ptr()) }
+}
+
+pub fn already_running() -> bool {
+    !running().is_null()
 }
 
 /// Asks the window's program to close, and waits until it's gone.

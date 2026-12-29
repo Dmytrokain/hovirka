@@ -1,12 +1,14 @@
 <p align="center"><img src="res/icon-512.png" width="112" alt=""></p>
 
-<h1 align="center">TinyASR Dictate</h1>
+<h1 align="center">Hovirka</h1>
 
 <p align="center"><b>Hold a key, speak, release. Your words are typed at the cursor, in any program.</b><br>
 Offline, private and free. 94 languages, with punctuation.</p>
 
+<p align="center"><sub><i>Hovirka</i> (говірка) is Ukrainian for a local way of speaking. Until version 2.0 the app was called TinyASR Dictate.</sub></p>
+
 <p align="center">
-<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Dmytrokain/tinyasr-dictate?label=download&color=0a84ff" alt="Latest release"></a>
+<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Dmytrokain/hovirka?label=download&color=0a84ff" alt="Latest release"></a>
 <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555" alt="Windows, macOS and Linux">
 <img src="https://img.shields.io/badge/works-offline-30d158" alt="Works offline">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-555" alt="Apache 2.0"></a>
@@ -16,7 +18,7 @@ Offline, private and free. 94 languages, with punctuation.</p>
 
 <p align="center"><img src="docs/demo.gif" width="860" alt="Holding Right Option and speaking: the words show live at the bottom of the screen over a wave, and on release they are typed into the note"></p>
 
-## Why TinyASR Dictate
+## Why Hovirka
 
 <table>
 <tr>
@@ -63,7 +65,7 @@ No subscription, no words-per-week cap. Open source under **Apache 2.0**.
 
 ## How it compares
 
-| | **TinyASR Dictate** | Windows voice typing | Cloud services | Apps built on Whisper |
+| | **Hovirka** | Windows voice typing | Cloud services | Apps built on Whisper |
 |---|:---:|:---:|:---:|:---:|
 | Works offline | ✅ | [❌](https://support.microsoft.com/en-us/windows/use-voice-typing-to-talk-instead-of-type-on-your-pc-fec94565-c4bd-329d-e59a-af033fa5689f) | ❌ | ✅ |
 | Your voice stays on the computer | ✅ | ❌ | ❌ | ✅ |
@@ -95,8 +97,8 @@ Download the file for your system from the [latest release](../../releases/lates
 
 | System | How |
 |---|---|
-| **macOS 13+** | Open `TinyASR-Dictate.dmg` and drag the app to Applications. The first setup asks for **Accessibility** (to see the keys and type) and the **microphone**. |
-| **Windows 10 / 11** | Run `TinyASR-Dictate-Setup.exe`. No administrator rights needed. |
+| **macOS 13+** | Open `Hovirka.dmg` and drag the app to Applications. The first setup asks for **Accessibility** (to see the keys and type) and the **microphone**. |
+| **Windows 10 / 11** | Run `Hovirka-Setup.exe`. No administrator rights needed. |
 | **Linux (X11)** | Install the `.deb`, or unpack the `.tar.gz` into `/`. It needs `curl`. |
 
 > [!NOTE]

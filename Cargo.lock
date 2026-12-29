@@ -2985,8 +2985,8 @@ name = "tinyasr"
 version = "0.1.0"
 
 [[package]]
-name = "tinyasr-dictate"
-version = "2.0.0"
+name = "hovirka"
+version = "2.1.0"
 dependencies = [
  "block2 0.6.2",
  "cosmic-text",

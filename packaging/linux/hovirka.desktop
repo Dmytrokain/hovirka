@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=TinyASR Dictate
+Name=Hovirka
 Comment=Hold a key and speak to type
 Comment[uk]=Затисни клавішу й говори, щоб друкувати
-Exec=tinyasr-dictate
-Icon=tinyasr-dictate
+Exec=hovirka
+Icon=hovirka
 Categories=Utility;Accessibility;
 Keywords=dictation;speech;voice;

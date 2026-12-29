@@ -32,7 +32,7 @@ impl Overlay {
         let (tx, rx) = channel();
         std::thread::spawn(move || unsafe {
             let inst = GetModuleHandleW(null());
-            let class = w("tinyasr-dictate-label");
+            let class = w("hovirka-label");
             let mut wc: WNDCLASSW = std::mem::zeroed();
             wc.lpfnWndProc = Some(DefWindowProcW);
             wc.hInstance = inst;

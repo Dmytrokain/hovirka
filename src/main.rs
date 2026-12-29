@@ -15,8 +15,11 @@ mod settings_window;
 mod words;
 
 fn main() {
-    let first_run = !settings::load();
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() {
+        platform::take_over();
+    }
+    let first_run = !settings::load();
     if !args.is_empty() {
         if let Err(e) = cli::run(&args) {
             println!("error: {e}");
@@ -26,7 +29,7 @@ fn main() {
     }
     // Without this, a failure in one thread would leave the icon in the tray and dictation silently dead.
     std::panic::set_hook(Box::new(|p| {
-        platform::message(&format!("TinyASR Dictate stopped because of an internal error. Please start it again.\n\n{p}"));
+        platform::message(&format!("Hovirka stopped because of an internal error. Please start it again.\n\n{p}"));
         std::process::exit(1);
     }));
     if first_run {

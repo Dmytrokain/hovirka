@@ -149,7 +149,7 @@ enum Icon {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = crossed ? "TinyASR Dictate: needs your attention" : "TinyASR Dictate"
+        image.accessibilityDescription = crossed ? "Hovirka: needs your attention" : "Hovirka"
         return image
     }
 }
@@ -242,13 +242,13 @@ enum Windows {
     }
 
     static func openSettings() {
-        open(&settings, title: "TinyASR Dictate Settings", plain: false) {
+        open(&settings, title: "Hovirka Settings", plain: false) {
             AnyView(SettingsView().environmentObject(Core.shared))
         }
     }
 
     static func openSetup() {
-        open(&setup, title: "Set Up TinyASR Dictate", plain: true) {
+        open(&setup, title: "Set Up Hovirka", plain: true) {
             AnyView(SetupView(done: { Windows.setup?.close() }).environmentObject(Core.shared))
         }
     }
@@ -452,7 +452,7 @@ struct PopoverView: View {
             HStack(spacing: 10) {
                 AppMark(size: 32)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("TinyASR Dictate").font(.headline)
+                    Text("Hovirka").font(.headline)
                     Text(status(s)).font(.caption).foregroundStyle(s?.ready == true && s?.paused == false ? .green : .secondary)
                 }
                 Spacer()
@@ -520,7 +520,7 @@ struct PopoverView: View {
                 if Updates.available {
                     MenuRow(title: "Check for Updates…", shortcut: "") { Updates.check() }
                 }
-                MenuRow(title: "Quit TinyASR Dictate", shortcut: "⌘Q") { tad_quit() }
+                MenuRow(title: "Quit Hovirka", shortcut: "⌘Q") { tad_quit() }
             }
         }
         .padding(14)
@@ -709,7 +709,7 @@ struct SetupView: View {
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor)))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.15)))
             if !tryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Label("It works. TinyASR Dictate stays in the menu bar.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label("It works. Hovirka stays in the menu bar.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else {
                 Text("You can change keys and languages later in Settings.").font(.callout).foregroundStyle(.secondary)
             }

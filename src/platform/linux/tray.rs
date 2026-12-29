@@ -21,7 +21,7 @@ fn item(label: &str, enabled: bool, activate: fn()) -> MenuItem<Tray> {
 
 impl ksni::Tray for Tray {
     fn id(&self) -> String {
-        "tinyasr-dictate".into()
+        "hovirka".into()
     }
 
     fn title(&self) -> String {

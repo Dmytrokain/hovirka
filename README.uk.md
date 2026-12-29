@@ -1,12 +1,14 @@
 <p align="center"><img src="res/icon-512.png" width="112" alt=""></p>
 
-<h1 align="center">TinyASR Dictate</h1>
+<h1 align="center">Hovirka</h1>
 
 <p align="center"><b>Затисни клавішу, говори, відпусти. Сказане надрукується там, де курсор, у будь-якій програмі.</b><br>
 Без інтернету, приватно й безкоштовно. 94 мови, з розділовими знаками.</p>
 
+<p align="center"><sub>Говірка — це місцева мова, якою розмовляють у певній околиці. До версії 2.0 включно програма називалася TinyASR Dictate.</sub></p>
+
 <p align="center">
-<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Dmytrokain/tinyasr-dictate?label=download&color=0a84ff" alt="Останній випуск"></a>
+<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Dmytrokain/hovirka?label=download&color=0a84ff" alt="Останній випуск"></a>
 <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555" alt="Windows, macOS і Linux">
 <img src="https://img.shields.io/badge/works-offline-30d158" alt="Працює без інтернету">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-555" alt="Apache 2.0"></a>
@@ -16,7 +18,7 @@
 
 <p align="center"><img src="docs/demo.uk.gif" width="860" alt="Затиснуто правий Command, людина говорить: слова з’являються внизу екрана над хвилею, а після відпускання друкуються в нотатку"></p>
 
-## Чому TinyASR Dictate
+## Чому Hovirka
 
 <table>
 <tr>
@@ -63,7 +65,7 @@
 
 ## Порівняння
 
-| | **TinyASR Dictate** | Голосове введення Windows | Хмарні сервіси | Програми на Whisper |
+| | **Hovirka** | Голосове введення Windows | Хмарні сервіси | Програми на Whisper |
 |---|:---:|:---:|:---:|:---:|
 | Працює без інтернету | ✅ | [❌](https://support.microsoft.com/en-us/windows/use-voice-typing-to-talk-instead-of-type-on-your-pc-fec94565-c4bd-329d-e59a-af033fa5689f) | ❌ | ✅ |
 | Голос лишається на комп'ютері | ✅ | ❌ | ❌ | ✅ |
@@ -95,8 +97,8 @@
 
 | Система | Як |
 |---|---|
-| **macOS 13+** | Відкрий `TinyASR-Dictate.dmg` і перетягни програму в Applications. Перше налаштування попросить **Accessibility** (щоб бачити клавіші й друкувати) і **мікрофон**. |
-| **Windows 10 / 11** | Запусти `TinyASR-Dictate-Setup.exe`. Права адміністратора не потрібні. |
+| **macOS 13+** | Відкрий `Hovirka.dmg` і перетягни програму в Applications. Перше налаштування попросить **Accessibility** (щоб бачити клавіші й друкувати) і **мікрофон**. |
+| **Windows 10 / 11** | Запусти `Hovirka-Setup.exe`. Права адміністратора не потрібні. |
 | **Linux (X11)** | Встанови `.deb` або розпакуй `.tar.gz` у `/`. Потрібен `curl`. |
 
 > [!NOTE]

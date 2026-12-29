@@ -1,6 +1,6 @@
 [package]
-name = "tinyasr-dictate"
-version = "2.0.0"
+name = "hovirka"
+version = "2.1.0"
 edition = "2024"
 description = "Offline hold-to-talk dictation"
 license = "Apache-2.0"

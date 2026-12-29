@@ -10,17 +10,17 @@
 1 RT_MANIFEST "app.manifest"
 
 1 VERSIONINFO
-FILEVERSION 2,0,0,0
-PRODUCTVERSION 2,0,0,0
+FILEVERSION 2,1,0,0
+PRODUCTVERSION 2,1,0,0
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "TinyASR Dictate"
-            VALUE "ProductName", "TinyASR Dictate"
-            VALUE "FileVersion", "2.0.0"
-            VALUE "ProductVersion", "2.0.0"
+            VALUE "FileDescription", "Hovirka"
+            VALUE "ProductName", "Hovirka"
+            VALUE "FileVersion", "2.1.0"
+            VALUE "ProductVersion", "2.1.0"
         END
     END
     BLOCK "VarFileInfo"

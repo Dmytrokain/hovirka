@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests and builds the app for Apple and Intel Macs: dist/TinyASR-Dictate.dmg
+# Tests and builds the app for Apple and Intel Macs: dist/Hovirka.dmg
 # Needs Rust and the Xcode command line tools. SIGN: a signing identity; without one it's only signed for this Mac's checks.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -10,10 +10,10 @@ cargo test --release --locked
 cargo build --release --locked --target aarch64-apple-darwin
 cargo build --release --locked --target x86_64-apple-darwin
 
-app="dist/dmg/TinyASR Dictate.app"
+app="dist/dmg/Hovirka.app"
 rm -rf dist/dmg dist/icon.iconset
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" dist/icon.iconset
-lipo -create -output "$app/Contents/MacOS/tinyasr-dictate" target/aarch64-apple-darwin/release/tinyasr-dictate target/x86_64-apple-darwin/release/tinyasr-dictate
+lipo -create -output "$app/Contents/MacOS/hovirka" target/aarch64-apple-darwin/release/hovirka target/x86_64-apple-darwin/release/hovirka
 for s in 16 32 128 256 512; do
     sips -z $s $s res/icon-mac-512.png --out "dist/icon.iconset/icon_${s}x$s.png" >/dev/null
 done
@@ -36,4 +36,4 @@ else
     codesign --force --sign - "$app"
 fi
 ln -s /Applications dist/dmg/Applications
-hdiutil create -volname "TinyASR Dictate" -srcfolder dist/dmg -ov -format UDZO dist/TinyASR-Dictate.dmg
+hdiutil create -volname "Hovirka" -srcfolder dist/dmg -ov -format UDZO dist/Hovirka.dmg

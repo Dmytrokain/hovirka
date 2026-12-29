@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key><string>io.github.dmytrokain.tinyasr-dictate</string>
-    <key>CFBundleName</key><string>TinyASR Dictate</string>
-    <key>CFBundleExecutable</key><string>tinyasr-dictate</string>
+    <key>CFBundleName</key><string>Hovirka</string>
+    <key>CFBundleExecutable</key><string>hovirka</string>
     <key>CFBundleIconFile</key><string>app</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>VERSION</string>
@@ -13,7 +13,7 @@
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <!-- Updates of the app, with Sparkle. The key checks that an update was made by us. -->
-    <key>SUFeedURL</key><string>https://github.com/Dmytrokain/tinyasr-dictate/releases/latest/download/appcast-macos.xml</string>
+    <key>SUFeedURL</key><string>https://github.com/Dmytrokain/hovirka/releases/latest/download/appcast-macos.xml</string>
     <key>SUPublicEDKey</key><string>hNB+q1NOg34dR0b0y3m1OR0opfaEYulG1HzzkV6Wz0I=</string>
     <key>SUEnableAutomaticChecks</key><true/>
     <key>SUScheduledCheckInterval</key><integer>86400</integer>
