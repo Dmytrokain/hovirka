@@ -17,7 +17,7 @@ Hold a key, speak, release: your words are typed wherever the cursor is, in any 
 
 ## Why this one
 
-**Above all, it's fast.** The text is ready 0 to 0.16 seconds after you finish speaking, measured on a desktop PC (Ryzen 7 5700X, no graphics card involved). Four things make that possible:
+**Above all, it's fast.** The text is ready about 0.05 to 0.3 seconds after you release the key on a desktop PC (Ryzen 7 5700X, no graphics card involved): a pause of 0.04 to 0.15 s so the last word isn't cut, plus the 0 to 0.16 s that recognition took in our tests. Four things make that possible:
 
 - **It works while you speak.** Finished sentences are already recognized when you release the key, so only the end is left, even after a long dictation.
 - **Nothing travels over a network.** There is no upload, no queue, and no waiting for a slow connection.
@@ -99,9 +99,9 @@ hold key ─► microphone ─► 16 kHz mono ─┬─► live pass ───�
 ```
 
 1. **Key.** The app sees a hotkey go down and starts at once. Its language is known from the key.
-2. **Microphone.** It's opened only now (tens of milliseconds) and closed on release, plus 0.15 s so the last word isn't cut. Holds under 0.3 s count as an ordinary key press.
+2. **Microphone.** It's opened only now (tens of milliseconds) and closed soon after release: 0.04 s later if you had already stopped speaking, and up to 0.15 s later if not, so the last word isn't cut. Holds under 0.3 s count as an ordinary key press.
 3. **Resampling.** Whatever the microphone delivers is mixed to mono and converted to the 16 kHz that tinyasr needs, with a windowed-sinc filter.
-4. **Two passes, while you speak.** tinyasr's streaming `Session` makes the live words, refreshed about every 0.3 s. Its `Transcription` makes the final text in pieces, sentence by sentence, so only the end is left to do on release. In our tests the text was ready within 0.16 s of the end on a desktop PC, and 0.5 s on a single core.
+4. **Two passes, while you speak.** tinyasr's streaming `Session` makes the live words, refreshed about every 0.3 s. Its `Transcription` makes the final text in pieces, sentence by sentence, so only the end is left to do on release. In our tests the text was ready within 0.16 s of the end of the recording on a desktop PC, and 0.5 s on a single core.
 5. **Typing.** Once no Ctrl, Alt or Shift is down, the text is typed as if on the keyboard. The clipboard isn't touched. Line breaks become spaces, because Enter could send a half-finished message.
 
 ### Languages, and why there is no automatic detection
