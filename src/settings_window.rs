@@ -274,20 +274,36 @@ impl Window {
         let current = langs::name(&self.s.binds[row].lang).unwrap_or("?");
         let combo = ComboBox::from_id_salt(("language", row)).width(185.0).selected_text(current).close_behavior(PopupCloseBehavior::CloseOnClickOutside);
         combo.show_ui(ui, |ui| {
-            compact(ui);
-            let edit = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search"));
-            edit.request_focus();
-            let search = self.search.to_lowercase();
-            ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
-                for (code, name) in &self.langs {
-                    if name.to_lowercase().contains(&search) && ui.selectable_label(self.s.binds[row].lang == *code, *name).clicked() {
-                        self.s.binds[row].lang = code.to_string();
-                        self.search.clear();
-                        ui.close();
-                    }
-                }
-            });
+            if let Some(code) = self.language_list(ui, Some(row)) {
+                self.s.binds[row].lang = code.into();
+            }
         });
+    }
+
+    /// A list with a search box, to change the language of a row or to add one. Returns the one clicked.
+    fn language_list(&mut self, ui: &mut Ui, row: Option<usize>) -> Option<&'static str> {
+        compact(ui);
+        ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search")).request_focus();
+        let search = self.search.to_lowercase();
+        let mut clicked = None;
+        ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
+            for &(code, name) in &self.langs {
+                let used = self.s.binds.iter().any(|b| b.lang == code);
+                // A language that already has a key can't be added again.
+                if (row.is_none() && used) || !name.to_lowercase().contains(&search) {
+                    continue;
+                }
+                let current = row.is_some_and(|r| self.s.binds[r].lang == code);
+                if ui.selectable_label(current, name).clicked() {
+                    clicked = Some(code);
+                }
+            }
+        });
+        if clicked.is_some() {
+            self.search.clear();
+            ui.close();
+        }
+        clicked
     }
 
     fn key_box(&mut self, ui: &mut Ui, row: usize) {
@@ -333,12 +349,17 @@ impl Window {
     fn add_button(&mut self, ui: &mut Ui) {
         let free = (0..HOTKEYS.len()).find(|k| self.s.binds.iter().all(|b| b.key != *k));
         if let Some(key) = free {
-            if ui.add(egui::Button::new(RichText::new("+  Add a language").color(Color32::WHITE)).fill(ACCENT).stroke(Stroke::NONE)).clicked() {
-                let lang = self.langs.iter().map(|l| l.0).find(|l| self.s.binds.iter().all(|b| b.lang != *l)).unwrap_or("en");
-                // English first, if it isn't there yet.
-                let lang = if self.s.binds.iter().all(|b| b.lang != "en") { "en" } else { lang };
-                self.s.binds.push(Bind { key, lang: lang.into() });
+            let button = ui.add(egui::Button::new(RichText::new("+  Add a language").color(Color32::WHITE)).fill(ACCENT).stroke(Stroke::NONE));
+            if button.clicked() {
+                self.search.clear();
             }
+            // Nothing is added or downloaded before a language is chosen.
+            egui::Popup::menu(&button).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+                ui.set_width(210.0);
+                if let Some(lang) = self.language_list(ui, None) {
+                    self.s.binds.push(Bind { key, lang: lang.into() });
+                }
+            });
         }
     }
 
