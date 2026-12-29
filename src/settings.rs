@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use crate::keys::{Bind, HOTKEYS};
-use crate::{langs, platform};
+use crate::{langs, platform, words};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -15,16 +15,18 @@ pub struct Settings {
     pub mic: Option<String>,
     /// Show the words while speaking.
     pub live: bool,
+    /// The user's own words: see `words`.
+    pub words: Vec<String>,
 }
 
-static CURRENT: Mutex<Settings> = Mutex::new(Settings { binds: Vec::new(), mic: None, live: true });
+static CURRENT: Mutex<Settings> = Mutex::new(Settings { binds: Vec::new(), mic: None, live: true, words: Vec::new() });
 
 /// English, and the system's language if it's another one.
 fn first() -> Settings {
     let mut codes = vec!["en"];
     codes.extend(platform::locale().and_then(|l| langs::from_locale(&l)).filter(|l| *l != "en"));
     let binds = codes.iter().enumerate().map(|(key, lang)| Bind { key, lang: lang.to_string() }).collect();
-    Settings { binds, mic: None, live: true }
+    Settings { binds, mic: None, live: true, words: Vec::new() }
 }
 
 pub fn get() -> Settings {
@@ -63,12 +65,16 @@ fn format(s: &Settings) -> String {
     for b in &s.binds {
         out += &format!("hold={}|{}\n", HOTKEYS[b.key].name, b.lang);
     }
-    out + &format!("microphone={}\nlive_text={}\n", s.mic.as_deref().unwrap_or(""), s.live as u8)
+    out += &format!("microphone={}\nlive_text={}\n", s.mic.as_deref().unwrap_or(""), s.live as u8);
+    for w in &s.words {
+        out += &format!("word={w}\n");
+    }
+    out
 }
 
 /// Leaves out what it doesn't know.
 fn parse(text: &str) -> Settings {
-    let mut s = Settings { binds: Vec::new(), mic: None, live: true };
+    let mut s = Settings { binds: Vec::new(), mic: None, live: true, words: Vec::new() };
     for (name, value) in text.lines().filter_map(|l| l.split_once('=')) {
         let value = value.trim();
         let bind = match name.trim() {
@@ -78,6 +84,10 @@ fn parse(text: &str) -> Settings {
             }
             "live_text" => {
                 s.live = value != "0";
+                continue;
+            }
+            "word" => {
+                s.words.extend(words::lines(value));
                 continue;
             }
             "hold" => value.split_once('|'),
@@ -107,8 +117,8 @@ mod tests {
     #[test]
     fn survives_saving() {
         for s in [
-            Settings { binds: vec![bind(0, "en"), bind(1, "no-Bokmål"), bind(5, "zh-Hant")], mic: None, live: true },
-            Settings { binds: vec![], mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false },
+            Settings { binds: vec![bind(0, "en"), bind(1, "no-Bokmål"), bind(5, "zh-Hant")], mic: None, live: true, words: Vec::new() },
+            Settings { binds: vec![], mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false, words: vec!["GitHub".into(), "a = b=c".into()] },
         ] {
             assert_eq!(parse(&format(&s)), s);
         }

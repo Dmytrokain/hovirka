@@ -12,6 +12,7 @@ mod platform;
 mod recog;
 mod settings;
 mod settings_window;
+mod words;
 
 fn main() {
     let first_run = !settings::load();

@@ -50,6 +50,7 @@ struct AppState: Decodable, Equatable {
     let binds: [Bind]
     let hotkeys: [String]
     let live: Bool
+    let words: String
     let mic: String
     let autostart: Bool
     let lastText: String
@@ -721,6 +722,8 @@ struct SetupView: View {
 struct SettingsView: View {
     @EnvironmentObject var core: Core
     @State private var adding = false
+    // As typed: the app leaves out empty lines, which would be in the way while typing.
+    @State private var words = ""
 
     var body: some View {
         let s = core.state
@@ -733,6 +736,17 @@ struct SettingsView: View {
                 Text("Languages")
             } footer: {
                 Text("Hold the key, speak, release. The words are typed at the cursor.").font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section {
+                TextEditor(text: $words)
+                    .font(.body)
+                    .frame(height: 84)
+                    .onChange(of: words) { text in core.then { text.withCString { tad_set_words($0) } } }
+            } header: {
+                Text("Your Words")
+            } footer: {
+                Text("Names and terms to listen for, one per line. Or how it sounds = how to write it, like: гітхаб = GitHub").font(.caption).foregroundStyle(.secondary)
             }
 
             Section("Options") {
@@ -787,7 +801,10 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 520)
         .frame(minHeight: 560)
-        .onAppear { core.loadMicrophones() }
+        .onAppear {
+            core.loadMicrophones()
+            words = core.state?.words ?? ""
+        }
         .sheet(isPresented: $adding) { LanguagePicker().environmentObject(core) }
     }
 }

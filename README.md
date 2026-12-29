@@ -128,6 +128,17 @@ On first start you choose your languages. Each one is downloaded once, 30 to 40 
 </tr>
 </table>
 
+### Your own words
+
+In the settings, under **Your words**, list names and terms the app gets wrong, one per line:
+
+| You write | What it does |
+|---|---|
+| `Mahayana` | The app listens for this word, and always spells it your way. |
+| `гітхаб = GitHub` | Whenever it hears the left side, it types the right side. Also good for abbreviations. |
+
+Listening for a word is a hint, not a guarantee. If it still comes out wrong, see what the app types instead, and put that on the left of an `=`. Other forms of a word, such as plurals or Ukrainian cases, need lines of their own. The app listens for about 60 words, the last ones in the list first; the spelling works for all of them.
+
 **It keeps itself up to date.** Once a day the app asks GitHub whether tinyasr has a newer version of your languages, and switches to it only after checking that it works. On macOS and Windows it also looks for a new version of the app, and asks before installing it. Updates are signed, so the app installs only ones made here.
 
 ## How it works
@@ -190,6 +201,7 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 | `src/label.rs` | Drawing and animating the label, the same on every system |
 | `src/recog.rs` | Loading models, the live pass and the final pass |
 | `src/langs.rs`, `src/models.rs` | The list of languages; downloading, checking and updating models |
+| `src/words.rs` | Your own words: hints for the model, and their spelling |
 | `src/settings.rs`, `src/settings_window.rs` | The settings file, and its window on Windows and Linux |
 | `src/platform/` | Everything that differs between systems; `macos_ui/` is the SwiftUI part |
 | `src/cli.rs` | Checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |

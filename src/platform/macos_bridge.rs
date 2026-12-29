@@ -10,7 +10,7 @@ use super::{Access, Need};
 use crate::keys::{Bind, HOTKEYS};
 use crate::langs::{self, Model};
 use crate::settings::{self, Settings};
-use crate::{audio, controller, models};
+use crate::{audio, controller, models, words};
 
 unsafe extern "C" {
     pub fn tad_ui_start();
@@ -136,13 +136,14 @@ pub extern "C" fn tad_state() -> *mut c_char {
     let used: Vec<&Model> = wanted.iter().flatten().copied().collect();
     let hotkeys: Vec<String> = HOTKEYS.iter().map(|h| js(h.name)).collect();
     give(format!(
-        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"hotkeys\":[{}],\"live\":{},\"mic\":{},\"autostart\":{},\"lastText\":{},\"unused\":{}}}",
+        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"hotkeys\":[{}],\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"lastText\":{},\"unused\":{}}}",
         listening && permitted && all_ready && !s.binds.is_empty(),
         controller::paused(),
         perms.join(","),
         binds.join(","),
         hotkeys.join(","),
         s.live,
+        js(&s.words.join("\n")),
         js(s.mic.as_deref().unwrap_or("")),
         super::autostart(),
         js(&controller::last_text()),
@@ -211,6 +212,13 @@ pub extern "C" fn tad_remove_language(index: i32) {
 pub extern "C" fn tad_set_mic(id: *const c_char) {
     let id = arg(id);
     change(|s| s.mic = (!id.is_empty()).then_some(id));
+}
+
+/// The user's own words, one in each line.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_words(text: *const c_char) {
+    let text = arg(text);
+    change(|s| s.words = words::lines(&text));
 }
 
 #[unsafe(no_mangle)]

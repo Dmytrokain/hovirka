@@ -13,7 +13,7 @@ use crate::keys::{Bind, HOTKEYS};
 use crate::langs::{self, Model};
 use crate::platform::{Access, Permission, SETTINGS_TITLE};
 use crate::settings::{self, Settings};
-use crate::{audio, models, platform};
+use crate::{audio, models, platform, words};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -45,6 +45,8 @@ pub fn run(mode: Mode) -> Result<(), String> {
 }
 
 const ICON: &[u8] = include_bytes!("../res/icon.png");
+/// The box for the user's own words.
+const WORDS: &str = "own words";
 const PANEL_WIDTH: f32 = 340.0;
 const CHECK_EVERY: Duration = Duration::from_secs(1);
 
@@ -315,6 +317,8 @@ struct Window {
     mics: Vec<(String, String)>,
     langs: Vec<(&'static str, &'static str)>,
     search: String,
+    /// The user's own words as typed, one in each line.
+    words: String,
     autostart: bool,
     downloads: HashMap<&'static str, Arc<Download>>,
     problem: Option<String>,
@@ -340,6 +344,7 @@ impl Window {
             mics: if mode == Mode::Panel { Vec::new() } else { audio::microphones() },
             langs: langs::all(),
             search: String::new(),
+            words: settings::get().words.join("\n"),
             autostart: platform::autostart(),
             downloads: HashMap::new(),
             problem: None,
@@ -558,6 +563,17 @@ impl Window {
         section(ui, "Languages");
         self.languages(ui);
         caption(ui, "Hold the key, speak, release. The words are typed at the cursor.");
+
+        section(ui, "Your words");
+        card(ui, |ui| {
+            ui.add_space(6.0);
+            let edit = egui::TextEdit::multiline(&mut self.words).id(egui::Id::new(WORDS)).desired_rows(3).desired_width(f32::INFINITY).hint_text("GitHub\nгітхаб = GitHub");
+            if ScrollArea::vertical().id_salt("words").max_height(120.0).show(ui, |ui| ui.add(edit)).inner.changed() {
+                self.s.words = words::lines(&self.words);
+            }
+            ui.add_space(6.0);
+        });
+        caption(ui, "Names and terms to listen for, one per line. Or how it sounds = how to write it.");
 
         section(ui, "Options");
         card(ui, |ui| {
@@ -827,5 +843,26 @@ impl eframe::App for Window {
         if self.s != before {
             self.problem = settings::set(self.s.clone()).err().map(|e| format!("Can't save the settings: {e}"));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn typed_words_become_settings() {
+        let ctx = egui::Context::default();
+        style(&ctx);
+        // The panel's mode doesn't look for microphones.
+        let mut w = Window::new(Mode::Panel);
+        let enter = |pressed| egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
+        let text = |t: &str| egui::Event::Text(t.into());
+        for events in [vec![], vec![text("Hovirka")], vec![enter(true), enter(false)], vec![enter(true), enter(false)], vec![text("гітхаб = GitHub")]] {
+            ctx.memory_mut(|m| m.request_focus(egui::Id::new(WORDS)));
+            _ = ctx.run_ui(egui::RawInput { events, focused: true, ..Default::default() }, |ui| w.settings(ui));
+        }
+        assert_eq!(w.words, "Hovirka\n\nгітхаб = GitHub"); // the empty line stays while typing
+        assert_eq!(w.s.words, ["Hovirka", "гітхаб = GitHub"]);
     }
 }

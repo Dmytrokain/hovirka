@@ -5,7 +5,7 @@ use std::sync::mpsc::{Receiver, RecvError};
 
 use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Options, Session, Transcription, Word};
 
-use crate::{langs, models, settings};
+use crate::{langs, models, settings, words};
 
 pub enum Job {
     /// Start hearing the language with this code.
@@ -29,6 +29,10 @@ pub enum Outcome {
 
 /// Finds where speech starts and ends. Every language needs it, and it's small, so it is part of the program.
 pub static VAD: &[u8] = include_bytes!("../res/silero_vad.onnx");
+
+/// How strongly the user's own words are preferred. In tests with 64 words, the library's 1.3 corrected nothing, and
+/// from 3 on the words turned up where nobody had said them.
+const HINT_STRENGTH: f32 = 2.0;
 
 /// The models of the chosen languages, all kept in memory so that no hotkey has to wait for one.
 #[derive(Default)]
@@ -88,11 +92,13 @@ struct Preview<'m> {
 }
 
 impl<'m> Preview<'m> {
-    fn new(m: &'m Models, lang: &str) -> Result<Preview<'m>, String> {
+    fn new(m: &'m Models, lang: &str, hints: &[&str]) -> Result<Preview<'m>, String> {
         let t0 = std::time::Instant::now();
         // With a clock, the session limits its own work when the computer is busy.
         let opt = Options { clock: Some(Box::new(move || t0.elapsed().as_secs_f64())), ..Options::default() };
-        Ok(Preview { session: Session::new(m, lang, opt)?, fixed: String::new(), shown: String::new() })
+        let mut session = Session::new(m, lang, opt)?;
+        session.set_context_phrases(hints, HINT_STRENGTH);
+        Ok(Preview { session, fixed: String::new(), shown: String::new() })
     }
 
     /// The new text, if it changed.
@@ -139,6 +145,7 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
     let mut preview: Option<Preview> = None;
     let mut text = String::new();
     let mut peak = 0f32;
+    let mut own: Vec<String> = Vec::new();
     let mut reload = false;
     loop {
         if reload && cur.is_none() {
@@ -149,11 +156,15 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
             Job::Begin(lang) => {
                 text.clear();
                 peak = 0.0;
+                let s = settings::get();
+                own = s.words;
+                let hints = words::hints(&own);
                 match models.get(&lang).and_then(|m| Ok((m, Transcription::new(m, &lang, DEFAULT_BEAM)?))) {
                     Ok((m, mut t)) => {
+                        t.set_context_phrases(&hints, HINT_STRENGTH);
                         // People start speaking at once; without a lead-in the first word can be lost.
                         t.push(&[0.0; 4800]);
-                        preview = if settings::get().live { Preview::new(m, &lang).ok() } else { None };
+                        preview = if s.live { Preview::new(m, &lang, &hints).ok() } else { None };
                         if let Some(p) = &mut preview {
                             p.push(&[0.0; 4800]);
                         }
@@ -170,7 +181,7 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                         add(&mut text, ws);
                     }
                     if let Some(live) = preview.as_mut().and_then(|p| p.push(&pcm)) {
-                        done(Outcome::Live(live));
+                        done(Outcome::Live(words::fix(&live, &own)));
                     }
                 }
             }
@@ -182,7 +193,7 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                         add(&mut text, ws);
                     }
                     done(if !text.is_empty() {
-                        Outcome::Text(finish(&text), t.lang().to_string())
+                        Outcome::Text(words::fix(&finish(&text), &own), t.lang().to_string())
                     } else if peak == 0.0 {
                         Outcome::Problem("Microphone is silent: check mute and privacy settings".into())
                     } else {

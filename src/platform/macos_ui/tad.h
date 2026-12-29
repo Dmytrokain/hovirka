@@ -12,6 +12,7 @@ void tad_add_language(const char *code);
 void tad_remove_language(int32_t index);
 void tad_set_mic(const char *id);
 void tad_set_live(bool on);
+void tad_set_words(const char *text);
 bool tad_set_autostart(bool on);
 void tad_set_paused(bool on);
 void tad_retry(int32_t index);
