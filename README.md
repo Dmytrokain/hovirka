@@ -15,6 +15,57 @@ Hold a key, speak, release: your words are typed wherever the cursor is, in any 
 | Linux with Wayland | Only in programs that run through XWayland, see [below](#linux) |
 | macOS 11 and later | Written and type-checked, but not yet tried on a real Mac |
 
+## Why this one
+
+**Above all, it's fast.** The text is ready 0 to 0.16 seconds after you finish speaking, measured on a desktop PC (Ryzen 7 5700X, no graphics card involved). Four things make that possible:
+
+- **It works while you speak.** Finished sentences are already recognized when you release the key, so only the end is left, even after a long dictation.
+- **Nothing travels over a network.** There is no upload, no queue, and no waiting for a slow connection.
+- **It never has to guess the language.** The key you hold says it.
+- **The models are small and stay in memory.** On the same PC, a 10-second recording takes about a quarter of a second from start to finish.
+
+**The rest comes with it:**
+
+- **Private.** Your voice never leaves the computer, and dictation works on a plane too.
+- **Free, without limits.** No account, subscription, or number of words per week.
+- **Light.** A language is a 30 to 40 MB download and takes roughly 100 MB of memory. An ordinary processor is enough.
+- **Many languages, small ones too.** 94 languages and variants, with punctuation and capital letters.
+
+### Compared with other kinds of dictation
+
+| | TinyASR Dictate | Windows voice typing (Win+H) | Cloud services | Apps built on Whisper |
+|---|---|---|---|---|
+| Works offline | Yes | [No](https://support.microsoft.com/en-us/windows/use-voice-typing-to-talk-instead-of-type-on-your-pc-fec94565-c4bd-329d-e59a-af033fa5689f) | No | Yes |
+| Your voice stays on the computer | Yes | No | No | Yes |
+| Waiting depends on | Your processor | The connection | The connection | Your processor or graphics card, and the model |
+| Download | 30 to 40 MB per language file | None | The app | [75 MB to 2.9 GB](https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md) for all languages together |
+| Made for live words | Yes | Yes | Varies | No: Whisper hears [30-second windows](https://github.com/openai/whisper#python-usage) |
+| Cost | Free | Free | Often a subscription | Varies |
+
+We haven't timed the others side by side, so this table compares how they work, not seconds.
+
+### How accurate tinyasr is
+
+These are the word error rates its author [published](https://github.com/dkaraush/tinyasr#models): of 100 words, how many come out wrong. Lower is better. The recordings are from FLEURS, a public test set.
+
+| | tinyasr | Google ML Kit | Apple Speech | Apple Dictation |
+|---|---|---|---|---|
+| Ukrainian | **6.5** | not available | not available | 12.9 |
+| Polish | **7.0** | 11.9 | not available | 12.8 |
+| Arabic | **5.0** | not available | not available | 19.1 |
+| Hindi | **10.4** | 26.5 | 26.1 | 30.9 |
+| English | 7.8 | 11.6 | **7.4** | 12.1 |
+| German | 7.7 | 13.6 | **6.8** | 13.7 |
+| Spanish | 5.7 | 7.4 | **4.9** | 7.6 |
+
+So it's strongest where the big companies offer less, such as Ukrainian, where it makes half as many mistakes as Apple Dictation. In the largest languages, Apple's newest recognizer is slightly ahead, but only runs on Apple devices.
+
+### When something else suits you better
+
+- You want your words **rewritten**: filler words removed, or an email made out of loose thoughts. This app types what you said. Some cloud services do that.
+- You **mix languages** in one sentence. Here each dictation is in one language.
+- You need the **highest accuracy at any price**, for example for transcribing noisy recordings. Large models on a graphics card or in the cloud may do better.
+
 ## Install
 
 Get the file for your system from the [latest release](../../releases/latest). The programs aren't signed, so Windows and macOS warn about them the first time.
@@ -50,7 +101,7 @@ hold key ─► microphone ─► 16 kHz mono ─┬─► live pass ───�
 1. **Key.** The app sees a hotkey go down and starts at once. Its language is known from the key.
 2. **Microphone.** It's opened only now (tens of milliseconds) and closed on release, plus 0.15 s so the last word isn't cut. Holds under 0.3 s count as an ordinary key press.
 3. **Resampling.** Whatever the microphone delivers is mixed to mono and converted to the 16 kHz that tinyasr needs, with a windowed-sinc filter.
-4. **Two passes, while you speak.** tinyasr's streaming `Session` makes the live words, refreshed about every 0.3 s. Its `Transcription` makes the final text in pieces, sentence by sentence, so only the end is left to do on release. In our tests the text was ready 0.1 to 0.2 s after the end on a desktop PC, and 0.5 s on a single core.
+4. **Two passes, while you speak.** tinyasr's streaming `Session` makes the live words, refreshed about every 0.3 s. Its `Transcription` makes the final text in pieces, sentence by sentence, so only the end is left to do on release. In our tests the text was ready within 0.16 s of the end on a desktop PC, and 0.5 s on a single core.
 5. **Typing.** Once no Ctrl, Alt or Shift is down, the text is typed as if on the keyboard. The clipboard isn't touched. Line breaks become spaces, because Enter could send a half-finished message.
 
 ### Languages, and why there is no automatic detection
