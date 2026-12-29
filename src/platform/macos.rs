@@ -27,6 +27,9 @@ pub use single::quit_running;
 /// Marks our own simulated key presses, so the event tap ignores them.
 const MAGIC: i64 = 0x7A5D_1C7A;
 
+/// Regular and bold, for the settings window.
+pub const UI_FONTS: (&str, &str) = ("/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/SFNS.ttf");
+
 struct Ui {
     panel: Retained<NSPanel>,
     text: Retained<NSTextField>,

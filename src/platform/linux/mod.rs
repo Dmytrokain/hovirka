@@ -28,6 +28,9 @@ static X: OnceLock<(RustConnection, u32)> = OnceLock::new();
 /// While typing, key events are our own.
 static TYPING: AtomicBool = AtomicBool::new(false);
 
+/// Regular and bold, for the settings window.
+pub const UI_FONTS: (&str, &str) = ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf");
+
 type Any<T> = Result<T, Box<dyn std::error::Error>>;
 
 pub fn run(first_run: bool) -> Result<(), String> {

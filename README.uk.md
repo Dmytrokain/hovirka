@@ -1,8 +1,12 @@
-# TinyASR Dictate
+<p align="center"><img src="res/icon-512.png" width="128" alt=""></p>
+
+<h1 align="center">TinyASR Dictate</h1>
 
 Затисни клавішу, говори, відпусти, і сказане надрукується там, де стоїть курсор, у будь-якій програмі. Підтримує всі мови [tinyasr](https://github.com/dkaraush/tinyasr), працює без інтернету й нікуди не надсилає твій голос.
 
 [In English](README.md)
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.png"><img src="docs/settings-light.png" width="600" alt="Вікно налаштувань: клавіша для кожної мови, мікрофон і два перемикачі"></picture></p>
 
 | Система | Стан |
 |---|---|

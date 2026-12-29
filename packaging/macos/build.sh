@@ -14,8 +14,8 @@ app="dist/dmg/TinyASR Dictate.app"
 rm -rf dist/dmg dist/icon.iconset
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" dist/icon.iconset
 lipo -create -output "$app/Contents/MacOS/tinyasr-dictate" target/aarch64-apple-darwin/release/tinyasr-dictate target/x86_64-apple-darwin/release/tinyasr-dictate
-for s in 16 32 128 256; do
-    sips -z $s $s res/icon.png --out "dist/icon.iconset/icon_${s}x$s.png" >/dev/null
+for s in 16 32 128 256 512; do
+    sips -z $s $s res/icon-512.png --out "dist/icon.iconset/icon_${s}x$s.png" >/dev/null
 done
 iconutil -c icns -o "$app/Contents/Resources/app.icns" dist/icon.iconset
 rm -r dist/icon.iconset

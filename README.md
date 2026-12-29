@@ -1,8 +1,12 @@
-# TinyASR Dictate
+<p align="center"><img src="res/icon-512.png" width="128" alt=""></p>
+
+<h1 align="center">TinyASR Dictate</h1>
 
 Hold a key, speak, release: your words are typed wherever the cursor is, in any program. It covers every language of [tinyasr](https://github.com/dkaraush/tinyasr), works offline, and never sends your voice anywhere.
 
 [Українською](README.uk.md)
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.png"><img src="docs/settings-light.png" width="600" alt="The settings window: a key for each language, the microphone, and two switches"></picture></p>
 
 | System | State |
 |---|---|

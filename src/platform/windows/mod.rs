@@ -33,6 +33,9 @@ const WM_TRAY: u32 = WM_APP + 1;
 const WM_LABEL: u32 = WM_APP + 2;
 const WM_SETTINGS: u32 = WM_APP + 5;
 
+/// Regular and bold, for the settings window.
+pub const UI_FONTS: (&str, &str) = (r"C:\Windows\Fonts\segoeui.ttf", r"C:\Windows\Fonts\seguisb.ttf");
+
 static WINDOW: AtomicUsize = AtomicUsize::new(0);
 static LABEL: Mutex<Option<String>> = Mutex::new(None);
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);

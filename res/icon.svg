@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f8cff"/>
+      <stop offset="1" stop-color="#7a3ff2"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset=".55" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mic" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#dfe6ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#back)"/>
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#shine)"/>
+  <rect x="98" y="48" width="60" height="98" rx="30" fill="url(#mic)"/>
+  <g fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round">
+    <path d="M76 116a52 52 0 0 0 104 0"/>
+    <path d="M128 168v32M102 202h52"/>
+  </g>
+  <!-- waves -->
+  <g fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="10" stroke-linecap="round">
+    <path d="M52 78v36M204 78v36"/>
+    <path d="M30 90v12M226 90v12"/>
+  </g>
+</svg>

@@ -8,6 +8,7 @@
 //! - `show_label`, `hide_label`: the label near the bottom of the screen. Called from any thread.
 //! - `message`: a message box. `show_settings_window`: brings the settings window to the front.
 //! - `autostart`, `set_autostart`: starting when the user signs in.
+//! - `UI_FONTS`: font files for the settings window; without them it uses its own.
 //! - `settings_dir`, `data_dir`, `locale`, `curl`: where things are.
 
 #[cfg(windows)]
