@@ -173,7 +173,6 @@ const TEXT_WIDTH: f32 = 640.0;
 const LINE: f32 = 28.0;
 /// The part below the text that the wave has for itself.
 const WAVE: f32 = 40.0;
-const WAVE_WIDTH: f32 = 300.0;
 /// From the wave to the bottom edge of the screen, or of the part that the taskbar leaves free.
 pub const GAP: f32 = 44.0;
 /// How far the gradient reaches beyond the contents: at the sides, above, and below.
@@ -239,8 +238,10 @@ struct Label {
     rows: BTreeMap<usize, Row>,
     /// The number of the line at the bottom; in between while the lines move up.
     bottom: f32,
-    /// How many lines the background covers, and how wide the contents are.
-    size: [f32; 2],
+    /// How wide the lines can be. The background always has this width, however short the text is.
+    width: f32,
+    /// How many lines the background covers.
+    height: f32,
     opacity: f32,
     leaving: bool,
     time: f32,
@@ -268,7 +269,8 @@ impl Label {
         }
         let jump = self.rows.is_empty();
         let soft = if place.glass { SOFT } else { HARD };
-        let width = (TEXT_WIDTH * s).min(place.width - 2.0 * soft[0] * s).max(80.0);
+        let width = (TEXT_WIDTH * s).min(place.width - 2.0 * soft[0] * s).max(80.0).round();
+        self.width = width;
         self.lines.set(text, |t| screen.width(t, s) <= width);
 
         // One more than can be seen, for while they move.
@@ -291,7 +293,7 @@ impl Label {
             self.bottom = count.max(1) as f32 - 1.0;
         }
         if fresh || moved {
-            self.size = self.wanted();
+            self.height = self.wanted_height();
         }
         if fresh {
             (self.opacity, self.level) = (0.0, 0.0);
@@ -299,9 +301,8 @@ impl Label {
         }
     }
 
-    fn wanted(&self) -> [f32; 2] {
-        let widest = self.rows.values().rev().take(MAX_LINES).map(|r| r.mask.w as f32).fold(0.0, f32::max);
-        [self.lines.ends.len().clamp(1, MAX_LINES) as f32, widest.max(WAVE_WIDTH * self.place.map_or(1.0, |p| p.scale))]
+    fn wanted_height(&self) -> f32 {
+        self.lines.ends.len().clamp(1, MAX_LINES) as f32
     }
 
     fn step(&mut self, dt: f32, level: f32) {
@@ -312,9 +313,8 @@ impl Label {
                 *now = to;
             }
         };
-        let wanted = self.wanted();
-        glide(&mut self.size[0], wanted[0], 0.10, 0.005);
-        glide(&mut self.size[1], wanted[1], 0.10, 0.5);
+        let height = self.wanted_height();
+        glide(&mut self.height, height, 0.10, 0.005);
         glide(&mut self.bottom, self.lines.ends.len().max(1) as f32 - 1.0, 0.10, 0.005);
         for r in self.rows.values_mut() {
             glide(&mut r.width, r.mask.w as f32, 0.07, 0.3);
@@ -352,7 +352,7 @@ impl Label {
         let s = place.scale;
         let color = if self.mood == Some(Mood::Problem) { ORANGE } else { BLUE };
         let [side, above, below] = if place.glass { SOFT } else { HARD }.map(|v| (v * s).round());
-        let [rows, wide] = self.size;
+        let (rows, wide) = (self.height, self.width);
         let tall = ((rows * LINE + WAVE) * s).round();
         let (w, h) = ((wide.round() + 2.0 * side) as usize, (tall + above + below) as usize);
         let middle = w as f32 / 2.0;
@@ -527,7 +527,7 @@ mod tests {
                     assert_eq!(f.pixels.len(), f.w * f.h * 4);
                     assert!(f.pixels.chunks_exact(4).all(|c| c[..3].iter().all(|v| *v <= c[3])));
                 }
-                assert_eq!(l.size, l.wanted());
+                assert_eq!(l.height, l.wanted_height());
                 assert!(l.rows.len() <= MAX_LINES + 1);
             }
             l.leaving = true;
