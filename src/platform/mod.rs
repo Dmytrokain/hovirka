@@ -28,7 +28,6 @@ pub use linux::*;
 
 #[cfg(unix)]
 mod single;
-#[cfg(unix)]
 mod text;
 
 pub const APP: &str = "TinyASR Dictate";

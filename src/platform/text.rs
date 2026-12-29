@@ -1,8 +1,11 @@
-//! Draws the label's text on Linux and macOS, with the system's fonts.
+//! Draws the label's text, the same on every system: in Inter, which is part of the program, and in the system's fonts
+//! for the scripts that Inter doesn't have.
 
-use cosmic_text::{Attrs, Buffer, Color, FontSystem, Metrics, Shaping, SwashCache, Weight};
+use cosmic_text::{Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, SwashCache, Weight};
 
 use crate::label::Mask;
+
+static INTER: &[u8] = include_bytes!("../../res/Inter-Medium.ttf");
 
 pub struct Text {
     fonts: FontSystem,
@@ -11,17 +14,15 @@ pub struct Text {
 
 impl Text {
     pub fn new() -> Text {
-        #[allow(unused_mut)]
         let mut fonts = FontSystem::new();
-        #[cfg(target_os = "macos")]
-        fonts.db_mut().set_sans_serif_family("Helvetica Neue");
+        fonts.db_mut().load_font_data(INTER.to_vec());
         Text { fonts, cache: SwashCache::new() }
     }
 
     fn lay_out(&mut self, text: &str, scale: f32) -> Buffer {
         let mut buf = Buffer::new(&mut self.fonts, Metrics::new(19.0 * scale, 26.0 * scale));
         buf.set_size(None, None);
-        buf.set_text(text, &Attrs::new().weight(Weight::MEDIUM), Shaping::Advanced, None);
+        buf.set_text(text, &Attrs::new().family(Family::Name("Inter")).weight(Weight::MEDIUM), Shaping::Advanced, None);
         buf.shape_until_scroll(&mut self.fonts, false);
         buf
     }

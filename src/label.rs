@@ -1,5 +1,5 @@
-//! The words near the bottom of the screen: no frame, just a soft dark gradient behind them, and a wave below that
-//! moves with the voice. New lines come in at the bottom; the old ones move up, dim and disappear.
+//! The words near the bottom of the screen: no frame, just a soft dark gradient behind them, and a blue line below
+//! that moves with the voice. New lines come in at the bottom; the old ones move up, dim and disappear.
 //!
 //! It's drawn here, the same for every system, on a thread of its own so that neither the keys nor the recognition
 //! wait for it. The system only turns lines into pictures and puts the result on screen (`Screen`).
@@ -186,16 +186,10 @@ const TRAVEL: f32 = 0.55;
 const RATE: f32 = 60.0;
 
 type Rgb = [f32; 3];
-const BACK: Rgb = [9.0, 10.0, 18.0];
-const NEON: [Rgb; 4] = [[45.0, 212.0, 238.0], [79.0, 124.0, 255.0], [150.0, 80.0, 250.0], [235.0, 90.0, 225.0]];
-const WARM: [Rgb; 4] = [[255.0, 176.0, 66.0], [255.0, 120.0, 80.0], [255.0, 84.0, 104.0], [255.0, 120.0, 80.0]];
-
-/// The color at `at`, where 0 and 1 are the same place.
-fn color(colors: &[Rgb; 4], at: f32) -> Rgb {
-    let x = at.rem_euclid(1.0) * 4.0;
-    let (a, b) = (colors[x as usize % 4], colors[(x as usize + 1) % 4]);
-    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * x.fract())
-}
+const BACK: Rgb = [16.0, 16.0, 18.0];
+const TEXT: Rgb = [250.0, 250.0, 252.0];
+const BLUE: Rgb = [10.0, 132.0, 255.0];
+const ORANGE: Rgb = [255.0, 159.0, 10.0];
 
 fn smooth(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
@@ -355,7 +349,7 @@ impl Label {
     fn draw(&mut self) -> Frame {
         let place = self.place.unwrap();
         let s = place.scale;
-        let colors = if self.mood == Some(Mood::Problem) { &WARM } else { &NEON };
+        let color = if self.mood == Some(Mood::Problem) { ORANGE } else { BLUE };
         let [side, above, below] = if place.glass { SOFT } else { HARD }.map(|v| (v * s).round());
         let [rows, wide] = self.size;
         let tall = ((rows * LINE + WAVE) * s).round();
@@ -379,28 +373,22 @@ impl Label {
         let axis = floor - WAVE * s * 0.42;
         let half = (wide / 2.0).min(230.0 * s);
         let reach = 15.0 * s;
-        // Waves per pixel, speed, size, strength
-        for (k, speed, size, bright) in [(0.047, 5.2, 0.55, 0.30), (0.036, -4.1, 0.75, 0.45), (0.029, 6.3, 1.0, 0.95)] {
-            let height = |x: f32| {
-                let ago = (x.abs() / half).min(1.0);
-                let heard = (self.heard(ago) * 2.0 + self.heard((ago - 0.06).max(0.0)) + self.heard((ago + 0.06).min(1.0))) / 4.0;
-                let loud = 0.07 + 0.93 * heard;
-                (x / s * k * 2.2 - self.time * speed).sin() * loud * size * reach * smooth((1.0 - ago) * 1.6)
-            };
-            for x in (middle - half).max(0.0) as usize..((middle + half) as usize).min(w) {
-                let dx = x as f32 + 0.5 - middle;
-                let (y0, slope) = (height(dx), height(dx + 0.5) - height(dx - 0.5));
-                let steep = (1.0 + slope * slope).sqrt();
-                let ends = smooth((1.0 - dx.abs() / half) * 2.5) * bright;
-                let rgb = color(colors, dx / half * 0.35 - self.time * 0.12);
-                let far = 7.0 * s;
-                let span = far * steep;
-                for y in (axis + y0 - span).max(0.0) as usize..((axis + y0 + span) as usize + 1).min(h) {
-                    let d = (y as f32 + 0.5 - axis - y0).abs() / steep;
-                    let line = (0.5 + 0.9 * s - d).clamp(0.0, 1.0);
-                    let glow = 0.30 * (1.0 - d / far).max(0.0).powi(2);
-                    blend(x, y, rgb, line.max(glow) * ends);
-                }
+        let height = |x: f32| {
+            let ago = (x.abs() / half).min(1.0);
+            let heard = (self.heard(ago) * 2.0 + self.heard((ago - 0.06).max(0.0)) + self.heard((ago + 0.06).min(1.0))) / 4.0;
+            // Two waves of different lengths, so that it doesn't look mechanical.
+            let shape = 0.72 * (x / s * 0.068 - self.time * 6.3).sin() + 0.28 * (x / s * 0.031 + self.time * 3.7).sin();
+            shape * (0.05 + 0.95 * heard) * reach * smooth((1.0 - ago) * 1.6)
+        };
+        for x in (middle - half).max(0.0) as usize..((middle + half) as usize).min(w) {
+            let dx = x as f32 + 0.5 - middle;
+            let (y0, slope) = (height(dx), height(dx + 0.5) - height(dx - 0.5));
+            let steep = (1.0 + slope * slope).sqrt();
+            let ends = smooth((1.0 - dx.abs() / half) * 2.5);
+            let span = (1.1 * s + 1.0) * steep;
+            for y in (axis + y0 - span).max(0.0) as usize..((axis + y0 + span) as usize + 1).min(h) {
+                let d = (y as f32 + 0.5 - axis - y0).abs() / steep;
+                blend(x, y, color, (0.5 + 1.1 * s - d).clamp(0.0, 1.0) * ends);
             }
         }
 
@@ -432,7 +420,7 @@ impl Label {
                     let a = cover(y) * (1.0 - part) + above * part;
                     let yy = row + y as f32;
                     if a > 0.0 && yy >= 0.0 && yy < h as f32 {
-                        blend(at as usize, yy as usize, [246.0, 248.0, 255.0], a * seen * light * strength);
+                        blend(at as usize, yy as usize, TEXT, a * seen * light * strength);
                     }
                 }
             }
@@ -449,7 +437,7 @@ impl Label {
 
 /// Shows every state for a moment, with a made-up voice. For checking how it looks.
 #[cfg(not(target_os = "macos"))]
-pub fn demo() {
+pub fn demo(text: &str) {
     let wait = |ms: u64| {
         for i in 0..ms / 30 {
             audio::set_level(0.25 * (i as f32 * 0.35).sin().abs() * (0.4 + 0.6 * (i as f32 * 0.07).sin().abs()));
@@ -458,7 +446,7 @@ pub fn demo() {
     };
     show(Mood::Listening, "Listening · Ukrainian");
     wait(1500);
-    let words: Vec<&str> = "Оскільки на день можна було здобути лише вісімнадцять медалей, низка країн не змогла піднятися на п'єдестал. Але кожна з них усе одно привезла додому щось важливе, і про це варто розповісти окремо, бо такі історії запам'ятовуються надовше за цифри.".split(' ').collect();
+    let words: Vec<&str> = text.split(' ').collect();
     for n in 1..=words.len() {
         show(Mood::Live, &words[..n].join(" "));
         wait(130);

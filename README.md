@@ -34,7 +34,7 @@ Choose any number of languages, each with its own key. To begin with there is En
 | Windows, Linux | Right Ctrl | Right Alt | Menu, Insert, Scroll Lock, F1 to F12 |
 | macOS | Right Option | Right Command | Right Control, F1 to F12 |
 
-<p align="center"><img src="docs/label.png" width="700" alt="Three lines of dictated text on a soft dark gradient, with a glowing wave below them"></p>
+<p align="center"><img src="docs/label.png" width="700" alt="Three lines of dictated text on a soft dark gradient, with a blue wave below them"></p>
 
 - The words show near the bottom of the screen while you speak, and may still change. The last three lines show: new ones come in at the bottom, and older ones move up and disappear. The wave below them moves with your voice, so you can see that the microphone hears you. What gets typed is a more accurate second pass.
 - Pressing another key while holding cancels, so shortcuts and AltGr characters keep working.
@@ -74,7 +74,8 @@ The models are in 37 files, some with several languages. `src/langs.rs` lists 94
 | [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) | Finding where there is speech. Part of the program (2 MB). |
 | [cpal](https://github.com/RustAudio/cpal) | The microphone on every system |
 | [egui / eframe](https://github.com/emilk/egui) | The settings window |
-| windows-sys, objc2, x11rb, ksni, cosmic-text | Calling each system, and the label's text on Linux and macOS |
+| windows-sys, objc2, x11rb, ksni, cosmic-text | Calling each system, and drawing the label's text |
+| [Inter](https://github.com/rsms/inter) (OFL 1.1) | The label's font, part of the program |
 
 tinyasr is a library: it turns audio samples into words, and has no program for the desktop. **Added here:** hold-to-talk keys, microphone capture and resampling, running both passes together, typing into other programs, the live label, the tray icon, settings, model downloads, and the installers.
 

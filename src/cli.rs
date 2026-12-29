@@ -33,10 +33,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
         #[cfg(not(target_os = "macos"))]
         "--label" => {
             crate::label::start(platform::label);
-            crate::label::demo();
+            crate::label::demo(args.get(1).map_or("Оскільки на день можна було здобути лише вісімнадцять медалей, низка країн не змогла піднятися на п'єдестал. Але кожна з них усе одно привезла додому щось важливе, і про це варто розповісти окремо, бо такі історії запам'ятовуються надовше за цифри.", |t| t));
             Ok(())
         }
-        _ => Err("usage: --settings | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --type TEXT | --mic-test | --label | --quit".into()),
+        _ => Err("usage: --settings | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --type TEXT | --mic-test | --label [TEXT] | --quit".into()),
     }
 }
 

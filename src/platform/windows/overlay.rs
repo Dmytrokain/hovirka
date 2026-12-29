@@ -11,6 +11,7 @@ use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::win::w;
+use crate::platform::text::Text;
 use crate::label::{Frame, Mask, Place, Screen};
 
 const EX_STYLE: u32 = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT;
@@ -22,6 +23,7 @@ pub struct Overlay {
     area: RECT,
     scale: f32,
     visible: bool,
+    text: Text,
 }
 
 impl Overlay {
@@ -47,19 +49,7 @@ impl Overlay {
         if hwnd.is_null() {
             return Err("could not create the window".into());
         }
-        Ok(Overlay { hwnd, dc: unsafe { CreateCompatibleDC(null_mut()) }, area: unsafe { std::mem::zeroed() }, scale: 1.0, visible: false })
-    }
-
-    /// Calls `f` with the font selected.
-    fn with_font<R>(&self, scale: f32, f: impl FnOnce(HDC) -> R) -> R {
-        unsafe {
-            let font = CreateFontW(-(19.5 * scale) as i32, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, ANTIALIASED_QUALITY as u32, 0, w("Segoe UI").as_ptr());
-            let old = SelectObject(self.dc, font);
-            let r = f(self.dc);
-            SelectObject(self.dc, old);
-            DeleteObject(font);
-            r
-        }
+        Ok(Overlay { hwnd, dc: unsafe { CreateCompatibleDC(null_mut()) }, area: unsafe { std::mem::zeroed() }, scale: 1.0, visible: false, text: Text::new() })
     }
 
     /// Calls `f` with a new picture selected, and its pixels.
@@ -82,12 +72,6 @@ impl Overlay {
     }
 }
 
-fn measure(dc: HDC, text: &str) -> (i32, i32) {
-    let mut r: RECT = unsafe { std::mem::zeroed() };
-    unsafe { DrawTextW(dc, w(text).as_ptr(), -1, &mut r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX) };
-    (r.right, r.bottom)
-}
-
 impl Screen for Overlay {
     const FPS: u32 = 60;
 
@@ -106,27 +90,11 @@ impl Screen for Overlay {
     }
 
     fn width(&mut self, text: &str, scale: f32) -> f32 {
-        self.with_font(scale, |dc| measure(dc, text).0 as f32)
+        self.text.width(text, scale)
     }
 
     fn line(&mut self, text: &str, scale: f32) -> Mask {
-        self.with_font(scale, |dc| {
-            let (tw, th) = measure(dc, text);
-            let mut mask = Mask { w: tw.max(1) as usize, h: th.max(1) as usize, alpha: Vec::new() };
-            self.with_bitmap(mask.w, mask.h, |pixels| {
-                pixels.fill(0);
-                unsafe {
-                    SetBkMode(dc, TRANSPARENT as i32);
-                    SetTextColor(dc, 0x00FF_FFFF);
-                    let mut r = RECT { left: 0, top: 0, right: tw, bottom: th };
-                    DrawTextW(dc, w(text).as_ptr(), -1, &mut r, DT_SINGLELINE | DT_NOPREFIX);
-                    GdiFlush();
-                }
-                mask.alpha = pixels.chunks_exact(4).map(|p| p[1]).collect();
-            });
-            mask.alpha.resize(mask.w * mask.h, 0);
-            mask
-        })
+        self.text.line(text, scale)
     }
 
     fn show(&mut self, f: &Frame) {
