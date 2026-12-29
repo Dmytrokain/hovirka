@@ -55,6 +55,7 @@ pub fn run(rx: Receiver<Cmd>, jobs: Sender<Job>) {
                         std::thread::sleep(TAIL);
                     }
                     drop(s);
+                    set_level(0.0);
                     _ = jobs.send(if long_enough { Job::End } else { Job::Abort });
                 }
             }

@@ -1,8 +1,8 @@
 //! Draws the label's text on Linux and macOS, with the system's fonts.
 
-use cosmic_text::{Attrs, Buffer, Color, FontSystem, Metrics, Shaping, SwashCache};
+use cosmic_text::{Attrs, Buffer, Color, FontSystem, Metrics, Shaping, SwashCache, Weight};
 
-use crate::pill::Mask;
+use crate::label::Mask;
 
 pub struct Text {
     fonts: FontSystem,
@@ -18,26 +18,22 @@ impl Text {
         Text { fonts, cache: SwashCache::new() }
     }
 
-    fn lay_out(&mut self, text: &str, width: f32, scale: f32) -> Buffer {
-        let mut buf = Buffer::new(&mut self.fonts, Metrics::new(18.0 * scale, 25.0 * scale));
-        buf.set_size(Some(width), None);
-        buf.set_text(text, &Attrs::new(), Shaping::Advanced, None);
+    fn lay_out(&mut self, text: &str, scale: f32) -> Buffer {
+        let mut buf = Buffer::new(&mut self.fonts, Metrics::new(19.0 * scale, 26.0 * scale));
+        buf.set_size(None, None);
+        buf.set_text(text, &Attrs::new().weight(Weight::MEDIUM), Shaping::Advanced, None);
         buf.shape_until_scroll(&mut self.fonts, false);
         buf
     }
 
-    pub fn lines(&mut self, text: &str, width: f32, scale: f32) -> usize {
-        self.lay_out(text, width, scale).layout_runs().count()
+    pub fn width(&mut self, text: &str, scale: f32) -> f32 {
+        self.lay_out(text, scale).layout_runs().map(|r| r.line_w).fold(0.0, f32::max)
     }
 
-    pub fn draw(&mut self, text: &str, width: f32, scale: f32) -> Mask {
-        let mut buf = self.lay_out(text, width, scale);
-        let (mut tw, mut th) = (1f32, 1f32);
-        for r in buf.layout_runs() {
-            tw = tw.max(r.line_w);
-            th = th.max(r.line_top + r.line_height);
-        }
-        let (w, h) = (tw.ceil() as usize, th.ceil() as usize);
+    pub fn line(&mut self, text: &str, scale: f32) -> Mask {
+        let mut buf = self.lay_out(text, scale);
+        let w = buf.layout_runs().map(|r| r.line_w).fold(1.0, f32::max).ceil() as usize;
+        let h = (26.0 * scale).ceil() as usize;
         let mut alpha = vec![0u8; w * h];
         buf.draw(&mut self.fonts, &mut self.cache, Color::rgb(255, 255, 255), |x, y, dw, dh, c| {
             for yy in y.max(0)..(y + dh as i32).min(h as i32) {
@@ -48,5 +44,23 @@ impl Text {
             }
         });
         Mask { w, h, alpha }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn draws_left_to_right_and_right_to_left() {
+        let mut t = Text::new();
+        for text in ["Привіт", "مرحبا بالعالم"] {
+            let m = t.line(text, 1.0);
+            assert_eq!(m.w, t.width(text, 1.0).ceil() as usize);
+            // On both ends, so nothing is cut off.
+            for part in [0..m.w / 3, m.w * 2 / 3..m.w] {
+                assert!((0..m.h).any(|y| part.clone().any(|x| m.alpha[y * m.w + x] > 100)), "{text}");
+            }
+        }
     }
 }

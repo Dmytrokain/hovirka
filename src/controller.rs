@@ -1,7 +1,7 @@
 //! What happens when: the same on every system. The system's part is in `platform`.
 //!
 //! Threads: the platform's main thread sees the keys and has the windows; `controller` decides what to show;
-//! `pill` draws the label;
+//! `label` draws the words on screen;
 //! `audio` has the microphone; `recog` recognizes speech and types the text.
 
 use std::process::Child;
@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use crate::audio::{self, Cmd};
 use crate::keys::{Action, HOTKEYS, Keys};
 use crate::recog::{self, Job, Outcome};
-use crate::pill::{self, Mood};
+use crate::label::{self, Mood};
 use crate::{langs, platform, settings};
 
 /// Nothing shows before this, so ordinary shortcuts don't make it flash.
@@ -38,7 +38,7 @@ pub fn start() {
     let (job_tx, job_rx) = channel();
     _ = MESSAGES.set(tx.clone());
     KEYS.lock().unwrap().binds = settings::get().binds;
-    pill::start(platform::label);
+    label::start(platform::label);
     let jobs = job_tx.clone();
     std::thread::spawn(move || audio::run(audio_rx, jobs));
     std::thread::spawn(move || {
@@ -138,13 +138,13 @@ impl Label {
     fn show(&mut self, mood: Mood, text: &str) {
         self.visible = true;
         self.hide_at = None;
-        pill::show(mood, text);
+        label::show(mood, text);
     }
 
     fn hide(&mut self) {
         self.visible = false;
         self.hide_at = None;
-        pill::hide();
+        label::hide();
     }
 
     fn show_listening(&mut self) {

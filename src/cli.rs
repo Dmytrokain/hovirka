@@ -32,8 +32,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "--mic-test" => mic_test(),
         #[cfg(not(target_os = "macos"))]
         "--label" => {
-            crate::pill::start(platform::label);
-            crate::pill::demo();
+            crate::label::start(platform::label);
+            crate::label::demo();
             Ok(())
         }
         _ => Err("usage: --settings | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --type TEXT | --mic-test | --label | --quit".into()),

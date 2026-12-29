@@ -34,9 +34,9 @@ Choose any number of languages, each with its own key. To begin with there is En
 | Windows, Linux | Right Ctrl | Right Alt | Menu, Insert, Scroll Lock, F1 to F12 |
 | macOS | Right Option | Right Command | Right Control, F1 to F12 |
 
-<p align="center"><img src="docs/label.png" width="700" alt="The label: a dark pill with a glowing edge, bars that follow the voice, and the words so far"></p>
+<p align="center"><img src="docs/label.png" width="700" alt="Three lines of dictated text on a soft dark gradient, with a glowing wave below them"></p>
 
-- The words show near the bottom of the screen while you speak, and may still change. The bars beside them move with your voice, so you can see that the microphone hears you. What gets typed is a more accurate second pass.
+- The words show near the bottom of the screen while you speak, and may still change. The last three lines show: new ones come in at the bottom, and older ones move up and disappear. The wave below them moves with your voice, so you can see that the microphone hears you. What gets typed is a more accurate second pass.
 - Pressing another key while holding cancels, so shortcuts and AltGr characters keep working.
 - The tray or menu bar icon has the settings and the last text. Starting the app again also opens the settings.
 
@@ -87,7 +87,7 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 | `src/controller.rs` | What happens when, the same on every system |
 | `src/keys.rs` | Hold-to-talk logic and the available hotkeys |
 | `src/audio.rs` | Microphone and resampling |
-| `src/pill.rs` | Drawing and animating the label, the same on every system |
+| `src/label.rs` | Drawing and animating the label, the same on every system |
 | `src/recog.rs` | Loading models, the live pass and the final pass |
 | `src/langs.rs`, `src/models.rs` | The list of languages; downloading and checking models |
 | `src/settings.rs`, `src/settings_window.rs` | The settings file and its window |
@@ -103,7 +103,7 @@ Keys, microphone, recognition and the label each have their own thread, so none 
 | Seeing the keys | Low-level keyboard hook | Event tap | XInput 2 raw events |
 | Hiding F-keys from other programs | The hook swallows them | The tap swallows them | Key grab |
 | Typing | `SendInput` with Unicode | `CGEvent` with Unicode | XTEST |
-| Showing the label | Layered Win32 window | AppKit panel | X window; see-through if the desktop has a compositor |
+| Showing the label | Layered Win32 window | AppKit panel | X window; the background is solid if the desktop has no compositor |
 | Icon | Notification area | Menu bar | StatusNotifierItem |
 | Start at sign-in | `Run` registry value | LaunchAgent | Autostart `.desktop` file |
 | Only one copy | Mutex | Socket | Socket |

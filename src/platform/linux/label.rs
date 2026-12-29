@@ -7,7 +7,7 @@ use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 
 use super::Any;
-use crate::pill::{Frame, Mask, Place, Screen};
+use crate::label::{Frame, Mask, Place, Screen};
 use crate::platform::text::Text;
 
 pub struct Label {
@@ -121,12 +121,12 @@ impl Screen for Label {
         Place { scale: self.scale, width: self.area.2 as f32, glass: self.use_glass }
     }
 
-    fn lines(&mut self, text: &str, width: f32, scale: f32) -> usize {
-        self.text.lines(text, width, scale)
+    fn width(&mut self, text: &str, scale: f32) -> f32 {
+        self.text.width(text, scale)
     }
 
-    fn text(&mut self, text: &str, width: f32, scale: f32) -> Mask {
-        self.text.draw(text, width, scale)
+    fn line(&mut self, text: &str, scale: f32) -> Mask {
+        self.text.line(text, scale)
     }
 
     fn show(&mut self, f: &Frame) {
