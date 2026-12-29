@@ -5,8 +5,6 @@
 #
 # Run it on the Mac that has the update key (made once with Sparkle's generate_keys --account tinyasr-dictate).
 # Before it: packaging/macos/build.sh, and the Windows installer built by packaging\windows\build.ps1.
-# The key, the signing certificate and the bundle identifier keep the app's first name, tinyasr-dictate: installed
-# apps only take updates that match.
 # The release notes come from dist/notes.md if there is one. SPARKLE_KEY_FILE: the update key in a file, as in
 # GitHub Actions, instead of the Keychain.
 # Installed apps look at the feeds of the latest release: appcast-macos.xml and appcast-windows.xml.

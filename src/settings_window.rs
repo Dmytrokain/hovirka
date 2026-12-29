@@ -567,7 +567,7 @@ impl Window {
         section(ui, "Your words");
         card(ui, |ui| {
             ui.add_space(6.0);
-            let edit = egui::TextEdit::multiline(&mut self.words).id(egui::Id::new(WORDS)).desired_rows(3).desired_width(f32::INFINITY).hint_text("GitHub\nгітхаб = GitHub");
+            let edit = egui::TextEdit::multiline(&mut self.words).id(egui::Id::unique(WORDS)).desired_rows(3).desired_width(f32::INFINITY).hint_text("GitHub\nгітхаб = GitHub");
             if ScrollArea::vertical().id_salt("words").max_height(120.0).show(ui, |ui| ui.add(edit)).inner.changed() {
                 self.s.words = words::lines(&self.words);
             }
@@ -859,7 +859,7 @@ mod tests {
         let enter = |pressed| egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
         let text = |t: &str| egui::Event::Text(t.into());
         for events in [vec![], vec![text("Hovirka")], vec![enter(true), enter(false)], vec![enter(true), enter(false)], vec![text("гітхаб = GitHub")]] {
-            ctx.memory_mut(|m| m.request_focus(egui::Id::new(WORDS)));
+            ctx.memory_mut(|m| m.request_focus(egui::Id::unique(WORDS)));
             _ = ctx.run_ui(egui::RawInput { events, focused: true, ..Default::default() }, |ui| w.settings(ui));
         }
         assert_eq!(w.words, "Hovirka\n\nгітхаб = GitHub"); // the empty line stays while typing

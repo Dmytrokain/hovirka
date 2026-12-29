@@ -2,28 +2,26 @@
 
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use super::data_dir;
 use crate::controller;
 
-const SOCKET: &str = "tinyasr-dictate.sock"; // the app's first name
-
 fn path() -> PathBuf {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|d| d.is_dir());
-    dir.unwrap_or_else(data_dir).join(SOCKET)
+    dir.unwrap_or_else(data_dir).join("hovirka.sock")
 }
 
-fn tell(path: PathBuf, what: &[u8]) -> Option<UnixStream> {
-    let mut s = UnixStream::connect(path).ok()?;
+fn tell(what: &[u8]) -> Option<UnixStream> {
+    let mut s = UnixStream::connect(path()).ok()?;
     s.write_all(what).ok()?;
     Some(s)
 }
 
 /// False if the app is already running: it was told to show its settings. Else listens, and calls `quit` when asked to.
 pub fn start(quit: fn()) -> Result<bool, String> {
-    if tell(path(), b"s").is_some() {
+    if tell(b"s").is_some() {
         return Ok(false);
     }
     let p = path();
@@ -53,21 +51,8 @@ pub fn exit() -> ! {
 
 /// Asks the running app to quit, and waits until it has: its end of the connection closes.
 pub fn quit_running() {
-    quit_at(path());
-}
-
-/// The same for an app whose socket is in this folder.
-pub fn quit(folder: &Path) {
-    quit_at(folder.join(SOCKET));
-}
-
-fn quit_at(path: PathBuf) {
-    if let Some(mut s) = tell(path, b"q") {
+    if let Some(mut s) = tell(b"q") {
         _ = s.set_read_timeout(Some(Duration::from_secs(5)));
         _ = s.read(&mut [0]);
     }
-}
-
-pub fn already_running() -> bool {
-    UnixStream::connect(path()).is_ok()
 }

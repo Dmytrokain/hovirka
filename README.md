@@ -5,7 +5,7 @@
 <p align="center"><b>Hold a key, speak, release. Your words are typed at the cursor, in any program.</b><br>
 Offline, private and free. 94 languages, with punctuation.</p>
 
-<p align="center"><sub><i>Hovirka</i> (говірка) is Ukrainian for a local way of speaking. Until version 2.0 the app was called TinyASR Dictate.</sub></p>
+<p align="center"><sub><i>Hovirka</i> (говірка) is Ukrainian for a local way of speaking.</sub></p>
 
 <p align="center">
 <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Dmytrokain/hovirka?label=download&color=0a84ff" alt="Latest release"></a>
@@ -141,7 +141,7 @@ In the settings, under **Your words**, list names and terms the app gets wrong, 
 
 Listening for a word is a hint, not a guarantee. If it still comes out wrong, see what the app types instead, and put that on the left of an `=`. Other forms of a word, such as plurals or Ukrainian cases, need lines of their own. The app listens for about 60 words, the last ones in the list first; the spelling works for all of them.
 
-**It keeps itself up to date.** Once a day the app asks GitHub whether tinyasr has a newer version of your languages, and switches to it only after checking that it works. On macOS and Windows it also looks for a new version of the app, and asks before installing it. Updates are signed, so the app installs only ones made here.
+**It keeps itself up to date.** Once a day the app asks GitHub whether tinyasr has a newer version of your languages, and switches to it only after checking that it works. A short note on screen tells you when that happened. It also looks for a new version of the app: macOS and Windows ask before installing it, and on Linux you get a message with the address. Updates are signed, so the app installs only ones made here.
 
 ## How it works
 

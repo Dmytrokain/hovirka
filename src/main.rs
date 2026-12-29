@@ -15,11 +15,8 @@ mod settings_window;
 mod words;
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() {
-        platform::take_over();
-    }
     let first_run = !settings::load();
+    let args: Vec<String> = std::env::args().skip(1).collect();
     if !args.is_empty() {
         if let Err(e) = cli::run(&args) {
             println!("error: {e}");

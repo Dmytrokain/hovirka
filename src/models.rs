@@ -94,7 +94,8 @@ const REPO: &str = "https://api.github.com/repos/dkaraush/tinyasr";
 
 /// Keeps the downloaded models up to date with tinyasr's own: once a day it asks GitHub whether a model file changed,
 /// and if so downloads it, checks that this program can use it, and puts it in place of the old one. Runs forever.
-pub fn keep_updated() {
+/// `updated` is told of each one replaced.
+pub fn keep_updated(updated: impl Fn(&Model)) {
     // Not while the program is still starting.
     std::thread::sleep(Duration::from_secs(90));
     loop {
@@ -102,8 +103,10 @@ pub fn keep_updated() {
         let due = fs::metadata(&checked).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_none_or(|e| e >= EVERY);
         if due {
             for m in MODELS.iter().filter(|m| file(m).exists()) {
-                if let Err(e) = update(m) {
-                    eprintln!("model update {}: {e}", m.name);
+                match update(m) {
+                    Ok(true) => updated(m),
+                    Ok(false) => {}
+                    Err(e) => eprintln!("model update {}: {e}", m.name),
                 }
             }
             _ = File::create(checked);
@@ -117,8 +120,8 @@ fn blob_file(m: &Model) -> PathBuf {
     dir().join(format!("{}.blob", m.name))
 }
 
-/// Replaces a model with tinyasr's newest one, if that is different.
-fn update(m: &'static Model) -> Result<(), String> {
+/// Replaces a model with tinyasr's newest one, if that is different. Returns whether it was.
+fn update(m: &'static Model) -> Result<bool, String> {
     let path = format!("models/{}.tzf.gz", m.name);
     let mine = match fs::read_to_string(blob_file(m)) {
         Ok(b) => b.trim().to_string(),
@@ -131,7 +134,7 @@ fn update(m: &'static Model) -> Result<(), String> {
     };
     let newest = blob(&path, "main")?;
     if newest == mine {
-        return Ok(());
+        return Ok(false);
     }
 
     let part = dir().join(format!("{}.{}.update", m.name, std::process::id()));
@@ -149,7 +152,8 @@ fn update(m: &'static Model) -> Result<(), String> {
     fs::write(&part, &tzf).map_err(|e| e.to_string())?;
     // The recognizer reads the whole file when it loads it, so the file can be swapped at any time.
     fs::rename(&part, file(m)).map_err(|e| e.to_string())?;
-    fs::write(blob_file(m), &newest).map_err(|e| e.to_string())
+    fs::write(blob_file(m), &newest).map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 /// Whether this program can use a model file: it loads, and it still has every language this program expects of it.
@@ -176,7 +180,7 @@ fn blob(path: &str, at: &str) -> Result<String, String> {
 }
 
 /// A request to GitHub's API.
-fn api(url: &str, accept: &str) -> std::process::Command {
+pub fn api(url: &str, accept: &str) -> std::process::Command {
     let mut curl = platform::curl();
     curl.args(["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--connect-timeout", "20"]);
     curl.args(["--header", &format!("Accept: {accept}"), "--header", "X-GitHub-Api-Version: 2022-11-28", url]);

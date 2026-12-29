@@ -1,13 +1,10 @@
 ﻿; Installs for the current user only, so no administrator rights are needed. Built by build.ps1.
 #define App "Hovirka"
 #define Exe "hovirka.exe"
-; Its name up to version 2.0. AppId stays the same, so this updates it, in the folder it was in.
-#define OldApp "TinyASR Dictate"
-#define OldExe "tinyasr-dictate.exe"
 #define Version GetVersionNumbersString("..\..\target\release\" + Exe)
 
 [Setup]
-AppId={{6E0B2B0C-6B0E-4E63-9B0B-3C5B8E1F7A42}
+AppId={{92FAE680-4FB0-452E-9E90-ACA85549B27E}
 AppName={#App}
 AppVersion={#Version}
 AppVerName={#App}
@@ -47,10 +44,6 @@ Source: "..\..\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\NOTICE"; DestDir: "{app}"; DestName: "NOTICE.txt"; Flags: ignoreversion
 Source: "..\..\target\winsparkle-0.9.4\WinSparkle.dll"; DestDir: "{app}"; Flags: ignoreversion
 
-[InstallDelete]
-Type: files; Name: "{app}\{#OldExe}"
-Type: files; Name: "{autoprograms}\{#OldApp}.lnk"
-
 [Icons]
 Name: "{autoprograms}\{#App}"; Filename: "{app}\{#Exe}"
 
@@ -76,21 +69,6 @@ begin
   Result := '';
   if FileExists(ExpandConstant('{app}\{#Exe}')) then
     Exec(ExpandConstant('{app}\{#Exe}'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  if FileExists(ExpandConstant('{app}\{#OldExe}')) then
-    Exec(ExpandConstant('{app}\{#OldExe}'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
-end;
-
-{ "Start with Windows" from before the new name: the same choice, for the new program. }
-procedure CurStepChanged(Step: TSetupStep);
-var
-  Value: String;
-begin
-  if (Step = ssPostInstall) and RegQueryStringValue(HKCU, RunKey, '{#OldApp}', Value) then
-    if CompareText(Value, '"' + ExpandConstant('{app}\{#OldExe}') + '"') = 0 then
-    begin
-      RegWriteStringValue(HKCU, RunKey, '{#App}', '"' + ExpandConstant('{app}\{#Exe}') + '"');
-      RegDeleteValue(HKCU, RunKey, '{#OldApp}');
-    end;
 end;
 
 { Remove "Start with Windows" however it was switched on, but only if it starts this copy. }

@@ -26,8 +26,7 @@ use tray::Choice;
 pub use typing::{mask_alt as hotkey_pressed, type_text};
 use win::w;
 
-/// Still the app's first name, here and in the mutex, so that it and a version from before the new name notice each other.
-const CLASS: &str = "tinyasr-dictate";
+const CLASS: &str = "hovirka";
 
 const WM_TRAY: u32 = WM_APP + 1;
 const WM_SETTINGS: u32 = WM_APP + 5;
@@ -42,7 +41,7 @@ static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
 
 pub fn run(first_run: bool) -> Result<(), String> {
     unsafe {
-        CreateMutexW(null(), 0, w("Local\\tinyasr-dictate").as_ptr());
+        CreateMutexW(null(), 0, w("Local\\hovirka").as_ptr());
         if GetLastError() == ERROR_ALREADY_EXISTS {
             // Started again: show the settings of the one that's running.
             let hwnd = running();
@@ -152,10 +151,6 @@ fn running() -> HWND {
 
 fn settings_window() -> HWND {
     unsafe { FindWindowW(null(), w(SETTINGS_TITLE).as_ptr()) }
-}
-
-pub fn already_running() -> bool {
-    !running().is_null()
 }
 
 /// Asks the window's program to close, and waits until it's gone.

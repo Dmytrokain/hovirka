@@ -30,7 +30,7 @@ use crate::controller;
 #[path = "macos_bridge.rs"]
 mod bridge;
 use crate::label::{Frame, GAP, Mask, Place, Screen};
-pub use single::{already_running, quit_running};
+pub use single::quit_running;
 
 /// Marks our own simulated key presses, so the event tap ignores them.
 const MAGIC: i64 = 0x7A5D_1C7A;
@@ -49,7 +49,6 @@ pub fn run(first_run: bool) -> Result<(), String> {
     if !single::start(|| on_main(|_| quit()))? {
         return Ok(());
     }
-    repair_autostart();
     let mtm = MainThreadMarker::new().ok_or("not on the main thread")?;
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
@@ -378,8 +377,7 @@ pub fn curl() -> Command {
     Command::new("/usr/bin/curl")
 }
 
-/// The app's first name: macOS ties the permissions, and Sparkle the updates, to this identifier.
-const AGENT: &str = "io.github.dmytrokain.tinyasr-dictate";
+const AGENT: &str = "io.github.dmytrokain.hovirka";
 
 fn agent_file() -> PathBuf {
     library().join("LaunchAgents").join(format!("{AGENT}.plist"))
@@ -387,15 +385,6 @@ fn agent_file() -> PathBuf {
 
 pub fn autostart() -> bool {
     agent_file().exists()
-}
-
-/// An update from before the new name renames the program inside the app, and the login item would start nothing.
-fn repair_autostart() {
-    let text = std::fs::read_to_string(agent_file()).unwrap_or_default();
-    let program = text.split_once("<array><string>").and_then(|(_, t)| t.split_once("</string>")).map(|(p, _)| p.replace("&lt;", "<").replace("&amp;", "&"));
-    if program.is_some_and(|p| !std::path::Path::new(&p).exists()) {
-        _ = set_autostart(true);
-    }
 }
 
 pub fn set_autostart(on: bool) -> Result<(), String> {

@@ -4,6 +4,7 @@
 mod label;
 mod tray;
 mod typing;
+mod update;
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -19,7 +20,7 @@ use x11rb::rust_connection::RustConnection;
 use super::{APP, single};
 use crate::keys::HOTKEYS;
 use crate::{controller, settings};
-pub use single::{already_running, quit_running};
+pub use single::quit_running;
 pub use typing::type_text;
 
 /// The connection that watches the keys.
@@ -56,6 +57,7 @@ fn watch(first_run: bool) -> Any<()> {
     controller::start();
     hotkeys_changed();
     tray::start();
+    std::thread::spawn(update::watch);
     if first_run {
         controller::open_setup();
     }

@@ -20,6 +20,7 @@ use crate::{langs, platform, settings};
 
 /// Nothing shows before this, so ordinary shortcuts don't make it flash.
 const SHOW_AFTER: Duration = Duration::from_millis(200);
+const NOTICE_FOR: Duration = Duration::from_secs(5);
 const PROBLEM_FOR: Duration = Duration::from_millis(2500);
 /// If the release of a hidden hotkey is never seen, stop after this long.
 const MAX_HOLD: Duration = Duration::from_secs(300);
@@ -28,6 +29,8 @@ const TICK: Duration = Duration::from_millis(250);
 enum Msg {
     Key(Action, Instant),
     Outcome(Outcome),
+    /// Something to tell when nobody is dictating.
+    Notice(String),
 }
 
 static KEYS: Mutex<Keys> = Mutex::new(Keys::new(Vec::new()));
@@ -44,7 +47,17 @@ pub fn start() {
     label::start(platform::label);
     let jobs = job_tx.clone();
     std::thread::spawn(move || audio::run(audio_rx, jobs));
-    std::thread::spawn(crate::models::keep_updated);
+    let news = tx.clone();
+    std::thread::spawn(move || {
+        crate::models::keep_updated(|m| {
+            let binds = settings::get().binds;
+            let codes: Vec<&str> = binds.iter().map(|b| b.lang.as_str()).collect();
+            let named: Vec<&str> = codes.iter().zip(langs::models_for(&codes)).filter(|(_, u)| u.is_some_and(|u| u.name == m.name)).filter_map(|(c, _)| langs::name(c)).collect();
+            if !named.is_empty() {
+                _ = news.send(Msg::Notice(format!("Newer speech model installed · {}", named.join(", "))));
+            }
+        })
+    });
     std::thread::spawn(move || {
         recog::run(job_rx, |o| {
             if let Outcome::Text(t, lang) = &o {
@@ -274,6 +287,13 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 label.hide();
             }
             Ok(Msg::Key(Action::None, _)) => {}
+            Ok(Msg::Notice(t)) => {
+                if label.listening.is_none() {
+                    label::tags("", "");
+                    label.show(Mood::Working, &t);
+                    label.hide_at = Some(Instant::now() + NOTICE_FOR);
+                }
+            }
             Ok(Msg::Outcome(Outcome::Live(t))) => {
                 label.live = t;
                 if label.visible {
