@@ -1,8 +1,9 @@
-# Every push and pull request: the app must build and pass its tests on all three systems,
+# Every push to main and every pull request: the app must build and pass its tests on all three systems,
 # and the code and its dependencies are checked for known security problems.
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
