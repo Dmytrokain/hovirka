@@ -619,6 +619,7 @@ impl Window {
         }
         ui.add_space(10.0);
         ui.vertical_centered(|ui| quiet(ui, "Changes are saved right away. Your voice never leaves this computer."));
+        ui.vertical_centered(|ui| quiet(ui, concat!("Hovirka ", env!("CARGO_PKG_VERSION"))));
     }
 
     // ---- The setup ----

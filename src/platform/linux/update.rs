@@ -2,8 +2,7 @@
 
 use std::time::Duration;
 
-use super::{APP, data_dir, message};
-use crate::models;
+use super::{APP, curl, data_dir, message};
 
 const LATEST: &str = "https://api.github.com/repos/Dmytrokain/hovirka/releases/latest";
 const PAGE: &str = "https://github.com/Dmytrokain/hovirka/releases/latest";
@@ -25,7 +24,10 @@ pub fn watch() {
 }
 
 fn latest() -> Option<String> {
-    let out = models::api(LATEST, "application/vnd.github+json").output().ok().filter(|o| o.status.success())?;
+    let mut curl = curl();
+    curl.args(["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--connect-timeout", "20"]);
+    curl.args(["--header", "Accept: application/vnd.github+json", "--header", "X-GitHub-Api-Version: 2022-11-28", LATEST]);
+    let out = curl.stdin(std::process::Stdio::null()).output().ok().filter(|o| o.status.success())?;
     tag(&String::from_utf8_lossy(&out.stdout))
 }
 

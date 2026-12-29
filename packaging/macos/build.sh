@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests and builds the app for Apple and Intel Macs: dist/Hovirka.dmg
-# Needs Rust and the Xcode command line tools. SIGN: a signing identity; without one it's only signed for this Mac's checks.
+# Needs Rust and the Xcode command line tools. SIGN: see sign.sh.
+# With --unsigned it stops at dist/dmg/Hovirka.app: the release workflow signs it in another job, where no code is built.
 set -eu
 cd "$(dirname "$0")/../.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -25,15 +26,4 @@ sparkle=$(packaging/macos/sparkle.sh)
 mkdir -p "$app/Contents/Frameworks"
 ditto "$sparkle/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
 cp LICENSE NOTICE THIRD_PARTY_LICENSES.txt "$app/Contents/Resources/"
-# Sparkle's parts first, from the inside out, then the app.
-fw="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
-for part in "$fw/XPCServices/Installer.xpc" "$fw/XPCServices/Downloader.xpc" "$fw/Autoupdate" "$fw/Updater.app" "$app/Contents/Frameworks/Sparkle.framework"; do
-    codesign --force --options runtime --sign "${SIGN:--}" "$part"
-done
-if [ -n "${SIGN:-}" ]; then
-    codesign --force --options runtime --entitlements packaging/macos/entitlements.plist --sign "$SIGN" "$app"
-else
-    codesign --force --sign - "$app"
-fi
-ln -s /Applications dist/dmg/Applications
-hdiutil create -volname "Hovirka" -srcfolder dist/dmg -ov -format UDZO dist/Hovirka.dmg
+[ "${1:-}" = "--unsigned" ] || packaging/macos/sign.sh

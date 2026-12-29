@@ -794,8 +794,14 @@ struct SettingsView: View {
             }
 
             Section {
-                Text("Changes are saved right away. Your voice never leaves this Mac.")
-                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                VStack(spacing: 4) {
+                    Text("Changes are saved right away. Your voice never leaves this Mac.")
+                    // Only the packaged app has a version.
+                    if let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                        Text("Hovirka \(v)").textSelection(.enabled)
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
             }
         }
         .formStyle(.grouped)

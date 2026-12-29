@@ -10,7 +10,9 @@ pub struct Model {
     pub langs: &'static [(&'static str, &'static str)],
 }
 
-/// The tinyasr commit the models are downloaded from; the same one as `vendor/tinyasr`.
+/// The tinyasr commit the models are from; the same one as `vendor/tinyasr`. `packaging/models.sh` reads it, and the
+/// names and checksums below.
+#[allow(dead_code)]
 pub const COMMIT: &str = "c2e03f2";
 
 /// If a language is in several models, the first one is preferred. Left out: en-fa (Persian has its own, better model),

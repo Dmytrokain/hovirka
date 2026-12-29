@@ -25,6 +25,8 @@ jobs:
       new: ${{ steps.v.outputs.new }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - id: v
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,6 +46,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Inno Setup
         run: |
           if (-not (Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
@@ -61,6 +65,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
       - run: packaging/linux/build.sh
       - uses: actions/upload-artifact@v4
@@ -71,8 +77,42 @@ jobs:
             dist/hovirka_amd64.deb
           if-no-files-found: error
 
+  macos:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: packaging/macos/build.sh --unsigned
+      # In an archive, which keeps the symbolic links and the permissions.
+      - run: tar -czf dist/app.tar.gz -C dist/dmg Hovirka.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-unsigned
+          path: dist/app.tar.gz
+          if-no-files-found: error
+
+  # The models this version needs must be there before anyone can install it. Builds nothing.
+  models:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: packaging/models.sh
+
+  # The only job with the signing keys. It must not build or run the app or its dependencies: code from any of
+  # them could take the keys.
   publish:
-    needs: [version, windows, linux]
+    needs: [version, windows, linux, macos, models]
     runs-on: macos-latest
     permissions:
       contents: write
@@ -85,6 +125,13 @@ jobs:
           if gh release view "v${{ needs.version.outputs.version }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.still.outputs.new == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: steps.still.outputs.new == 'true'
+        with:
+          path: dist
+          merge-multiple: true
       - name: Signing certificate
         if: steps.still.outputs.new == 'true'
         env:
@@ -103,15 +150,14 @@ jobs:
           security find-certificate -p "$k" > "$RUNNER_TEMP/cert.pem"
           sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/cert.pem"
           rm "$RUNNER_TEMP/cert.p12"
-      - name: Build
+      - name: Sign
         if: steps.still.outputs.new == 'true'
         # The same certificate as before, so macOS keeps the app's permissions after an update.
-        run: SIGN=4A7422D08D7EA6C12E4F4674985CD2893A56985A packaging/macos/build.sh
-      - uses: actions/download-artifact@v4
-        if: steps.still.outputs.new == 'true'
-        with:
-          path: dist
-          merge-multiple: true
+        run: |
+          mkdir -p dist/dmg
+          tar -xzf dist/app.tar.gz -C dist/dmg
+          rm dist/app.tar.gz # not one of the release's files
+          SIGN=4A7422D08D7EA6C12E4F4674985CD2893A56985A packaging/macos/sign.sh
       - name: Publish
         if: steps.still.outputs.new == 'true'
         env:

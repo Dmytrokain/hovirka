@@ -49,12 +49,12 @@ pub fn start() {
     std::thread::spawn(move || audio::run(audio_rx, jobs));
     let news = tx.clone();
     std::thread::spawn(move || {
-        crate::models::keep_updated(|m| {
+        crate::models::update_with_app(|m| {
             let binds = settings::get().binds;
             let codes: Vec<&str> = binds.iter().map(|b| b.lang.as_str()).collect();
             let named: Vec<&str> = codes.iter().zip(langs::models_for(&codes)).filter(|(_, u)| u.is_some_and(|u| u.name == m.name)).filter_map(|(c, _)| langs::name(c)).collect();
             if !named.is_empty() {
-                _ = news.send(Msg::Notice(format!("Newer speech model installed · {}", named.join(", "))));
+                _ = news.send(Msg::Notice(format!("Speech model updated · {}", named.join(", "))));
             }
         })
     });

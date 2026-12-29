@@ -64,7 +64,7 @@ fi
 for f in dist/*.deb dist/*.tar.gz; do [ -f "$f" ] && files="$files $f"; done
 
 if [ -n "$publish" ]; then
-    if [ -f dist/notes.md ]; then set -- --notes-file dist/notes.md; else set -- --generate-notes; fi
+    if [ -f dist/notes.md ]; then set -- --notes-file dist/notes.md; else set -- --generate-notes --notes-start-tag "$(gh release view --repo "$repo" --json tagName --jq .tagName)"; fi
     # shellcheck disable=SC2086
     gh release create "v$version" $files --repo "$repo" --title "Hovirka $version" "$@"
 else

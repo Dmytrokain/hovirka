@@ -141,7 +141,7 @@ In the settings, under **Your words**, list names and terms the app gets wrong, 
 
 Listening for a word is a hint, not a guarantee. If it still comes out wrong, see what the app types instead, and put that on the left of an `=`. Other forms of a word, such as plurals or Ukrainian cases, need lines of their own. The app listens for about 60 words, the last ones in the list first; the spelling works for all of them.
 
-**It keeps itself up to date.** Once a day the app asks GitHub whether tinyasr has a newer version of your languages, and switches to it only after checking that it works. A short note on screen tells you when that happened. It also looks for a new version of the app: macOS and Windows ask before installing it, and on Linux you get a message with the address. Updates are signed, so the app installs only ones made here.
+**It keeps itself up to date.** Once a day the app asks GitHub whether there is a new version of it: macOS and Windows ask before installing it, and on Linux you get a message with the address. Updates are signed, so the app installs only ones made here. Newer speech models come only with a new version of the app, which then downloads them and checks their SHA-256; a short note on screen tells you when that happened.
 
 ## How it works
 
@@ -168,7 +168,7 @@ A key per language costs no time and can't guess wrong. All chosen models stay i
 
 The models are in 37 files, some with several languages. `src/langs.rs` lists 94 languages and variants, such as Serbian in two scripts or regional Arabic, with each file's size and SHA-256. Languages in the same file share one download and one model in memory. English is in several files, so it uses the one another chosen language needs anyway. A download that doesn't match its checksum is thrown away.
 
-Once a day the app asks GitHub whether tinyasr changed one of your files. A newer one is fetched by its git hash, and replaces the old one only if it loads and still has every language it should.
+The app never takes newer models by itself. They are copies of tinyasr's files, kept in this repository's `models` release. A new version of the app may list newer ones; it then downloads the ones you use, and replaces the old ones only if the checksum matches.
 
 </details>
 
@@ -247,7 +247,7 @@ Keys, microphone, recognition and the label each have their own thread, so none 
 
 - The microphone is open **only while you hold a key**, and audio is never saved.
 - To notice the hotkeys the app sees key presses, but **doesn't store them**.
-- The only network access is to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of them or of the app. Nothing about you or what you say is sent.
+- The only network access is to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of the app. Nothing about you or what you say is sent.
 
 ## If nothing is typed
 
@@ -265,7 +265,7 @@ With [Rust](https://rustup.rs):
 | macOS | `packaging/macos/build.sh` | Xcode command line tools |
 | Linux | `packaging/linux/build.sh` | C compiler, pkg-config, ALSA headers |
 
-For the app alone, `cargo run --release`. For a new version, change it in `Cargo.toml` and `res/app.rc`, build it, and run `packaging/release.sh` on the Mac that has the update key: it signs the files, writes the update feeds, and with `--publish` makes the GitHub release that installed apps update from.
+For the app alone, `cargo run --release`. For a new version, change it in `Cargo.toml` and `res/app.rc`, build it, run `packaging/models.sh` to put any new speech models on GitHub, and run `packaging/release.sh` on the Mac that has the update key: it signs the files, writes the update feeds, and with `--publish` makes the GitHub release that installed apps update from.
 
 ## License
 
