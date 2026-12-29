@@ -2,7 +2,7 @@
 # Needs Rust with the MSVC build tools, and Inno Setup 7 (https://jrsoftware.org/isdl.php).
 param([string]$Iscc)
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
+Set-Location "$PSScriptRoot\..\.."
 if (-not $Iscc) {
     $found = Get-Command iscc -ErrorAction SilentlyContinue
     if ($found) { $Iscc = $found.Source }
@@ -16,6 +16,6 @@ foreach ($step in 'test', 'build') {
     cargo $step --release --locked
     if ($LASTEXITCODE) { throw "cargo $step failed" }
 }
-& $Iscc /Qp installer\setup.iss
+& $Iscc /Qp packaging\windows\setup.iss
 if ($LASTEXITCODE) { throw 'The installer could not be built.' }
 Get-Item dist\TinyASR-Dictate-Setup.exe

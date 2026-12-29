@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TinyASR Dictate
+Comment=Hold a key and speak to type
+Comment[uk]=Затисни клавішу й говори, щоб друкувати
+Exec=tinyasr-dictate
+Icon=tinyasr-dictate
+Categories=Utility;Accessibility;
+Keywords=dictation;speech;voice;

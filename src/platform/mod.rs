@@ -1,0 +1,32 @@
+//! What differs between systems. Each one provides the same functions:
+//!
+//! - `run`: the app itself. Starts `controller`, reports keys to it, shows the tray icon, and returns on quitting.
+//! - `quit_running`: closes the running app and waits for it.
+//! - `type_text`: types into the focused program. `is_down`: whether a hotkey is down, if the system can tell.
+//! - `hotkeys_changed`: other hotkeys were chosen.
+//! - `hotkey_pressed`: called at the start of a dictation, for anything the system needs then.
+//! - `show_label`, `hide_label`: the label near the bottom of the screen. Called from any thread.
+//! - `message`: a message box. `show_settings_window`: brings the settings window to the front.
+//! - `autostart`, `set_autostart`: starting when the user signs in.
+//! - `settings_dir`, `data_dir`, `locale`, `curl`: where things are.
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use windows::*;
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+pub use macos::*;
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::*;
+
+#[cfg(unix)]
+mod single;
+
+pub const APP: &str = "TinyASR Dictate";
+pub const SETTINGS_TITLE: &str = "TinyASR Dictate Settings";

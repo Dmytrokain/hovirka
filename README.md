@@ -1,57 +1,143 @@
 # TinyASR Dictate
 
-Hold a key, speak, release: your words are typed wherever the cursor is, in any Windows program. English and Ukrainian. It works offline, and your voice never leaves the computer.
+Hold a key, speak, release: your words are typed wherever the cursor is, in any program. It covers every language of [tinyasr](https://github.com/dkaraush/tinyasr), works offline, and never sends your voice anywhere.
 
 [Українською](README.uk.md)
 
+| System | State |
+|---|---|
+| Windows 10 and 11 | Works |
+| Linux with X11 | Works |
+| Linux with Wayland | Only in programs that run through XWayland, see [below](#linux) |
+| macOS 11 and later | Written and type-checked, but not yet tried on a real Mac |
+
 ## Install
 
-1. Download `TinyASR-Dictate-Setup.exe` from the [latest release](../../releases/latest) and run it. No administrator rights are needed.
-2. The installer isn't signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
-3. The settings window opens the first time. Try dictating into its text box.
+Get the file for your system from the [latest release](../../releases/latest). The programs aren't signed, so Windows and macOS warn about them the first time.
 
-It needs 64-bit Windows 10 or 11 and a microphone.
+- **Windows**: run `TinyASR-Dictate-Setup.exe`. At the warning, choose **More info**, then **Run anyway**. No administrator rights are needed.
+- **macOS**: open `TinyASR-Dictate.dmg` and drag the app to Applications. If macOS refuses to open it, allow it in System Settings > Privacy & Security. Then allow **Accessibility** (to see the hotkeys and to type) and the **microphone** when asked.
+- **Linux**: install the `.deb`, or unpack the `.tar.gz` into `/`. It needs `curl`.
+
+The settings open at the first start. Choose your languages there; each one is downloaded once, 30 to 40 MB.
 
 ## Use
 
-| Hold | To dictate in |
+Choose any number of languages, each with its own key. To begin with there is English, and your system's language if that is another one:
+
+| | First key | Second key | Others to choose from |
+|---|---|---|---|
+| Windows, Linux | Right Ctrl | Right Alt | Menu, Insert, Scroll Lock, F1 to F12 |
+| macOS | Right Option | Right Command | Right Control, F1 to F12 |
+
+- The words show near the bottom of the screen while you speak, and may still change. What gets typed is a more accurate second pass.
+- Pressing another key while holding cancels, so shortcuts and AltGr characters keep working.
+- The tray or menu bar icon has the settings and the last text. Starting the app again also opens the settings.
+
+## How it works
+
+```
+hold key ─► microphone ─► 16 kHz mono ─┬─► live pass ─────► words on screen
+                                       └─► accurate pass ─► release key ─► text typed at the cursor
+```
+
+1. **Key.** The app sees a hotkey go down and starts at once. Its language is known from the key.
+2. **Microphone.** It's opened only now (tens of milliseconds) and closed on release, plus 0.15 s so the last word isn't cut. Holds under 0.3 s count as an ordinary key press.
+3. **Resampling.** Whatever the microphone delivers is mixed to mono and converted to the 16 kHz that tinyasr needs, with a windowed-sinc filter.
+4. **Two passes, while you speak.** tinyasr's streaming `Session` makes the live words, refreshed about every 0.3 s. Its `Transcription` makes the final text in pieces, sentence by sentence, so only the end is left to do on release. In our tests the text was ready 0.1 to 0.2 s after the end on a desktop PC, and 0.5 s on a single core.
+5. **Typing.** Once no Ctrl, Alt or Shift is down, the text is typed as if on the keyboard. The clipboard isn't touched. Line breaks become spaces, because Enter could send a half-finished message.
+
+### Languages, and why there is no automatic detection
+
+tinyasr recognizes one language at a time and never guesses it. It does come with a separate detector, *tinylid*. This app doesn't use it, on purpose:
+
+- **Speed.** Detection has to hear some speech before recognition can start, which delays both the live words and the final text.
+- **Accuracy.** A short phrase often isn't enough to tell similar languages apart, and a wrong guess ruins all of it.
+
+A key per language costs no time and can't guess wrong. All chosen models stay in memory, so switching languages is instant; each takes roughly 100 MB.
+
+The models are in 37 files, some with several languages. `src/langs.rs` lists 94 languages and variants, such as Serbian in two scripts or regional Arabic, with each file's size and SHA-256. Languages in the same file share one download and one model in memory. English is in several files, so it uses the one another chosen language needs anyway. A download that doesn't match its checksum is thrown away.
+
+## What it's built on, and what was added
+
+**From others:**
+
+| Project | Used for |
 |---|---|
-| **Right Ctrl** | English |
-| **Right Alt** | Ukrainian |
+| [tinyasr](https://github.com/dkaraush/tinyasr) by dkaraush (Apache 2.0) | All speech recognition: the engine, unmodified in `vendor/tinyasr`, and the models. They are Zipformer-type networks with 4-bit weights that run on the CPU. |
+| [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) | Finding where there is speech. Part of the program (2 MB). |
+| [cpal](https://github.com/RustAudio/cpal) | The microphone on every system |
+| [egui / eframe](https://github.com/emilk/egui) | The settings window |
+| windows-sys, objc2, x11rb, ksni, cosmic-text | Calling each system, and drawing the label on Linux |
 
-- The words show near the bottom of the screen while you speak, and may still change. What gets typed when you release comes from a more accurate pass over the whole recording.
-- Pressing any other key while holding cancels the dictation, so shortcuts and AltGr characters keep working.
-- Click the microphone icon in the system tray for the settings: keys, microphone, live words, and starting with Windows. Right-click it to copy the last text or quit.
+tinyasr is a library: it turns audio samples into words, and has no program for the desktop. **Added here:** hold-to-talk keys, microphone capture and resampling, running both passes together, typing into other programs, the live label, the tray icon, settings, model downloads, and the installers.
 
-If nothing is typed:
+Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence before your speech, because otherwise it sometimes lost the first word when people spoke at once. And a doubled full stop after Japanese or Chinese sentences is removed.
 
-- **"Microphone is silent"**: check that it isn't muted, and that desktop apps may use it in Windows Settings > Privacy & security > Microphone.
-- **A program running as administrator**: Windows doesn't let other programs type into it, unless TinyASR Dictate runs as administrator too.
-
-## Privacy
-
-The microphone is open only while you hold a key. Audio is never saved, and the app makes no network connections. To notice the hotkeys it has to see key presses, but it doesn't store them.
-
-## Build
-
-With [Rust](https://rustup.rs) (MSVC build tools) and [Inno Setup 7](https://jrsoftware.org/isdl.php):
-
-    .\build.ps1
-
-This runs the tests and makes `dist\TinyASR-Dictate-Setup.exe`. For the app alone, `cargo run --release`.
+### Structure
 
 | File | What it does |
 |---|---|
-| `src/app.rs` | The keyboard hook and what happens when |
-| `src/keys.rs` | Hold-to-talk logic, languages and available hotkeys |
-| `src/audio.rs` | Microphone and conversion to 16 kHz |
-| `src/recog.rs` | Speech recognition, live and final |
-| `src/typing.rs` | Typing into other programs |
-| `src/overlay.rs`, `src/tray.rs`, `src/settings_window.rs` | What you see |
-| `src/cli.rs` | Checks without the hotkeys, such as `tinyasr-dictate.exe --live en speech.wav \| more` |
+| `src/controller.rs` | What happens when, the same on every system |
+| `src/keys.rs` | Hold-to-talk logic and the available hotkeys |
+| `src/audio.rs` | Microphone and resampling |
+| `src/recog.rs` | Loading models, the live pass and the final pass |
+| `src/langs.rs`, `src/models.rs` | The list of languages; downloading and checking models |
+| `src/settings.rs`, `src/settings_window.rs` | The settings file and its window |
+| `src/platform/` | Everything that differs between systems |
+| `src/cli.rs` | Checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
 
-For a new version, change it in `Cargo.toml` and `res/app.rc`.
+Keys, microphone, recognition and display each have their own thread, so none holds up another. The settings window is a separate process: it saves a file, and the running app notices. That keeps the part that is always running small, and a problem in the window can't stop dictation.
 
-## Credits
+### What is done differently on each system
 
-Speech recognition is by [tinyasr](https://github.com/dkaraush/tinyasr) (Apache 2.0; its source is in `vendor/tinyasr`), with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). See [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+| | Windows | macOS | Linux (X11) |
+|---|---|---|---|
+| Seeing the keys | Low-level keyboard hook | Event tap | XInput 2 raw events |
+| Hiding F-keys from other programs | The hook swallows them | The tap swallows them | Key grab |
+| Typing | `SendInput` with Unicode | `CGEvent` with Unicode | XTEST |
+| Label | Win32 window | AppKit panel | X window, text by cosmic-text |
+| Icon | Notification area | Menu bar | StatusNotifierItem |
+| Start at sign-in | `Run` registry value | LaunchAgent | Autostart `.desktop` file |
+| Only one copy | Mutex | Socket | Socket |
+
+#### Windows
+
+- Right Alt on layouts with AltGr also sends a made-up Left Ctrl. It's ignored, or each dictation would cancel itself.
+- Pressing and releasing Alt alone opens a program's menu. A meaningless key press in between prevents it.
+- Windows doesn't let ordinary programs type into ones running as administrator.
+- The C runtime is built in, so nothing else has to be installed.
+
+#### macOS
+
+- Seeing keys and typing both need the Accessibility permission. If it's given while the app runs, the hotkeys start working without a restart.
+- macOS reports modifier keys as a set of flags, with separate bits for left and right. The app reads those to tell Right Option from Left Option.
+- One typing event holds 20 UTF-16 units, so text is sent in pieces that never split a character.
+
+#### Linux
+
+- X11 can only press keys, not send characters. The characters needed are put on keys the layout leaves empty, those are pressed, and then emptied again. This works for any script and layout.
+- **Wayland** deliberately keeps programs from seeing each other's keys and typing into each other. The app says so when it starts there. Proper support would go through the desktop's GlobalShortcuts and RemoteDesktop portals, and isn't written yet. Until then, choose an X11 session where your system offers one.
+- GNOME shows tray icons only with an extension. Start the app again to reach the settings.
+
+## Privacy
+
+The microphone is open only while you hold a key, and audio is never saved. The only network access is downloading the languages you choose, from GitHub. To notice the hotkeys the app has to see key presses, but it doesn't store them.
+
+## If nothing is typed
+
+- **"This language isn't downloaded yet"**: open the settings and wait for **Ready**.
+- **"Microphone is silent"**: check that it isn't muted, and that apps may use it in the system's privacy settings.
+- **macOS**: check the Accessibility permission. After an update of an unsigned app you may have to remove it from that list and add it again.
+
+## Build
+
+With [Rust](https://rustup.rs):
+
+| System | Command | Also needed |
+|---|---|---|
+| Windows | `packaging\windows\build.ps1` | MSVC build tools, [Inno Setup 7](https://jrsoftware.org/isdl.php) |
+| macOS | `packaging/macos/build.sh` | Xcode command line tools |
+| Linux | `packaging/linux/build.sh` | C compiler, pkg-config, ALSA headers |
+
+For the app alone, `cargo run --release`. For a new version, change it in `Cargo.toml` and `res/app.rc`. The licenses of what's included are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

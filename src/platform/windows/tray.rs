@@ -7,9 +7,10 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-use crate::keys::{HOTKEYS, LANGS};
-use crate::win::{APP, w};
-use crate::{app, settings};
+use super::win::w;
+use crate::platform::APP;
+use super::WM_TRAY;
+use crate::controller;
 
 pub enum Choice {
     Settings,
@@ -21,7 +22,7 @@ pub fn add(hwnd: HWND) {
     unsafe {
         let mut n = data(hwnd);
         n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
-        n.uCallbackMessage = app::WM_TRAY;
+        n.uCallbackMessage = WM_TRAY;
         n.hIcon = LoadIconW(GetModuleHandleW(null()), 1 as _);
         for (d, s) in n.szTip.iter_mut().zip(w(APP)) {
             *d = s;
@@ -46,9 +47,8 @@ fn data(hwnd: HWND) -> NOTIFYICONDATAW {
 pub fn menu(hwnd: HWND, can_copy: bool) -> Option<Choice> {
     unsafe {
         let m = CreatePopupMenu();
-        for (lang, bind) in LANGS.iter().zip(settings::get().binds) {
-            let how = bind.map_or("off".to_string(), |k| format!("hold {}", HOTKEYS[k].name));
-            AppendMenuW(m, MF_STRING | MF_GRAYED, 0, w(&format!("{}: {how}", lang.name)).as_ptr());
+        for line in controller::summary() {
+            AppendMenuW(m, MF_STRING | MF_GRAYED, 0, w(&line).as_ptr());
         }
         AppendMenuW(m, MF_SEPARATOR, 0, null());
         AppendMenuW(m, MF_STRING, 1, w("Settings…").as_ptr());

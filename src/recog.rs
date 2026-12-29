@@ -1,38 +1,70 @@
 //! Speech recognition: decodes while you speak, so long dictations finish quickly.
 
-use std::path::PathBuf;
-use std::sync::mpsc::Receiver;
+use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, RecvError};
 
-use tinyasr::{DEFAULT_BEAM, Event, Models, Options, Session, Transcription, Word};
+use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Options, Session, Transcription, Word};
 
-use crate::keys::LANGS;
-use crate::settings;
+use crate::{langs, models, settings};
 
 pub enum Job {
-    /// Start hearing this one of `LANGS`.
-    Begin(usize),
+    /// Start hearing the language with this code.
+    Begin(String),
     Audio(Vec<f32>),
     End,
     Abort,
     Error(String),
+    /// The chosen languages or the downloaded models changed.
+    Reload,
 }
 
 pub enum Outcome {
     /// The words so far, while still speaking; they may change.
     Live(String),
-    Text(String),
+    /// The final text, and the code of its language.
+    Text(String, String),
     Cancelled,
     Problem(String),
 }
 
-pub fn load() -> Result<Models, String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    // Next to the .exe, or in the project folder when run from target\release.
-    let dir: PathBuf = exe.ancestors().skip(1).take(3).map(|d| d.join("models")).find(|d| d.join("en-ru-uk.tzf").exists())
-        .ok_or("The speech model is missing. Please install TinyASR Dictate again.")?;
-    let mut m = Models::load_file(dir.join("en-ru-uk.tzf"), dir.join("silero_vad.onnx"))?;
-    m.set_threads(4);
-    Ok(m)
+/// Finds where speech starts and ends. Every language needs it, and it's small, so it is part of the program.
+static VAD: &[u8] = include_bytes!("../res/silero_vad.onnx");
+
+/// The models of the chosen languages, all kept in memory so that no hotkey has to wait for one.
+#[derive(Default)]
+struct Loaded {
+    by_name: HashMap<&'static str, Models>,
+    by_lang: HashMap<String, Result<&'static str, String>>,
+}
+
+impl Loaded {
+    fn update(&mut self) {
+        let binds = settings::get().binds;
+        let codes: Vec<&str> = binds.iter().map(|b| b.lang.as_str()).collect();
+        let wanted = langs::models_for(&codes);
+        self.by_name.retain(|n, _| wanted.iter().flatten().any(|m| m.name == *n));
+        self.by_lang.clear();
+        for (code, model) in codes.iter().zip(wanted) {
+            let r = model.ok_or("Unknown language".to_string()).and_then(|m| self.load(m).map(|_| m.name));
+            self.by_lang.insert(code.to_string(), r);
+        }
+    }
+
+    fn load(&mut self, m: &'static langs::Model) -> Result<(), String> {
+        if !self.by_name.contains_key(m.name) {
+            let path = models::find(m).ok_or("This language isn't downloaded yet: open the settings")?;
+            let asr = std::fs::read(path).map_err(|e| format!("Can't read the speech model: {e}"))?;
+            let mut loaded = Models::load(Files { asr: &asr, vad: VAD })?;
+            loaded.set_threads(std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 4));
+            self.by_name.insert(m.name, loaded);
+        }
+        Ok(())
+    }
+
+    fn get(&self, lang: &str) -> Result<&Models, String> {
+        let name = self.by_lang.get(lang).ok_or("Unknown language")?.clone()?;
+        Ok(&self.by_name[name])
+    }
 }
 
 fn add(text: &mut String, words: Vec<Word>) {
@@ -81,22 +113,43 @@ impl<'m> Preview<'m> {
     }
 }
 
+/// Japanese and Chinese sentences sometimes get a second, Latin full stop from the library.
+fn finish(text: &str) -> String {
+    text.strip_suffix('.').filter(|t| t.ends_with(['。', '！', '？'])).unwrap_or(text).to_string()
+}
+
 /// Handles jobs until the sender goes away.
-pub fn run(m: &Models, rx: Receiver<Job>, mut done: impl FnMut(Outcome)) {
+pub fn run(rx: Receiver<Job>, mut done: impl FnMut(Outcome)) {
+    let mut models = Loaded::default();
+    loop {
+        models.update();
+        if serve(&models, &rx, &mut done).is_err() {
+            return;
+        }
+    }
+}
+
+/// Handles jobs until the models have to change.
+fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) -> Result<(), RecvError> {
     let mut cur: Option<Transcription> = None;
     let mut preview: Option<Preview> = None;
     let mut text = String::new();
     let mut peak = 0f32;
-    for job in rx {
-        match job {
-            Job::Begin(i) => {
+    let mut reload = false;
+    loop {
+        if reload && cur.is_none() {
+            return Ok(());
+        }
+        match rx.recv()? {
+            Job::Reload => reload = true,
+            Job::Begin(lang) => {
                 text.clear();
                 peak = 0.0;
-                match Transcription::new(m, LANGS[i].code, DEFAULT_BEAM) {
-                    Ok(mut t) => {
+                match models.get(&lang).and_then(|m| Ok((m, Transcription::new(m, &lang, DEFAULT_BEAM)?))) {
+                    Ok((m, mut t)) => {
                         // People start speaking at once; without a lead-in the first word can be lost.
                         t.push(&[0.0; 4800]);
-                        preview = if settings::get().live { Preview::new(m, LANGS[i].code).ok() } else { None };
+                        preview = if settings::get().live { Preview::new(m, &lang).ok() } else { None };
                         if let Some(p) = &mut preview {
                             p.push(&[0.0; 4800]);
                         }
@@ -121,11 +174,11 @@ pub fn run(m: &Models, rx: Receiver<Job>, mut done: impl FnMut(Outcome)) {
                 preview = None;
                 if let Some(mut t) = cur.take() {
                     t.finish();
-                    for ws in t {
+                    for ws in t.by_ref() {
                         add(&mut text, ws);
                     }
                     done(if !text.is_empty() {
-                        Outcome::Text(std::mem::take(&mut text))
+                        Outcome::Text(finish(&text), t.lang().to_string())
                     } else if peak == 0.0 {
                         Outcome::Problem("Microphone is silent: check mute and privacy settings".into())
                     } else {

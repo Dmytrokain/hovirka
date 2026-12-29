@@ -10,8 +10,8 @@ use crate::recog::Job;
 use crate::settings;
 
 pub enum Cmd {
-    /// Listen in this one of `LANGS`.
-    Start(usize, Instant),
+    /// Listen in the language with this code.
+    Start(String, Instant),
     Stop(Instant),
     Cancel,
 }
@@ -27,9 +27,9 @@ pub fn run(rx: Receiver<Cmd>, jobs: Sender<Job>) {
     let mut began = Instant::now();
     for cmd in rx {
         match cmd {
-            Cmd::Start(i, at) => {
+            Cmd::Start(lang, at) => {
                 began = at;
-                match open(jobs.clone(), i) {
+                match open(jobs.clone(), lang) {
                     Ok(s) => stream = Some(s),
                     Err(e) => _ = jobs.send(Job::Error(format!("Microphone: {e}"))),
                 }
@@ -67,7 +67,7 @@ fn microphone() -> Option<cpal::Device> {
 }
 
 /// Opens the microphone; sends `Job::Begin`, then audio as it arrives.
-pub fn open(jobs: Sender<Job>, lang: usize) -> Result<cpal::Stream, String> {
+pub fn open(jobs: Sender<Job>, lang: String) -> Result<cpal::Stream, String> {
     let dev = microphone().ok_or("none found")?;
     let cfg = dev.default_input_config().map_err(|e| e.to_string())?;
     _ = jobs.send(Job::Begin(lang));

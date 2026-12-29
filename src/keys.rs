@@ -1,48 +1,99 @@
 //! Hold-to-talk key logic, kept free of Windows calls so it can be tested.
 
-pub struct Lang {
-    pub code: &'static str,
-    pub name: &'static str,
-}
-
-pub const LANGS: [Lang; 2] = [Lang { code: "en", name: "English" }, Lang { code: "uk", name: "Ukrainian" }];
-
 pub struct Hotkey {
-    pub vk: u32,
+    /// The system's code for the key: see `event`.
+    pub code: u32,
     pub name: &'static str,
     /// Modifiers still reach other programs, so shortcuts and AltGr characters keep working.
-    /// Any other hotkey is hidden from them.
+    /// Any other hotkey is hidden from them, where the system allows it.
     pub modifier: bool,
 }
 
-const fn hotkey(vk: u32, name: &'static str, modifier: bool) -> Hotkey {
-    Hotkey { vk, name, modifier }
+const fn modifier(code: u32, name: &'static str) -> Hotkey {
+    Hotkey { code, name, modifier: true }
 }
 
-/// The keys offered in the settings. Not Shift: holding it turns on Filter Keys.
-pub const HOTKEYS: [Hotkey; 8] = [
-    hotkey(0xA3, "Right Ctrl", true),
-    hotkey(0xA5, "Right Alt", true),
-    hotkey(0x5D, "Menu key", false),
-    hotkey(0x2D, "Insert", false),
-    hotkey(0x91, "Scroll Lock", false),
-    hotkey(0x77, "F8", false),
-    hotkey(0x78, "F9", false),
-    hotkey(0x79, "F10", false),
+const fn plain(code: u32, name: &'static str) -> Hotkey {
+    Hotkey { code, name, modifier: false }
+}
+
+/// The keys offered in the settings, best first. Not Shift: Windows turns on Filter Keys when it's held.
+/// Virtual key codes.
+#[cfg(windows)]
+pub const HOTKEYS: &[Hotkey] = &[
+    modifier(0xA3, "Right Ctrl"),
+    modifier(0xA5, "Right Alt"),
+    plain(0x5D, "Menu key"),
+    plain(0x2D, "Insert"),
+    plain(0x91, "Scroll Lock"),
+    plain(0x70, "F1"),
+    plain(0x71, "F2"),
+    plain(0x72, "F3"),
+    plain(0x73, "F4"),
+    plain(0x74, "F5"),
+    plain(0x75, "F6"),
+    plain(0x76, "F7"),
+    plain(0x77, "F8"),
+    plain(0x78, "F9"),
+    plain(0x79, "F10"),
+    plain(0x7A, "F11"),
+    plain(0x7B, "F12"),
 ];
 
-/// For each of `LANGS`, its place in `HOTKEYS`, or None if switched off.
-pub type Binds = [Option<usize>; LANGS.len()];
+/// Mac virtual key codes.
+#[cfg(target_os = "macos")]
+pub const HOTKEYS: &[Hotkey] = &[
+    modifier(61, "Right Option"),
+    modifier(54, "Right Command"),
+    modifier(62, "Right Control"),
+    plain(122, "F1"),
+    plain(120, "F2"),
+    plain(99, "F3"),
+    plain(118, "F4"),
+    plain(96, "F5"),
+    plain(97, "F6"),
+    plain(98, "F7"),
+    plain(100, "F8"),
+    plain(101, "F9"),
+    plain(109, "F10"),
+    plain(103, "F11"),
+    plain(111, "F12"),
+];
 
-const VK_LCONTROL: u32 = 0xA2;
-/// Layouts with AltGr send a fake Left Ctrl with this scan code along with Right Alt.
-const ALTGR_FAKE_CTRL_SCAN: u32 = 0x21D;
+/// X11 key codes: the kernel's, plus 8.
+#[cfg(target_os = "linux")]
+pub const HOTKEYS: &[Hotkey] = &[
+    modifier(105, "Right Ctrl"),
+    modifier(108, "Right Alt"),
+    plain(135, "Menu key"),
+    plain(118, "Insert"),
+    plain(78, "Scroll Lock"),
+    plain(67, "F1"),
+    plain(68, "F2"),
+    plain(69, "F3"),
+    plain(70, "F4"),
+    plain(71, "F5"),
+    plain(72, "F6"),
+    plain(73, "F7"),
+    plain(74, "F8"),
+    plain(75, "F9"),
+    plain(76, "F10"),
+    plain(95, "F11"),
+    plain(96, "F12"),
+];
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A chosen hotkey (its place in `HOTKEYS`) and the code of the language it dictates in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bind {
+    pub key: usize,
+    pub lang: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     None,
-    /// Dictate in this one of `LANGS`.
-    Start(usize),
+    /// Dictate in the language with this code.
+    Start(String),
     Stop,
     Cancel,
 }
@@ -56,13 +107,13 @@ enum State {
 }
 
 pub struct Keys {
-    pub binds: Binds,
+    pub binds: Vec<Bind>,
     state: State,
     key: usize, // the hotkey held, unless idle
 }
 
 impl Keys {
-    pub fn new(binds: Binds) -> Keys {
+    pub const fn new(binds: Vec<Bind>) -> Keys {
         Keys { binds, state: State::Idle, key: 0 }
     }
 
@@ -72,23 +123,16 @@ impl Keys {
     }
 
     /// Takes a key press or release. Returns what to do, and whether to hide the event from other programs.
-    pub fn event(&mut self, vk: u32, scan: u32, down: bool) -> (Action, bool) {
-        if vk == VK_LCONTROL && scan == ALTGR_FAKE_CTRL_SCAN {
-            return (Action::None, false);
-        }
+    pub fn event(&mut self, code: u32, down: bool) -> (Action, bool) {
         if self.state == State::Idle {
-            if down {
-                for (lang, bind) in self.binds.iter().enumerate() {
-                    if let Some(k) = bind.filter(|&k| HOTKEYS[k].vk == vk) {
-                        (self.state, self.key) = (State::Active, k);
-                        return (Action::Start(lang), !HOTKEYS[k].modifier);
-                    }
-                }
+            if let (true, Some(b)) = (down, self.binds.iter().find(|b| HOTKEYS[b.key].code == code)) {
+                (self.state, self.key) = (State::Active, b.key);
+                return (Action::Start(b.lang.clone()), !HOTKEYS[b.key].modifier);
             }
             return (Action::None, false);
         }
         let hotkey = &HOTKEYS[self.key];
-        if vk == hotkey.vk {
+        if code == hotkey.code {
             if down {
                 return (Action::None, true); // auto-repeat
             }
@@ -108,60 +152,59 @@ impl Keys {
 mod tests {
     use super::*;
 
-    const RCTRL: u32 = 0xA3;
-    const RALT: u32 = 0xA5;
-    const F9: u32 = 0x78;
+    const OTHER: u32 = 0xFFFF;
 
-    fn keys() -> Keys {
-        Keys::new([Some(0), Some(1)])
+    fn keys(names: &[(&str, &str)]) -> Keys {
+        let bind = |(key, lang): &(&str, &str)| Bind { key: HOTKEYS.iter().position(|h| h.name == *key).unwrap(), lang: lang.to_string() };
+        Keys::new(names.iter().map(bind).collect())
+    }
+
+    /// The two modifiers every system has first.
+    fn two() -> (Keys, u32, u32) {
+        (keys(&[(HOTKEYS[0].name, "en"), (HOTKEYS[1].name, "uk")]), HOTKEYS[0].code, HOTKEYS[1].code)
+    }
+
+    fn start(lang: &str) -> Action {
+        Action::Start(lang.into())
     }
 
     #[test]
     fn hold_and_release() {
-        let mut k = keys();
-        assert_eq!(k.event(RCTRL, 0, true), (Action::Start(0), false));
-        assert_eq!(k.event(RCTRL, 0, true), (Action::None, true));
-        assert_eq!(k.event(RCTRL, 0, false), (Action::Stop, false));
-        assert!(k.held().is_none());
-    }
-
-    #[test]
-    fn altgr_layout_is_not_cancelled_by_its_fake_ctrl() {
-        let mut k = keys();
-        assert_eq!(k.event(VK_LCONTROL, 0x21D, true), (Action::None, false));
-        assert_eq!(k.event(RALT, 0, true), (Action::Start(1), false));
-        assert_eq!(k.event(VK_LCONTROL, 0x21D, true), (Action::None, false));
-        assert_eq!(k.event(VK_LCONTROL, 0x21D, false), (Action::None, false));
-        assert_eq!(k.event(RALT, 0, false), (Action::Stop, false));
+        let (mut k, a, b) = two();
+        for (code, lang) in [(a, "en"), (b, "uk")] {
+            assert_eq!(k.event(code, true), (start(lang), false));
+            assert_eq!(k.event(code, true), (Action::None, true));
+            assert_eq!(k.event(code, false), (Action::Stop, false));
+            assert!(k.held().is_none());
+        }
     }
 
     #[test]
     fn shortcut_cancels_and_does_not_restart_on_repeat() {
-        let mut k = keys();
-        k.event(RALT, 0, true);
-        assert_eq!(k.event(0x55, 0, true), (Action::Cancel, false)); // AltGr+U
-        assert_eq!(k.event(0x55, 0, false), (Action::None, false));
-        assert_eq!(k.event(RALT, 0, true), (Action::None, true));
-        assert_eq!(k.event(RALT, 0, false), (Action::None, false));
-        assert_eq!(k.event(RALT, 0, true).0, Action::Start(1));
+        let (mut k, _, b) = two();
+        k.event(b, true);
+        assert_eq!(k.event(OTHER, true), (Action::Cancel, false));
+        assert_eq!(k.event(OTHER, false), (Action::None, false));
+        assert_eq!(k.event(b, true), (Action::None, true));
+        assert_eq!(k.event(b, false), (Action::None, false));
+        assert_eq!(k.event(b, true).0, start("uk"));
     }
 
     #[test]
     fn releasing_an_earlier_key_does_not_cancel() {
-        let mut k = keys();
-        k.event(RCTRL, 0, true);
-        assert_eq!(k.event(0x41, 0, false).0, Action::None);
-        assert_eq!(k.event(RCTRL, 0, false).0, Action::Stop);
+        let (mut k, a, _) = two();
+        k.event(a, true);
+        assert_eq!(k.event(OTHER, false).0, Action::None);
+        assert_eq!(k.event(a, false).0, Action::Stop);
     }
 
     #[test]
     fn other_hotkeys_are_hidden_completely() {
-        let mut k = Keys::new([Some(6), None]);
-        assert_eq!(k.event(F9, 0, true), (Action::Start(0), true));
-        assert_eq!(k.event(F9, 0, true), (Action::None, true));
-        assert_eq!(k.event(F9, 0, false), (Action::Stop, true));
-        // Switched off, or not chosen.
-        assert_eq!(k.event(RALT, 0, true), (Action::None, false));
-        assert_eq!(k.event(RCTRL, 0, true), (Action::None, false));
+        let mut k = keys(&[("F9", "de")]);
+        let f9 = HOTKEYS.iter().find(|h| h.name == "F9").unwrap().code;
+        assert_eq!(k.event(f9, true), (start("de"), true));
+        assert_eq!(k.event(f9, true), (Action::None, true));
+        assert_eq!(k.event(f9, false), (Action::Stop, true));
+        assert_eq!(k.event(HOTKEYS[0].code, true), (Action::None, false));
     }
 }
