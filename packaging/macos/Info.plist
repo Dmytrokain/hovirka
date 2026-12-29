@@ -14,7 +14,7 @@
     <key>NSHighResolutionCapable</key><true/>
     <!-- Updates of the app, with Sparkle. The key checks that an update was made by us. -->
     <key>SUFeedURL</key><string>https://github.com/Dmytrokain/hovirka/releases/latest/download/appcast-macos.xml</string>
-    <key>SUPublicEDKey</key><string>hNB+q1NOg34dR0b0y3m1OR0opfaEYulG1HzzkV6Wz0I=</string>
+    <key>SUPublicEDKey</key><string>q+ghG8GzZZuSWIMWqquyp2xakMcELSS2O4Mn2c5uIbQ=</string>
     <key>SUEnableAutomaticChecks</key><true/>
     <key>SUScheduledCheckInterval</key><integer>86400</integer>
     <key>NSMicrophoneUsageDescription</key><string>To turn your speech into text while you hold a dictation key. It stays on this Mac.</string>

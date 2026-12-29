@@ -6,7 +6,7 @@
 # Needs these repository secrets:
 #   MACOS_CERT_P12       the app's signing certificate with its key, exported as .p12, in base64
 #   MACOS_CERT_PASSWORD  the .p12's password
-#   SPARKLE_ED_KEY       the update key, exported with Sparkle's generate_keys -x
+#   SPARKLE_ED_KEY       the update key, 32 random bytes in base64, whose public half is in Info.plist and update.rs
 name: Release
 on:
   push:
@@ -106,7 +106,7 @@ jobs:
       - name: Build
         if: steps.still.outputs.new == 'true'
         # The same certificate as before, so macOS keeps the app's permissions after an update.
-        run: SIGN=023E037131235644500B21241EB28088BC8E7CC3 packaging/macos/build.sh
+        run: SIGN=4A7422D08D7EA6C12E4F4674985CD2893A56985A packaging/macos/build.sh
       - uses: actions/download-artifact@v4
         if: steps.still.outputs.new == 'true'
         with:

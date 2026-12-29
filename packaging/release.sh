@@ -3,10 +3,9 @@
 #
 #   packaging/release.sh [--publish] [path/to/Hovirka-Setup.exe]
 #
-# Run it on the Mac that has the update key (made once with Sparkle's generate_keys --account tinyasr-dictate).
+# Run it on a Mac. SPARKLE_KEY_FILE: the file with the update key, the same as the SPARKLE_ED_KEY secret on GitHub.
 # Before it: packaging/macos/build.sh, and the Windows installer built by packaging\windows\build.ps1.
-# The release notes come from dist/notes.md if there is one. SPARKLE_KEY_FILE: the update key in a file, as in
-# GitHub Actions, instead of the Keychain.
+# The release notes come from dist/notes.md if there is one.
 # Installed apps look at the feeds of the latest release: appcast-macos.xml and appcast-windows.xml.
 set -eu
 cd "$(dirname "$0")/.."
@@ -21,7 +20,7 @@ dmg=dist/Hovirka.dmg
 [ -f "$dmg" ] || { echo "No $dmg: run packaging/macos/build.sh first." >&2; exit 1; }
 built=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "dist/dmg/Hovirka.app/Contents/Info.plist")
 [ "$built" = "$version" ] || { echo "$dmg is version $built, not $version." >&2; exit 1; }
-if [ -n "${SPARKLE_KEY_FILE:-}" ]; then key="--ed-key-file $SPARKLE_KEY_FILE"; else key="--account tinyasr-dictate"; fi
+key="--ed-key-file ${SPARKLE_KEY_FILE:?the file with the update key}"
 
 notes=
 if [ -f dist/notes.md ]; then

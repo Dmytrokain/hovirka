@@ -14,7 +14,7 @@ use super::win::w;
 /// The feed of the latest release on GitHub.
 const FEED: &CStr = c"https://github.com/Dmytrokain/hovirka/releases/latest/download/appcast-windows.xml";
 /// Checks that an update was made by us; the same key as on macOS.
-const KEY: &CStr = c"hNB+q1NOg34dR0b0y3m1OR0opfaEYulG1HzzkV6Wz0I=";
+const KEY: &CStr = c"q+ghG8GzZZuSWIMWqquyp2xakMcELSS2O4Mn2c5uIbQ=";
 const DAY: c_int = 24 * 60 * 60;
 
 struct Sparkle {

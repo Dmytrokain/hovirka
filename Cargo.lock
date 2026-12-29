@@ -2986,7 +2986,7 @@ version = "0.1.0"
 
 [[package]]
 name = "hovirka"
-version = "2.1.0"
+version = "1.0.0"
 dependencies = [
  "block2 0.6.2",
  "cosmic-text",
