@@ -1,33 +1,17 @@
 #include <windows.h>
 
-// Ids are repeated in src/settings_window.rs and src/tray.rs. Keep the version the same as in Cargo.toml.
+// Keep the version the same as in Cargo.toml.
 1 ICON "app.ico"
+// The tray icon: light for a dark taskbar, dark for a light one, and crossed out while paused.
+2 ICON "tray-light.ico"
+3 ICON "tray-dark.ico"
+4 ICON "tray-light-off.ico"
+5 ICON "tray-dark-off.ico"
 1 RT_MANIFEST "app.manifest"
 
-100 DIALOGEX 0, 0, 268, 232
-STYLE DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
-EXSTYLE WS_EX_APPWINDOW
-CAPTION "TinyASR Dictate"
-FONT 9, "Segoe UI"
-BEGIN
-    LTEXT "Click into any text field, hold a key, speak, then release. Your words are typed at the cursor. Everything runs on this computer.", -1, 12, 10, 244, 20
-    LTEXT "&English: hold", -1, 12, 42, 76, 10
-    COMBOBOX 101, 92, 40, 164, 160, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT "&Ukrainian: hold", -1, 12, 62, 76, 10
-    COMBOBOX 102, 92, 60, 164, 160, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT "&Microphone", -1, 12, 82, 76, 10
-    COMBOBOX 103, 92, 80, 164, 160, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    AUTOCHECKBOX "Show the words on screen while I &speak", 104, 92, 102, 164, 10
-    AUTOCHECKBOX "Start with &Windows", 105, 92, 117, 164, 10
-    LTEXT "&Try it here:", -1, 12, 138, 244, 10
-    EDITTEXT 106, 12, 150, 244, 48, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
-    LTEXT "Changes are saved right away.", -1, 12, 212, 170, 10
-    DEFPUSHBUTTON "Close", IDCANCEL, 206, 208, 50, 15
-END
-
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 2,0,0,0
+PRODUCTVERSION 2,0,0,0
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
@@ -35,8 +19,8 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "TinyASR Dictate"
             VALUE "ProductName", "TinyASR Dictate"
-            VALUE "FileVersion", "1.0.0"
-            VALUE "ProductVersion", "1.0.0"
+            VALUE "FileVersion", "2.0.0"
+            VALUE "ProductVersion", "2.0.0"
         END
     END
     BLOCK "VarFileInfo"

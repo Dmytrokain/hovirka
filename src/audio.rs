@@ -1,5 +1,6 @@
 //! Microphone capture and conversion to the 16 kHz mono audio tinyasr needs.
 
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
@@ -10,16 +11,71 @@ use crate::recog::Job;
 use crate::settings;
 
 pub enum Cmd {
-    /// Listen in this one of `LANGS`.
-    Start(usize, Instant),
+    /// Listen in the language with this code.
+    Start(String, Instant),
     Stop(Instant),
     Cancel,
 }
 
 /// Shorter holds are treated as an ordinary key press.
 const MIN_HOLD: Duration = Duration::from_millis(300);
-/// Keep listening briefly after release, so the last word isn't clipped.
-const TAIL: Duration = Duration::from_millis(150);
+/// Keep listening briefly after release, so the last word isn't clipped: until it has been quiet for `QUIET`,
+/// but at least `MIN_TAIL`, because sound reaches us a little late, and at most `MAX_TAIL`.
+const MIN_TAIL: Duration = Duration::from_millis(40);
+const MAX_TAIL: Duration = Duration::from_millis(150);
+/// Longer than the short silence inside a word, before a "t" or "k".
+const QUIET: Duration = Duration::from_millis(100);
+
+static LEVEL: AtomicU32 = AtomicU32::new(0);
+
+/// How loud the voice is right now, 0 to 1, for the label.
+pub fn level() -> f32 {
+    let rms = f32::from_bits(LEVEL.load(Relaxed));
+    ((20.0 * rms.max(1e-6).log10() + 52.0) / 36.0).clamp(0.0, 1.0)
+}
+
+/// From the size of the sound waves (root mean square).
+pub fn set_level(rms: f32) {
+    LEVEL.store(rms.to_bits(), Relaxed);
+}
+
+static QUIET_MS: AtomicU32 = AtomicU32::new(0);
+
+/// How long nobody has been speaking.
+fn quiet_for() -> Duration {
+    Duration::from_millis(QUIET_MS.load(Relaxed) as u64)
+}
+
+/// Notices silence: sound far below the loudest so far. With a noisy background it never does, which is safe.
+struct Silence {
+    /// Samples in 10 ms.
+    block: usize,
+    count: usize,
+    sum: f32,
+    loudest: f32,
+    quiet_ms: u32,
+}
+
+impl Silence {
+    fn new(rate: u32) -> Silence {
+        Silence { block: (rate as usize / 100).max(1), count: 0, sum: 0.0, loudest: 0.0, quiet_ms: 0 }
+    }
+
+    /// Returns for how many milliseconds it has been quiet.
+    fn push(&mut self, x: &[f32]) -> u32 {
+        for s in x {
+            self.sum += s * s;
+            self.count += 1;
+            if self.count == self.block {
+                let rms = (self.sum / self.block as f32).sqrt();
+                self.loudest = self.loudest.max(rms);
+                self.quiet_ms = if rms < self.loudest * 0.03 { self.quiet_ms + 10 } else { 0 };
+                (self.sum, self.count) = (0.0, 0);
+            }
+        }
+        self.quiet_ms
+    }
+}
 
 /// Runs on its own thread. The microphone is open only while a key is held.
 pub fn run(rx: Receiver<Cmd>, jobs: Sender<Job>) {
@@ -27,9 +83,9 @@ pub fn run(rx: Receiver<Cmd>, jobs: Sender<Job>) {
     let mut began = Instant::now();
     for cmd in rx {
         match cmd {
-            Cmd::Start(i, at) => {
+            Cmd::Start(lang, at) => {
                 began = at;
-                match open(jobs.clone(), i) {
+                match open(jobs.clone(), lang) {
                     Ok(s) => stream = Some(s),
                     Err(e) => _ = jobs.send(Job::Error(format!("Microphone: {e}"))),
                 }
@@ -38,9 +94,12 @@ pub fn run(rx: Receiver<Cmd>, jobs: Sender<Job>) {
                 if let Some(s) = stream.take() {
                     let long_enough = at.duration_since(began) >= MIN_HOLD;
                     if long_enough {
-                        std::thread::sleep(TAIL);
+                        while at.elapsed() < MAX_TAIL && (at.elapsed() < MIN_TAIL || quiet_for() < QUIET) {
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
                     }
                     drop(s);
+                    set_level(0.0);
                     _ = jobs.send(if long_enough { Job::End } else { Job::Abort });
                 }
             }
@@ -67,10 +126,12 @@ fn microphone() -> Option<cpal::Device> {
 }
 
 /// Opens the microphone; sends `Job::Begin`, then audio as it arrives.
-pub fn open(jobs: Sender<Job>, lang: usize) -> Result<cpal::Stream, String> {
+pub fn open(jobs: Sender<Job>, lang: String) -> Result<cpal::Stream, String> {
     let dev = microphone().ok_or("none found")?;
     let cfg = dev.default_input_config().map_err(|e| e.to_string())?;
     _ = jobs.send(Job::Begin(lang));
+    set_level(0.0);
+    QUIET_MS.store(0, Relaxed);
     let s = match cfg.sample_format() {
         SampleFormat::F32 => build::<f32>(&dev, &cfg, jobs.clone()),
         SampleFormat::I16 => build::<i16>(&dev, &cfg, jobs.clone()),
@@ -90,10 +151,13 @@ where
 {
     let ch = cfg.channels().max(1) as usize;
     let mut rs = Resampler::new(cfg.sample_rate());
+    let mut silence = Silence::new(cfg.sample_rate());
     dev.build_input_stream(
         cfg.config(),
         move |data: &[T], _: &_| {
             let mono: Vec<f32> = data.chunks_exact(ch).map(|f| f.iter().map(|&s| f32::from_sample(s)).sum::<f32>() / ch as f32).collect();
+            set_level((mono.iter().map(|s| s * s).sum::<f32>() / mono.len().max(1) as f32).sqrt());
+            QUIET_MS.store(silence.push(&mono), Relaxed);
             _ = jobs.send(Job::Audio(rs.push(&mono)));
         },
         |e| eprintln!("audio stream: {e}"),
@@ -164,6 +228,19 @@ mod tests {
             assert!((rms - 0.7071).abs() < 0.01, "{rate}: {rms}");
             assert!(rms_after(rate, 11_000.0).1 < 0.01, "{rate}: alias");
         }
+    }
+
+    #[test]
+    fn notices_silence() {
+        let sound = |ms: usize, size: f32| -> Vec<f32> { (0..ms * 48).map(|i| (i as f32 * 0.05).sin() * size).collect() };
+        let mut s = Silence::new(48_000);
+        assert_eq!(s.push(&sound(500, 0.3)), 0);
+        assert_eq!(s.push(&sound(60, 0.02)), 0); // a soft last sound is still speech
+        let quiet: Vec<u32> = sound(120, 0.001).chunks(441).map(|c| s.push(c)).collect();
+        assert_eq!(quiet.last(), Some(&120));
+        assert_eq!(s.push(&sound(10, 0.3)), 0);
+        // Steady noise is never taken for silence.
+        assert_eq!(Silence::new(16_000).push(&sound(1000, 0.05)), 0);
     }
 
     #[test]

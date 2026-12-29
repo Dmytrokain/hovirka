@@ -1,7 +1,7 @@
 ﻿; Installs for the current user only, so no administrator rights are needed. Built by build.ps1.
 #define App "TinyASR Dictate"
 #define Exe "tinyasr-dictate.exe"
-#define Version GetVersionNumbersString("..\target\release\" + Exe)
+#define Version GetVersionNumbersString("..\..\target\release\" + Exe)
 
 [Setup]
 AppId={{6E0B2B0C-6B0E-4E63-9B0B-3C5B8E1F7A42}
@@ -16,9 +16,9 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
-OutputDir=..\dist
+OutputDir=..\..\dist
 OutputBaseFilename=TinyASR-Dictate-Setup
-SetupIconFile=..\res\app.ico
+SetupIconFile=..\..\res\app.ico
 UninstallDisplayIcon={app}\{#Exe}
 WizardStyle=modern
 Compression=lzma2/max
@@ -38,9 +38,11 @@ uk.Autostart=Запускати разом із Windows
 Name: "autostart"; Description: "{cm:Autostart}"
 
 [Files]
-Source: "..\target\release\{#Exe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\models\*"; DestDir: "{app}\models"; Flags: ignoreversion
-Source: "..\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\target\release\{#Exe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\NOTICE"; DestDir: "{app}"; DestName: "NOTICE.txt"; Flags: ignoreversion
+Source: "..\..\target\winsparkle-0.9.4\WinSparkle.dll"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#App}"; Filename: "{app}\{#Exe}"
@@ -50,7 +52,8 @@ Name: "{autoprograms}\{#App}"; Filename: "{app}\{#Exe}"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#App}"; ValueData: """{app}\{#Exe}"""; Tasks: autostart
 
 [Run]
-Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#App}}"; Flags: nowait postinstall skipifsilent
+; Also after a quiet install, which is how updates are installed, so the app is back right away.
+Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#App}}"; Flags: nowait postinstall
 
 [UninstallRun]
 Filename: "{app}\{#Exe}"; Parameters: "--quit"; RunOnceId: "Quit"

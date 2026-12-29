@@ -1,4 +1,5 @@
 /target/
 /dist/
-# A built copy to run from the project folder
+# Models that a copy run from the project folder may use
+/models/
 /tinyasr-dictate.exe

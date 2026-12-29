@@ -1,0 +1,263 @@
+//! Windows: a low-level keyboard hook, `SendInput`, and plain Win32 windows.
+
+mod overlay;
+mod tray;
+mod typing;
+mod update;
+mod win;
+
+use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
+use std::process::Command;
+use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+
+use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Registry::*;
+use windows_sys::Win32::System::Threading::*;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+use super::{APP, SETTINGS_TITLE};
+use crate::controller;
+use tray::Choice;
+pub use typing::{mask_alt as hotkey_pressed, type_text};
+use win::w;
+
+const CLASS: &str = "tinyasr-dictate";
+
+const WM_TRAY: u32 = WM_APP + 1;
+const WM_SETTINGS: u32 = WM_APP + 5;
+/// From the panel: open the setup, or pause (wparam 1) or resume (0) dictation.
+const WM_SETUP: u32 = WM_APP + 6;
+const WM_PAUSE: u32 = WM_APP + 7;
+
+/// Regular and bold, for the settings window.
+pub const UI_FONTS: (&str, &str) = (r"C:\Windows\Fonts\segoeui.ttf", r"C:\Windows\Fonts\seguisb.ttf");
+
+static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
+
+pub fn run(first_run: bool) -> Result<(), String> {
+    unsafe {
+        CreateMutexW(null(), 0, w("Local\\tinyasr-dictate").as_ptr());
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            // Started again: show the settings of the one that's running.
+            let hwnd = running();
+            let mut pid = 0;
+            GetWindowThreadProcessId(hwnd, &mut pid);
+            AllowSetForegroundWindow(pid);
+            PostMessageW(hwnd, WM_SETTINGS, 0, 0);
+            return Ok(());
+        }
+        let inst = GetModuleHandleW(null());
+        let class = w(CLASS);
+        let mut wc: WNDCLASSW = std::mem::zeroed();
+        wc.lpfnWndProc = Some(wndproc);
+        wc.hInstance = inst;
+        wc.lpszClassName = class.as_ptr();
+        wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
+        RegisterClassW(&wc);
+        let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, class.as_ptr(), w(APP).as_ptr(), WS_POPUP, 0, 0, 10, 10, null_mut(), null_mut(), inst, null());
+        if hwnd.is_null() {
+            return Err("Could not create the window.".into());
+        }
+        TASKBAR_CREATED.store(RegisterWindowMessageW(w("TaskbarCreated").as_ptr()), Relaxed);
+
+        controller::start();
+        let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), inst, 0);
+        if hook.is_null() {
+            return Err("Could not listen for the hotkeys.".into());
+        }
+        tray::add(hwnd);
+        update::start(hwnd);
+        if first_run {
+            controller::open_setup();
+        }
+
+        let mut msg: MSG = std::mem::zeroed();
+        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        UnhookWindowsHookEx(hook);
+        update::stop();
+        tray::remove(hwnd);
+    }
+    Ok(())
+}
+
+/// Sees every key press. Only the hotkeys matter; nothing is stored. Must return fast.
+unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    /// Layouts with AltGr send a fake Left Ctrl with this scan code along with Right Alt.
+    const ALTGR_FAKE_CTRL: (u32, u32) = (0xA2, 0x21D);
+    unsafe {
+        if code == HC_ACTION as i32 {
+            let k = &*(lp as *const KBDLLHOOKSTRUCT);
+            if k.dwExtraInfo != typing::MAGIC && (k.vkCode, k.scanCode) != ALTGR_FAKE_CTRL {
+                let down = wp as u32 == WM_KEYDOWN || wp as u32 == WM_SYSKEYDOWN;
+                if controller::key_event(k.vkCode, down) {
+                    return 1;
+                }
+            }
+        }
+        CallNextHookEx(null_mut(), code, wp, lp)
+    }
+}
+
+unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    unsafe {
+        match msg {
+            WM_SETTINGS => controller::open_settings(),
+            WM_SETUP => controller::open_setup(),
+            WM_PAUSE => {
+                controller::set_paused(wp != 0);
+                tray::update(hwnd, wp != 0);
+            }
+            WM_TRAY if lp as u32 == WM_LBUTTONUP => controller::toggle_panel(),
+            WM_SETTINGCHANGE => tray::update(hwnd, controller::paused()),
+            WM_TRAY if lp as u32 == WM_RBUTTONUP => {
+                let last = controller::last_text();
+                match tray::menu(hwnd, !last.is_empty(), update::available()) {
+                    Some(Choice::Settings) => controller::open_settings(),
+                    Some(Choice::Update) => update::check(),
+                    Some(Choice::Copy) => typing::copy(hwnd, &last),
+                    Some(Choice::Quit) => _ = DestroyWindow(hwnd),
+                    None => {}
+                }
+            }
+            WM_DESTROY => {
+                let settings = settings_window();
+                if !settings.is_null() {
+                    PostMessageW(settings, WM_CLOSE, 0, 0);
+                }
+                PostQuitMessage(0)
+            }
+            _ => {
+                if msg != 0 && msg == TASKBAR_CREATED.load(Relaxed) {
+                    tray::add(hwnd); // Explorer restarted
+                }
+                return DefWindowProcW(hwnd, msg, wp, lp);
+            }
+        }
+        0
+    }
+}
+
+fn running() -> HWND {
+    unsafe { FindWindowW(w(CLASS).as_ptr(), null()) }
+}
+
+fn settings_window() -> HWND {
+    unsafe { FindWindowW(null(), w(SETTINGS_TITLE).as_ptr()) }
+}
+
+/// Asks the window's program to close, and waits until it's gone.
+fn close(hwnd: HWND) {
+    unsafe {
+        if hwnd.is_null() {
+            return;
+        }
+        let mut pid = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        let process = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+        PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        if !process.is_null() {
+            WaitForSingleObject(process, 5000);
+            CloseHandle(process);
+        }
+    }
+}
+
+/// The hook sees every key anyway.
+pub fn hotkeys_changed() {}
+
+pub fn quit_running() {
+    close(settings_window());
+    close(running());
+}
+
+/// Passes on what the panel asks; the running app's window gets it.
+pub fn tell_running(t: super::Tell) {
+    use super::Tell;
+    let (msg, wp) = match t {
+        Tell::Settings => (WM_SETTINGS, 0),
+        Tell::Setup => (WM_SETUP, 0),
+        Tell::Pause => (WM_PAUSE, 1),
+        Tell::Resume => (WM_PAUSE, 0),
+    };
+    unsafe {
+        let hwnd = running();
+        let mut pid = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        // So that the window it opens may come to the front.
+        AllowSetForegroundWindow(pid);
+        PostMessageW(hwnd, msg, wp, 0);
+    }
+}
+
+pub fn show_settings_window() {
+    unsafe {
+        let hwnd = settings_window();
+        if IsIconic(hwnd) != 0 {
+            ShowWindow(hwnd, SW_RESTORE);
+        }
+        SetForegroundWindow(hwnd);
+    }
+}
+
+pub fn is_down(code: u32) -> Option<bool> {
+    Some(unsafe { GetAsyncKeyState(code as i32) } < 0)
+}
+
+pub fn label() -> Result<overlay::Overlay, String> {
+    overlay::Overlay::new()
+}
+
+pub fn message(text: &str) {
+    unsafe { MessageBoxW(null_mut(), w(text).as_ptr(), w(APP).as_ptr(), MB_OK | MB_ICONINFORMATION) };
+}
+
+fn folder(var: &str) -> PathBuf {
+    PathBuf::from(std::env::var_os(var).unwrap_or_default()).join(APP)
+}
+
+pub fn settings_dir() -> PathBuf {
+    folder("APPDATA")
+}
+
+pub fn data_dir() -> PathBuf {
+    folder("LOCALAPPDATA")
+}
+
+pub fn locale() -> Option<String> {
+    let mut b = [0u16; 85];
+    let n = unsafe { GetUserDefaultLocaleName(b.as_mut_ptr(), b.len() as i32) };
+    (n > 1).then(|| String::from_utf16_lossy(&b[..n as usize - 1]))
+}
+
+pub fn curl() -> Command {
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into()));
+    let mut c = Command::new(system.join("System32").join("curl.exe"));
+    c.creation_flags(CREATE_NO_WINDOW);
+    c
+}
+
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+
+pub fn autostart() -> bool {
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, w(RUN_KEY).as_ptr(), w(APP).as_ptr(), RRF_RT_REG_SZ, null_mut(), null_mut(), null_mut()) == 0 }
+}
+
+pub fn set_autostart(on: bool) -> Result<(), String> {
+    let r = unsafe {
+        if on {
+            let v = w(&format!("\"{}\"", std::env::current_exe().unwrap_or_default().display()));
+            RegSetKeyValueW(HKEY_CURRENT_USER, w(RUN_KEY).as_ptr(), w(APP).as_ptr(), REG_SZ, v.as_ptr().cast(), (v.len() * 2) as u32)
+        } else {
+            RegDeleteKeyValueW(HKEY_CURRENT_USER, w(RUN_KEY).as_ptr(), w(APP).as_ptr())
+        }
+    };
+    if r == 0 { Ok(()) } else { Err(std::io::Error::from_raw_os_error(r as i32).to_string()) }
+}

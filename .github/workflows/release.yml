@@ -1,0 +1,124 @@
+# New code on main: when Cargo.toml has a version that isn't released yet, all three systems are built,
+# signed and published as a GitHub release, which installed apps then update to.
+# For a new release, raise the version in Cargo.toml (and res/app.rc). Pushes with a released version only
+# go through CI. It can also be started by hand from the Actions tab.
+#
+# Needs these repository secrets:
+#   MACOS_CERT_P12       the app's signing certificate with its key, exported as .p12, in base64
+#   MACOS_CERT_PASSWORD  the .p12's password
+#   SPARKLE_ED_KEY       the update key, exported with Sparkle's generate_keys -x
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "v$version is already released; raise the version in Cargo.toml for a new release." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  windows:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inno Setup
+        run: |
+          if (-not (Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+      - run: packaging\windows\build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/TinyASR-Dictate-Setup.exe
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    # An older distribution, so the program runs on older ones too.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+      - run: packaging/linux/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/tinyasr-dictate-linux-x86_64.tar.gz
+            dist/tinyasr-dictate_amd64.deb
+          if-no-files-found: error
+
+  publish:
+    needs: [version, windows, linux]
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      # It may have been released by hand meanwhile.
+      - id: still
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ needs.version.outputs.version }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.still.outputs.new == 'true'
+      - name: Signing certificate
+        if: steps.still.outputs.new == 'true'
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12 }}
+          PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          [ -n "$P12" ] || { echo "The MACOS_CERT_P12 secret is missing." >&2; exit 1; }
+          k="$RUNNER_TEMP/build.keychain"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p ci "$k"
+          security set-keychain-settings -lut 3600 "$k"
+          security unlock-keychain -p ci "$k"
+          security import "$RUNNER_TEMP/cert.p12" -k "$k" -P "$PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$k" >/dev/null
+          security list-keychains -d user -s "$k" $(security list-keychains -d user | tr -d '"')
+          security find-certificate -c "TinyASR Dictate Local Signing" -p "$k" > "$RUNNER_TEMP/cert.pem"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/cert.pem"
+          rm "$RUNNER_TEMP/cert.p12"
+      - name: Build
+        if: steps.still.outputs.new == 'true'
+        # The same certificate as before, so macOS keeps the app's permissions after an update.
+        run: SIGN=023E037131235644500B21241EB28088BC8E7CC3 packaging/macos/build.sh
+      - uses: actions/download-artifact@v4
+        if: steps.still.outputs.new == 'true'
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        if: steps.still.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ED_KEY: ${{ secrets.SPARKLE_ED_KEY }}
+        run: |
+          [ -n "$ED_KEY" ] || { echo "The SPARKLE_ED_KEY secret is missing." >&2; exit 1; }
+          printf '%s' "$ED_KEY" > "$RUNNER_TEMP/ed.key"
+          SPARKLE_KEY_FILE="$RUNNER_TEMP/ed.key" packaging/release.sh --publish dist/TinyASR-Dictate-Setup.exe
+          rm "$RUNNER_TEMP/ed.key"

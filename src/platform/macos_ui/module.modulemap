@@ -1,0 +1,4 @@
+module TADCore {
+    header "tad.h"
+    export *
+}

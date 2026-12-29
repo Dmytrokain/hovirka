@@ -1,0 +1,18 @@
+TinyASR Dictate
+Copyright 2026 Dmytrokain
+https://github.com/Dmytrokain/tinyasr-dictate
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Speech recognition is done by tinyasr, by dkaraush
+(https://github.com/dkaraush/tinyasr), licensed under the Apache License,
+Version 2.0. Its engine is included unmodified in vendor/tinyasr, and its
+speech models are downloaded from that repository. The models were trained
+primarily on YODAS v3 by ESPnet (https://huggingface.co/datasets/espnet/yodas3),
+licensed under CC BY 3.0.
+
+TinyASR Dictate is an independent project. It is not made, endorsed or
+supported by the author of tinyasr.
+
+Other third-party software included, and its licenses, are listed in
+THIRD_PARTY_LICENSES.txt.

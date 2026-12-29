@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="816" height="590" viewBox="-28 -24 816 590" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect x="-27.5" y="-23.5" width="815" height="589" rx="14" fill="#FFFFFF" stroke="#D1D9E0"/>
+<text x="0" y="24" font-size="18" font-weight="700" fill="#1D1D1F">Частка помилок у словах, %</text>
+<text x="0" y="46" font-size="13" fill="#6E6E73">Скільки слів зі 100 розпізнано хибно, на тестовому наборі FLEURS. Коротше — краще.</text>
+<rect x="0" y="62" width="12" height="12" rx="3" fill="#0A84FF"/><text x="18" y="72" font-size="12.5" fill="#1D1D1F">tinyasr</text>
+<rect x="90.4" y="62" width="12" height="12" rx="3" fill="#AEAEB2"/><text x="108.4" y="72" font-size="12.5" fill="#1D1D1F">Google ML Kit</text>
+<rect x="224.00000000000003" y="62" width="12" height="12" rx="3" fill="#8E8E93"/><text x="242.00000000000003" y="72" font-size="12.5" fill="#1D1D1F">Apple Speech</text>
+<rect x="350.40000000000003" y="62" width="12" height="12" rx="3" fill="#636366"/><text x="368.40000000000003" y="72" font-size="12.5" fill="#1D1D1F">Apple Dictation</text>
+<line x1="120.0" y1="86" x2="120.0" y2="516" stroke="#E5E5EA" stroke-width="1"/><text x="120.0" y="534" font-size="11" fill="#6E6E73" text-anchor="middle">0</text>
+<line x1="270.0" y1="86" x2="270.0" y2="516" stroke="#E5E5EA" stroke-width="1"/><text x="270.0" y="534" font-size="11" fill="#6E6E73" text-anchor="middle">8</text>
+<line x1="420.0" y1="86" x2="420.0" y2="516" stroke="#E5E5EA" stroke-width="1"/><text x="420.0" y="534" font-size="11" fill="#6E6E73" text-anchor="middle">16</text>
+<line x1="570.0" y1="86" x2="570.0" y2="516" stroke="#E5E5EA" stroke-width="1"/><text x="570.0" y="534" font-size="11" fill="#6E6E73" text-anchor="middle">24</text>
+<line x1="720.0" y1="86" x2="720.0" y2="516" stroke="#E5E5EA" stroke-width="1"/><text x="720.0" y="534" font-size="11" fill="#6E6E73" text-anchor="middle">32</text>
+<text x="108" y="118" font-size="13.5" font-weight="600" fill="#1D1D1F" text-anchor="end">Українська</text>
+<rect x="120" y="92" width="121.9" height="9" rx="2.5" fill="#0A84FF"/>
+<text x="247.9" y="100" font-size="10.5" font-weight="700" fill="#1D1D1F">6.5</text>
+<text x="124" y="111" font-size="10.5" fill="#6E6E73">немає</text>
+<text x="124" y="122" font-size="10.5" fill="#6E6E73">немає</text>
+<rect x="120" y="125" width="241.9" height="9" rx="2.5" fill="#636366"/>
+<text x="367.9" y="133" font-size="10.5" font-weight="400" fill="#6E6E73">12.9</text>
+<text x="108" y="178" font-size="13.5" font-weight="600" fill="#1D1D1F" text-anchor="end">Польська</text>
+<rect x="120" y="152" width="131.2" height="9" rx="2.5" fill="#0A84FF"/>
+<text x="257.2" y="160" font-size="10.5" font-weight="700" fill="#1D1D1F">7.0</text>
+<rect x="120" y="163" width="223.1" height="9" rx="2.5" fill="#AEAEB2"/>
+<text x="349.1" y="171" font-size="10.5" font-weight="400" fill="#6E6E73">11.9</text>
+<text x="124" y="182" font-size="10.5" fill="#6E6E73">немає</text>
+<rect x="120" y="185" width="240.0" height="9" rx="2.5" fill="#636366"/>
+<text x="366.0" y="193" font-size="10.5" font-weight="400" fill="#6E6E73">12.8</text>
+<text x="108" y="238" font-size="13.5" font-weight="600" fill="#1D1D1F" text-anchor="end">Арабська</text>
+<rect x="120" y="212" width="93.8" height="9" rx="2.5" fill="#0A84FF"/>
+<text x="219.8" y="220" font-size="10.5" font-weight="700" fill="#1D1D1F">5.0</text>
+<text x="124" y="231" font-size="10.5" fill="#6E6E73">немає</text>
+<text x="124" y="242" font-size="10.5" fill="#6E6E73">немає</text>
+<rect x="120" y="245" width="358.1" height="9" rx="2.5" fill="#636366"/>
+<text x="484.1" y="253" font-size="10.5" font-weight="400" fill="#6E6E73">19.1</text>
+<text x="108" y="298" font-size="13.5" font-weight="600" fill="#1D1D1F" text-anchor="end">Гінді</text>
+<rect x="120" y="272" width="195.0" height="9" rx="2.5" fill="#0A84FF"/>
+<text x="321.0" y="280" font-size="10.5" font-weight="700" fill="#1D1D1F">10.4</text>
+<rect x="120" y="283" width="496.9" height="9" rx="2.5" fill="#AEAEB2"/>
+<text x="622.9" y="291" font-size="10.5" font-weight="400" fill="#6E6E73">26.5</text>
+<rect x="120" y="294" width="489.4" height="9" rx="2.5" fill="#8E8E93"/>
+<text x="615.4" y="302" font-size="10.5" font-weight="400" fill="#6E6E73">26.1</text>
+<rect x="120" y="305" width="579.4" height="9" rx="2.5" fill="#636366"/>
+<text x="705.4" y="313" font-size="10.5" font-weight="400" fill="#6E6E73">30.9</text>
+<text x="108" y="358" font-size="13.5" font-weight="600" fill="#1D1D1F" text-anchor="end">Англійська</text>
+<rect x="120" y="332" width="146.2" height="9" rx="2.5" fill="#0A84FF"/>
+<text x="272.2" y="340" font-size="10.5" font-weight="400" fill="#6E6E73">7.8</text>
+<rect x="120" y="343" width="217.5" height="9" rx="2.5" fill="#AEAEB2"/>
+<text x="343.5" y="351" font-size="10.5" font-weight="400" fill="#6E6E73">11.6</text>
+<rect x="120" y="354" width="138.8" height="9" rx="2.5" fill="#8E8E93"/>
+<text x="264.8" y="362" font-size="10.5" font-weight="700" fill="#1D1D1F">7.4</text>
+<rect x="120" y="365" width="226.9" height="9" rx="2.5" fill="#636366"/>
+<text x="352.9" y="373" font-size="10.5" font-weight="400" fill="#6E6E73">12.1</text>
+<text x="108" y="418" font-size="13.5" font-weight="600" fill="#1D1D1F" text-anchor="end">Німецька</text>
+<rect x="120" y="392" width="144.4" height="9" rx="2.5" fill="#0A84FF"/>
+<text x="270.4" y="400" font-size="10.5" font-weight="400" fill="#6E6E73">7.7</text>
+<rect x="120" y="403" width="255.0" height="9" rx="2.5" fill="#AEAEB2"/>
+<text x="381.0" y="411" font-size="10.5" font-weight="400" fill="#6E6E73">13.6</text>
+<rect x="120" y="414" width="127.5" height="9" rx="2.5" fill="#8E8E93"/>
+<text x="253.5" y="422" font-size="10.5" font-weight="700" fill="#1D1D1F">6.8</text>
+<rect x="120" y="425" width="256.9" height="9" rx="2.5" fill="#636366"/>
+<text x="382.9" y="433" font-size="10.5" font-weight="400" fill="#6E6E73">13.7</text>
+<text x="108" y="478" font-size="13.5" font-weight="600" fill="#1D1D1F" text-anchor="end">Іспанська</text>
+<rect x="120" y="452" width="106.9" height="9" rx="2.5" fill="#0A84FF"/>
+<text x="232.9" y="460" font-size="10.5" font-weight="400" fill="#6E6E73">5.7</text>
+<rect x="120" y="463" width="138.8" height="9" rx="2.5" fill="#AEAEB2"/>
+<text x="264.8" y="471" font-size="10.5" font-weight="400" fill="#6E6E73">7.4</text>
+<rect x="120" y="474" width="91.9" height="9" rx="2.5" fill="#8E8E93"/>
+<text x="217.9" y="482" font-size="10.5" font-weight="700" fill="#1D1D1F">4.9</text>
+<rect x="120" y="485" width="142.5" height="9" rx="2.5" fill="#636366"/>
+<text x="268.5" y="493" font-size="10.5" font-weight="400" fill="#6E6E73">7.6</text>
+</svg>

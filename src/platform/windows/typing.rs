@@ -7,7 +7,7 @@ use windows_sys::Win32::System::DataExchange::*;
 use windows_sys::Win32::System::Memory::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 
-use crate::win::w;
+use super::win::w;
 
 /// Marks our own simulated key presses, so the keyboard hook ignores them.
 pub const MAGIC: usize = 0x7A5D_1C7A;

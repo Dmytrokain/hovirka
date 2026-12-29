@@ -2,7 +2,7 @@
 # Needs Rust with the MSVC build tools, and Inno Setup 7 (https://jrsoftware.org/isdl.php).
 param([string]$Iscc)
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
+Set-Location "$PSScriptRoot\..\.."
 if (-not $Iscc) {
     $found = Get-Command iscc -ErrorAction SilentlyContinue
     if ($found) { $Iscc = $found.Source }
@@ -16,6 +16,17 @@ foreach ($step in 'test', 'build') {
     cargo $step --release --locked
     if ($LASTEXITCODE) { throw "cargo $step failed" }
 }
-& $Iscc /Qp installer\setup.iss
+# WinSparkle, for updates of the app itself: downloaded once and checked.
+$ws = 'target\winsparkle-0.9.4'
+if (-not (Test-Path "$ws\WinSparkle.dll")) {
+    $zip = 'target\winsparkle.zip'
+    Invoke-WebRequest 'https://github.com/vslavik/winsparkle/releases/download/v0.9.4/WinSparkle-0.9.4.zip' -OutFile $zip
+    if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '6037DF37FC263BD1650A1C4949681A9D40FFE991D01F35892A406CB5D103C976') { throw 'WinSparkle download does not match.' }
+    Expand-Archive $zip 'target\winsparkle-zip' -Force
+    New-Item -ItemType Directory -Force $ws | Out-Null
+    Copy-Item 'target\winsparkle-zip\WinSparkle-0.9.4\x64\Release\WinSparkle.dll', 'target\winsparkle-zip\WinSparkle-0.9.4\COPYING' $ws
+    Remove-Item -Recurse $zip, 'target\winsparkle-zip'
+}
+& $Iscc /Qp packaging\windows\setup.iss
 if ($LASTEXITCODE) { throw 'The installer could not be built.' }
 Get-Item dist\TinyASR-Dictate-Setup.exe

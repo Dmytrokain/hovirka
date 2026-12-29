@@ -1,57 +1,262 @@
-# TinyASR Dictate
+<p align="center"><img src="res/icon-512.png" width="112" alt=""></p>
 
-Hold a key, speak, release: your words are typed wherever the cursor is, in any Windows program. English and Ukrainian. It works offline, and your voice never leaves the computer.
+<h1 align="center">TinyASR Dictate</h1>
 
-[Українською](README.uk.md)
+<p align="center"><b>Hold a key, speak, release. Your words are typed at the cursor, in any program.</b><br>
+Offline, private and free. 94 languages, with punctuation.</p>
+
+<p align="center">
+<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Dmytrokain/tinyasr-dictate?label=download&color=0a84ff" alt="Latest release"></a>
+<img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555" alt="Windows, macOS and Linux">
+<img src="https://img.shields.io/badge/works-offline-30d158" alt="Works offline">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-555" alt="Apache 2.0"></a>
+</p>
+
+<p align="center"><a href="README.uk.md">Українською</a> · <a href="#install">Install</a> · <a href="#how-it-compares">Compare</a> · <a href="#how-it-works">How it works</a></p>
+
+<p align="center"><img src="docs/demo.gif" width="860" alt="Holding Right Option and speaking: the words show live at the bottom of the screen over a wave, and on release they are typed into the note"></p>
+
+## Why TinyASR Dictate
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### ⚡ Fast
+The text is ready **0.05 to 0.3 s** after you let go of the key. It is recognized while you speak, so only the last words are left.
+
+</td>
+<td width="33%" valign="top">
+
+### 🔒 Private
+Your voice **never leaves the computer**. No account, no cloud, and it works on a plane too.
+
+</td>
+<td width="33%" valign="top">
+
+### 🌍 94 languages
+Ukrainian, Polish, Arabic, Hindi and many more, **with punctuation and capitals**. Strongest where big companies offer least.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🎯 No guessing
+Each language has **its own key**. Nothing has to detect the language, so nothing can guess wrong.
+
+</td>
+<td valign="top">
+
+### 🪶 Light and native
+One small program in Rust, with no browser or Python inside. A **native menu bar app on macOS**. About 65 to 85 MB of memory.
+
+</td>
+<td valign="top">
+
+### 💸 Free, no limits
+No subscription, no words-per-week cap. Open source under **Apache 2.0**.
+
+</td>
+</tr>
+</table>
+
+## How it compares
+
+| | **TinyASR Dictate** | Windows voice typing | Cloud services | Apps built on Whisper |
+|---|:---:|:---:|:---:|:---:|
+| Works offline | ✅ | [❌](https://support.microsoft.com/en-us/windows/use-voice-typing-to-talk-instead-of-type-on-your-pc-fec94565-c4bd-329d-e59a-af033fa5689f) | ❌ | ✅ |
+| Your voice stays on the computer | ✅ | ❌ | ❌ | ✅ |
+| Live words while you speak | ✅ | ✅ | Some | ❌ [30-second windows](https://github.com/openai/whisper#python-usage) |
+| Download | **30–40 MB** per language | none | the app | [75 MB – 2.9 GB](https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md) |
+| Speed depends on | your processor | your connection | your connection | your graphics card and model |
+| Price | **free** | free | often a subscription | varies |
+
+This compares how they work; we haven't timed the others side by side.
+
+### Accuracy
+
+<p align="center"><img src="docs/accuracy.svg" width="720" alt="Word error rates: Ukrainian 6.5 for tinyasr against 12.9 for Apple Dictation; Polish 7.0 against 11.9 to 12.8; Arabic 5.0 against 19.1; Hindi 10.4 against 26 to 31; English 7.8, German 7.7 and Spanish 5.7, where Apple Speech is slightly ahead"></p>
+
+These are the word error rates [published by tinyasr's author](https://github.com/dkaraush/tinyasr#models). In Ukrainian it makes **half as many mistakes as Apple Dictation**. In the largest languages, Apple's newest recognizer is slightly ahead, but it only runs on Apple devices.
+
+<details>
+<summary><b>When something else suits you better</b></summary>
+
+- You want your words **rewritten**: filler words removed, or an email made out of loose thoughts. This app types what you said. Some cloud services do that.
+- You **mix languages** in one sentence. Here each dictation is in one language.
+- You need the **highest accuracy at any price**, for example to transcribe noisy recordings. Large models on a graphics card or in the cloud may do better.
+
+</details>
 
 ## Install
 
-1. Download `TinyASR-Dictate-Setup.exe` from the [latest release](../../releases/latest) and run it. No administrator rights are needed.
-2. The installer isn't signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
-3. The settings window opens the first time. Try dictating into its text box.
+Download the file for your system from the [latest release](../../releases/latest).
 
-It needs 64-bit Windows 10 or 11 and a microphone.
+| System | How |
+|---|---|
+| **macOS 13+** | Open `TinyASR-Dictate.dmg` and drag the app to Applications. The first setup asks for **Accessibility** (to see the keys and type) and the **microphone**. |
+| **Windows 10 / 11** | Run `TinyASR-Dictate-Setup.exe`. No administrator rights needed. |
+| **Linux (X11)** | Install the `.deb`, or unpack the `.tar.gz` into `/`. It needs `curl`. |
+
+> [!NOTE]
+> The programs aren't signed yet, so the system warns the first time. On **Windows** choose **More info → Run anyway**. On **macOS**, if it refuses to open, allow it in **System Settings → Privacy & Security**.
+
+On first start you choose your languages. Each one is downloaded once, 30 to 40 MB.
+
+<p align="center"><img src="docs/setup.png" width="440" alt="First-run setup: two permissions, then languages, then a try"></p>
 
 ## Use
 
-| Hold | To dictate in |
+**Hold** the key of a language, **speak**, **release**. That's all.
+
+| | First key | Second key | Others to choose from |
+|---|---|---|---|
+| **macOS** | Right Option ⌥ | Right Command ⌘ | Right Control, F1–F12 |
+| **Windows, Linux** | Right Ctrl | Right Alt | Menu, Insert, Scroll Lock, F1–F12 |
+
+<p align="center"><img src="docs/label.png" width="640" alt="Two lines of dictated text on a soft navy cloud, with a cyan wave and the language and key beside it"></p>
+
+- **While you speak** the words show at the bottom of the screen. The newest line is the larger one, and its last word stays dim while it may still change. The wave moves with your voice, so you can see the microphone hears you. What gets typed is a second, more accurate pass.
+- **Pressing another key** while holding cancels, so shortcuts and AltGr characters keep working.
+- **The menu bar or tray icon** has the languages, the last text, a switch to pause, and the settings.
+
+<table>
+<tr>
+<td width="38%" align="center"><img src="docs/popover.png" width="300" alt="The menu bar panel: a switch, the keys and their languages, the last text"><br><sub>Menu bar panel</sub></td>
+<td width="62%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.png"><img src="docs/settings-light.png" width="420" alt="Settings: languages with their keys, microphone, live words, open at login, permissions and storage"></picture><br><sub>Settings</sub></td>
+</tr>
+</table>
+
+**It keeps itself up to date.** Once a day the app asks GitHub whether tinyasr has a newer version of your languages, and switches to it only after checking that it works. On macOS and Windows it also looks for a new version of the app, and asks before installing it. Updates are signed, so the app installs only ones made here.
+
+## How it works
+
+```
+hold key ─► microphone ─► 16 kHz mono ─┬─► live pass ─────► words on screen
+                                       └─► accurate pass ─► release key ─► text typed at the cursor
+```
+
+1. **Key.** A hotkey goes down and recording starts at once. Its language is known from the key.
+2. **Microphone.** It's opened only now and closed soon after release: 0.04 s later if you had already stopped speaking, up to 0.15 s later if not, so the last word isn't cut. Holds under 0.3 s count as an ordinary key press.
+3. **Resampling.** The sound is mixed to mono and converted to the 16 kHz that tinyasr needs, with a windowed-sinc filter.
+4. **Two passes while you speak.** tinyasr's streaming `Session` makes the live words, about every 0.3 s. Its `Transcription` makes the final text sentence by sentence, so only the end is left on release: within 0.16 s on a desktop PC, 0.5 s on a single core.
+5. **Typing.** Once no Ctrl, Alt or Shift is down, the text is typed as if on the keyboard. The clipboard isn't touched. Line breaks become spaces, so Enter can't send a half-finished message.
+
+<details>
+<summary><b>Languages, and why there is no automatic detection</b></summary>
+
+tinyasr recognizes one language at a time and never guesses it. It does come with a separate detector, *tinylid*, which this app doesn't use, on purpose:
+
+- **Speed.** Detection has to hear some speech before recognition can start, which delays both the live words and the final text.
+- **Accuracy.** A short phrase often isn't enough to tell similar languages apart, and a wrong guess ruins all of it.
+
+A key per language costs no time and can't guess wrong. All chosen models stay in memory, so switching languages is instant; each file takes about 50 MB.
+
+The models are in 37 files, some with several languages. `src/langs.rs` lists 94 languages and variants, such as Serbian in two scripts or regional Arabic, with each file's size and SHA-256. Languages in the same file share one download and one model in memory. English is in several files, so it uses the one another chosen language needs anyway. A download that doesn't match its checksum is thrown away.
+
+Once a day the app asks GitHub whether tinyasr changed one of your files. A newer one is fetched by its git hash, and replaces the old one only if it loads and still has every language it should.
+
+</details>
+
+<details>
+<summary><b>What it's built on, and what was added</b></summary>
+
+| Project | Used for |
 |---|---|
-| **Right Ctrl** | English |
-| **Right Alt** | Ukrainian |
+| [tinyasr](https://github.com/dkaraush/tinyasr) by dkaraush (Apache 2.0) | All speech recognition: the engine, unmodified in `vendor/tinyasr`, and the models. Zipformer-type networks with 4-bit weights that run on the CPU. |
+| [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) | Finding where there is speech. Part of the program (2 MB). |
+| [cpal](https://github.com/RustAudio/cpal) | The microphone on every system |
+| SwiftUI | The menu bar panel, setup and settings on macOS |
+| [egui / eframe](https://github.com/emilk/egui) | The same windows on Windows and Linux |
+| windows-sys, objc2, x11rb, ksni, cosmic-text | Calling each system, and drawing the label's text |
+| [Inter](https://github.com/rsms/inter) (OFL 1.1) | The label's font, part of the program |
+| [Sparkle](https://sparkle-project.org) and [WinSparkle](https://winsparkle.org) (MIT) | Updates of the app on macOS and Windows |
 
-- The words show near the bottom of the screen while you speak, and may still change. What gets typed when you release comes from a more accurate pass over the whole recording.
-- Pressing any other key while holding cancels the dictation, so shortcuts and AltGr characters keep working.
-- Click the microphone icon in the system tray for the settings: keys, microphone, live words, and starting with Windows. Right-click it to copy the last text or quit.
+tinyasr is a library: it turns audio into words, and has no desktop program. **Added here:** hold-to-talk keys, microphone capture and resampling, running both passes together, typing into other programs, the live label, the menu bar and tray, settings, model downloads and updates, and the installers.
 
-If nothing is typed:
+Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence before your speech, because otherwise it sometimes lost the first word when people spoke at once. And a doubled full stop after Japanese or Chinese sentences is removed.
 
-- **"Microphone is silent"**: check that it isn't muted, and that desktop apps may use it in Windows Settings > Privacy & security > Microphone.
-- **A program running as administrator**: Windows doesn't let other programs type into it, unless TinyASR Dictate runs as administrator too.
+</details>
 
-## Privacy
-
-The microphone is open only while you hold a key. Audio is never saved, and the app makes no network connections. To notice the hotkeys it has to see key presses, but it doesn't store them.
-
-## Build
-
-With [Rust](https://rustup.rs) (MSVC build tools) and [Inno Setup 7](https://jrsoftware.org/isdl.php):
-
-    .\build.ps1
-
-This runs the tests and makes `dist\TinyASR-Dictate-Setup.exe`. For the app alone, `cargo run --release`.
+<details>
+<summary><b>Code structure</b></summary>
 
 | File | What it does |
 |---|---|
-| `src/app.rs` | The keyboard hook and what happens when |
-| `src/keys.rs` | Hold-to-talk logic, languages and available hotkeys |
-| `src/audio.rs` | Microphone and conversion to 16 kHz |
-| `src/recog.rs` | Speech recognition, live and final |
-| `src/typing.rs` | Typing into other programs |
-| `src/overlay.rs`, `src/tray.rs`, `src/settings_window.rs` | What you see |
-| `src/cli.rs` | Checks without the hotkeys, such as `tinyasr-dictate.exe --live en speech.wav \| more` |
+| `src/controller.rs` | What happens when, the same on every system |
+| `src/keys.rs` | Hold-to-talk logic and the available hotkeys |
+| `src/audio.rs` | Microphone and resampling |
+| `src/label.rs` | Drawing and animating the label, the same on every system |
+| `src/recog.rs` | Loading models, the live pass and the final pass |
+| `src/langs.rs`, `src/models.rs` | The list of languages; downloading, checking and updating models |
+| `src/settings.rs`, `src/settings_window.rs` | The settings file, and its window on Windows and Linux |
+| `src/platform/` | Everything that differs between systems; `macos_ui/` is the SwiftUI part |
+| `src/cli.rs` | Checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
 
-For a new version, change it in `Cargo.toml` and `res/app.rc`.
+Keys, microphone, recognition and the label each have their own thread, so none holds up another. The label is redrawn 60 times a second (30 on Linux), only while it is visible. On Windows and Linux the settings window is a separate process: it saves a file, and the running app notices.
 
-## Credits
+</details>
 
-Speech recognition is by [tinyasr](https://github.com/dkaraush/tinyasr) (Apache 2.0; its source is in `vendor/tinyasr`), with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). See [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+<details>
+<summary><b>What is done differently on each system</b></summary>
+
+| | Windows | macOS | Linux (X11) |
+|---|---|---|---|
+| Seeing the keys | Low-level keyboard hook | Event tap | XInput 2 raw events |
+| Hiding F-keys from other programs | The hook swallows them | The tap swallows them | Key grab |
+| Typing | `SendInput` with Unicode | `CGEvent` with Unicode | XTEST |
+| Showing the label | Layered Win32 window | AppKit panel | X window; solid background without a compositor |
+| Icon | Notification area | Menu bar | StatusNotifierItem |
+| Start at sign-in | `Run` registry value | LaunchAgent | Autostart `.desktop` file |
+| Only one copy | Mutex | Socket | Socket |
+
+**Windows**
+- Right Alt on layouts with AltGr also sends a made-up Left Ctrl. It's ignored, or each dictation would cancel itself.
+- Pressing and releasing Alt alone opens a program's menu. A meaningless key press in between prevents it.
+- Windows doesn't let ordinary programs type into ones running as administrator.
+- The C runtime is built in, so nothing else has to be installed.
+
+**macOS**
+- Seeing keys and typing both need the Accessibility permission. If it's given while the app runs, the hotkeys start working without a restart.
+- Modifier keys are read from the event flags, which have separate bits for left and right: that's how Right Option is told from Left Option.
+- One typing event holds 20 UTF-16 units, so text is sent in pieces that never split a character.
+
+**Linux**
+- X11 can only press keys, not send characters. The characters needed are put on keys the layout leaves empty, pressed, and emptied again. This works for any script and layout.
+- **Wayland** deliberately keeps programs from seeing each other's keys and typing into each other. The app says so when it starts there. Proper support would go through the desktop's GlobalShortcuts and RemoteDesktop portals, and isn't written yet. Until then, choose an X11 session where your system offers one.
+- GNOME shows tray icons only with an extension. Start the app again to reach the settings.
+
+</details>
+
+## Privacy
+
+- The microphone is open **only while you hold a key**, and audio is never saved.
+- To notice the hotkeys the app sees key presses, but **doesn't store them**.
+- The only network access is to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of them or of the app. Nothing about you or what you say is sent.
+
+## If nothing is typed
+
+- **"This language isn't downloaded yet"**: open the settings and wait for **Ready**.
+- **"Microphone is silent"**: check that it isn't muted, and that apps may use it in the system's privacy settings.
+- **macOS**: check the Accessibility permission in System Settings → Privacy & Security. After installing a new version you may have to remove the app from that list and add it again.
+
+## Build
+
+With [Rust](https://rustup.rs):
+
+| System | Command | Also needed |
+|---|---|---|
+| Windows | `packaging\windows\build.ps1` | MSVC build tools, [Inno Setup 7](https://jrsoftware.org/isdl.php) |
+| macOS | `packaging/macos/build.sh` | Xcode command line tools |
+| Linux | `packaging/linux/build.sh` | C compiler, pkg-config, ALSA headers |
+
+For the app alone, `cargo run --release`. For a new version, change it in `Cargo.toml` and `res/app.rc`, build it, and run `packaging/release.sh` on the Mac that has the update key: it signs the files, writes the update feeds, and with `--publish` makes the GitHub release that installed apps update from.
+
+## License
+
+Copyright 2026 Dmytrokain. [Apache License 2.0](LICENSE), the same as tinyasr: you may use, change and share this app, also commercially, as long as you keep the license, the copyright notices and the [NOTICE](NOTICE) file, and say what you changed.
+
+The speech recognition, both the engine and the models, is [tinyasr](https://github.com/dkaraush/tinyasr) by dkaraush, Apache License 2.0. Its models were trained mainly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) by ESPnet, CC BY 3.0. This app is an independent project, not made or endorsed by tinyasr's author.
+
+What's included from others keeps its own licenses, listed in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

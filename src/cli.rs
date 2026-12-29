@@ -1,46 +1,73 @@
-//! Command line: `--quit` closes the running app (used by the installer); the others are checks that run without
-//! the hotkeys. This is a windowed program, so pipe its output to see it.
+//! Command line: `--settings` opens the settings window, and `--quit` closes the running app (the installer uses it).
+//! The others are checks that run without the hotkeys. On Windows, pipe the output to see it.
 
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
-use crate::{app, settings};
 use crate::audio::{self, Resampler};
-use crate::keys::LANGS;
+use crate::keys::Bind;
 use crate::recog::{self, Job, Outcome};
+use crate::settings::Settings;
+use crate::{langs, models, platform, settings, settings_window};
 
 pub fn run(args: &[String]) -> Result<(), String> {
     match args[0].as_str() {
+        "--settings" => settings_window::run(settings_window::Mode::Settings),
+        "--setup" => settings_window::run(settings_window::Mode::Setup),
+        "--panel" => settings_window::run(settings_window::Mode::Panel),
+        "--languages" => {
+            langs::all().iter().for_each(|(code, name)| println!("{code}\t{name}"));
+            Ok(())
+        }
         "--file" if args.len() > 2 => files(&args[1], &args[2..]),
         "--live" if args.len() == 3 => live(&args[1], &args[2]),
         "--quit" => {
-            app::quit_running();
+            platform::quit_running();
+            Ok(())
+        }
+        "--type" if args.len() == 2 => {
+            println!("typing in 3 seconds");
+            std::thread::sleep(Duration::from_secs(3));
+            platform::type_text(&args[1]);
             Ok(())
         }
         "--mic-test" => mic_test(),
-        _ => Err("usage: --file en|uk speech.wav... | --live en|uk speech.wav | --mic-test | --quit".into()),
+        #[cfg(not(target_os = "macos"))]
+        "--label" => {
+            crate::label::start(platform::label);
+            crate::label::demo(args.get(1).map_or("Оскільки на день можна було здобути лише вісімнадцять медалей, низка країн не змогла піднятися на п'єдестал. Але кожна з них усе одно привезла додому щось важливе, і про це варто розповісти окремо, бо такі історії запам'ятовуються надовше за цифри.", |t| t));
+            Ok(())
+        }
+        _ => Err("usage: --settings | --setup | --panel | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --type TEXT | --mic-test | --label [TEXT] | --quit".into()),
     }
 }
 
+/// Chooses only this language for now, and downloads its model if needed.
+fn prepare(lang: &str, live: bool) -> Result<(), String> {
+    let model = langs::models_for(&[lang])[0].ok_or("unknown language: see --languages")?;
+    if models::find(model).is_none() {
+        println!("downloading {}", model.name);
+        models::download(model, |_| {})?;
+    }
+    settings::use_for_now(Settings { binds: vec![Bind { key: 0, lang: lang.into() }], live, ..settings::get() });
+    Ok(())
+}
+
 fn files(lang: &str, paths: &[String]) -> Result<(), String> {
-    let lang_index = LANGS.iter().position(|l| l.code == lang).ok_or("language must be en or uk")?;
-    let t0 = Instant::now();
-    let m = recog::load()?;
-    settings::use_for_now(settings::Settings { live: false, ..settings::get() }); // only the final pass
-    println!("models loaded in {:.2} s", t0.elapsed().as_secs_f32());
+    prepare(lang, false)?;
     for p in paths {
         let (rate, x) = read_wav(&std::fs::read(p).map_err(|e| format!("{p}: {e}"))?).ok_or(format!("{p}: unsupported WAV"))?;
         let (tx, rx) = channel();
         let mut rs = Resampler::new(rate);
-        _ = tx.send(Job::Begin(lang_index));
+        _ = tx.send(Job::Begin(lang.into()));
         for c in x.chunks(rate as usize / 100) {
             _ = tx.send(Job::Audio(rs.push(c)));
         }
         _ = tx.send(Job::End);
         drop(tx);
-        let t0 = Instant::now();
-        recog::run(&m, rx, |o| match o {
-            Outcome::Text(t) => println!("[{:.1} s of audio in {:.2} s] {t}", x.len() as f32 / rate as f32, t0.elapsed().as_secs_f32()),
+        let t0 = Instant::now(); // includes loading the model
+        recog::run(rx, |o| match o {
+            Outcome::Text(t, _) => println!("[{:.1} s of audio in {:.2} s] {t}", x.len() as f32 / rate as f32, t0.elapsed().as_secs_f32()),
             Outcome::Problem(e) => println!("problem: {e}"),
             Outcome::Live(_) | Outcome::Cancelled => {}
         });
@@ -50,8 +77,8 @@ fn files(lang: &str, paths: &[String]) -> Result<(), String> {
 
 /// Plays a recording in at speaking speed, and shows the live text and how long the final text takes after the end.
 fn live(lang: &str, path: &str) -> Result<(), String> {
-    let lang_index = LANGS.iter().position(|l| l.code == lang).ok_or("language must be en or uk")?;
-    let m = recog::load()?;
+    prepare(lang, true)?;
+    let lang = lang.to_string();
     let (rate, x) = read_wav(&std::fs::read(path).map_err(|e| e.to_string())?).ok_or("unsupported WAV")?;
     let (tx, rx) = channel();
     let t0 = Instant::now();
@@ -59,7 +86,7 @@ fn live(lang: &str, path: &str) -> Result<(), String> {
     let ended_at = ended.clone();
     std::thread::spawn(move || {
         let mut rs = Resampler::new(rate);
-        _ = tx.send(Job::Begin(lang_index));
+        _ = tx.send(Job::Begin(lang));
         for (i, c) in x.chunks(rate as usize / 100).enumerate() {
             std::thread::sleep((t0 + Duration::from_millis(10 * (i as u64 + 1))).saturating_duration_since(Instant::now()));
             _ = tx.send(Job::Audio(rs.push(c)));
@@ -67,9 +94,9 @@ fn live(lang: &str, path: &str) -> Result<(), String> {
         _ = ended_at.set(Instant::now());
         _ = tx.send(Job::End);
     });
-    recog::run(&m, rx, |o| match o {
+    recog::run(rx, |o| match o {
         Outcome::Live(t) => println!("{:5.2} s  {t}", t0.elapsed().as_secs_f32()),
-        Outcome::Text(t) => println!("final, {} ms after the end: {t}", ended.get().map_or(0, |e| e.elapsed().as_millis())),
+        Outcome::Text(t, _) => println!("final, {} ms after the end: {t}", ended.get().map_or(0, |e| e.elapsed().as_millis())),
         Outcome::Problem(e) => println!("problem: {e}"),
         Outcome::Cancelled => {}
     });
@@ -83,7 +110,7 @@ fn mic_test() -> Result<(), String> {
     }
     let (tx, rx) = channel();
     let t0 = Instant::now();
-    let s = audio::open(tx, 0)?;
+    let s = audio::open(tx, String::new())?;
     println!("opened in {} ms", t0.elapsed().as_millis());
     let (mut n, mut peak, mut first) = (0, 0f32, None);
     while t0.elapsed() < Duration::from_secs(1) {
