@@ -51,8 +51,6 @@ pub struct Frame {
     /// Of the corners, for systems that have to cut the shape out.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub radius: f32,
-    /// How many pixels above its resting place; negative while it rises there.
-    pub lift: i32,
 }
 
 pub trait Screen {
@@ -176,8 +174,10 @@ const LINE: f32 = 28.0;
 /// The part below the text that the wave has for itself.
 const WAVE: f32 = 40.0;
 const WAVE_WIDTH: f32 = 300.0;
+/// From the wave to the bottom edge of the screen, or of the part that the taskbar leaves free.
+pub const GAP: f32 = 44.0;
 /// How far the gradient reaches beyond the contents: at the sides, above, and below.
-const SOFT: [f32; 3] = [130.0, 72.0, 44.0];
+const SOFT: [f32; 3] = [130.0, 96.0, GAP];
 /// The same for a solid background.
 const HARD: [f32; 3] = [22.0, 12.0, 0.0];
 /// Seconds a sound takes from the middle of the wave to its ends.
@@ -196,20 +196,21 @@ fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// A dark cloud: dense behind the contents, and dissolving towards every side.
-fn gradient(w: usize, h: usize, half: f32, above: f32, floor: f32, [side, below]: [f32; 2]) -> Vec<u8> {
+/// A dark cloud that rises from the edge of the screen: densest at the bottom, dissolving upwards and to the sides.
+fn gradient(w: usize, h: usize, half: f32, above: f32, floor: f32, side: f32) -> Vec<u8> {
     let middle = w as f32 / 2.0;
     let side = middle.min(side + (middle - side - half).max(0.0));
     // 0 where it's dense, 1 where nothing is left.
     let across: Vec<f32> = (0..w).map(|x| (((x as f32 + 0.5 - middle).abs() - half) / side).max(0.0).powi(2)).collect();
-    let (top, bottom) = (above * 1.12, floor - below * 0.35);
+    let top = above * 1.12;
     let mut pixels = Vec::with_capacity(w * h * 4);
     let mut noise = 0x9E37_79B9u32;
     for y in 0..h {
         let y = y as f32 + 0.5;
-        let down = ((top - y) / top).max((y - bottom) / (h as f32 - bottom)).max(0.0).powi(2);
+        let down = ((top - y) / top).max(0.0).powi(2);
+        let density = 0.86 + 0.08 * smooth((y - above) / (floor - above));
         for x in &across {
-            let a = 0.9 * smooth(1.0 - (x + down).sqrt());
+            let a = density * smooth(1.0 - (x + down).sqrt());
             // A little noise, or the gradient would show steps.
             noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             let alpha = (a * 255.0 + (noise >> 24) as f32 / 256.0) as u8;
@@ -359,7 +360,7 @@ impl Label {
 
         let key = [w as f32, h as f32, wide, above];
         if self.back.0 != key || self.back.1.is_empty() {
-            self.back = (key, if place.glass { gradient(w, h, wide / 2.0 - 26.0 * s, above, floor, [side, below]) } else { [BACK[2] as u8, BACK[1] as u8, BACK[0] as u8, 255].repeat(w * h) });
+            self.back = (key, if place.glass { gradient(w, h, wide / 2.0 - 26.0 * s, above, floor, side) } else { [BACK[2] as u8, BACK[1] as u8, BACK[0] as u8, 255].repeat(w * h) });
         }
         let mut px = self.back.1.clone();
         let mut blend = |x: usize, y: usize, rgb: Rgb, a: f32| {
@@ -396,7 +397,7 @@ impl Label {
         let sweep = self.mood != Some(Mood::Live) && self.mood != Some(Mood::Problem);
         for (i, r) in &self.rows {
             let up = self.bottom - *i as f32;
-            let age = if up < 0.0 { 1.0 + up } else if up < 2.0 { 1.0 - 0.24 * up } else { 0.52 * (1.0 - (up - 2.0) * 1.25) };
+            let age = if up < 0.0 { 1.0 + up } else if up < 2.0 { 1.0 - 0.2 * up } else { 0.6 * (1.0 - (up - 2.0) * 1.25) };
             let strength = age.max(0.0) * smooth(r.opacity);
             if strength <= 0.0 {
                 continue;
@@ -430,8 +431,7 @@ impl Label {
         if o < 1.0 {
             px.iter_mut().for_each(|p| *p = (*p as f32 * o) as u8);
         }
-        let lift = if place.glass { ((o - 1.0) * 10.0 * s) as i32 } else { 0 };
-        Frame { w, h, pixels: px, margin: below as usize, radius: 20.0 * s, lift }
+        Frame { w, h, pixels: px, margin: below as usize, radius: 20.0 * s }
     }
 }
 

@@ -12,7 +12,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::win::w;
 use crate::platform::text::Text;
-use crate::label::{Frame, Mask, Place, Screen};
+use crate::label::{Frame, GAP, Mask, Place, Screen};
 
 const EX_STYLE: u32 = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT;
 
@@ -99,7 +99,7 @@ impl Screen for Overlay {
 
     fn show(&mut self, f: &Frame) {
         let a = &self.area;
-        let at = POINT { x: (a.left + a.right - f.w as i32) / 2, y: a.bottom - (44.0 * self.scale) as i32 - (f.h - f.margin) as i32 - f.lift };
+        let at = POINT { x: (a.left + a.right - f.w as i32) / 2, y: a.bottom - (GAP * self.scale).round() as i32 - (f.h - f.margin) as i32 };
         self.with_bitmap(f.w, f.h, |pixels| {
             pixels.copy_from_slice(&f.pixels);
             let size = SIZE { cx: f.w as i32, cy: f.h as i32 };

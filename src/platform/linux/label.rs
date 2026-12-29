@@ -7,7 +7,7 @@ use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 
 use super::Any;
-use crate::label::{Frame, Mask, Place, Screen};
+use crate::label::{Frame, GAP, Mask, Place, Screen};
 use crate::platform::text::Text;
 
 pub struct Label {
@@ -88,7 +88,7 @@ impl Label {
             conn.unmap_window(o.win)?;
         }
         let (mx, my, mw, mh) = self.area;
-        let (x, y) = (mx + (mw - f.w as i32) / 2, my + mh - (72.0 * self.scale) as i32 - (f.h - f.margin) as i32 - f.lift);
+        let (x, y) = (mx + (mw - f.w as i32) / 2, my + mh - (GAP * self.scale).round() as i32 - (f.h - f.margin) as i32);
         conn.configure_window(c.win, &ConfigureWindowAux::new().x(x).y(y).width(f.w as u32).height(f.h as u32).stack_mode(StackMode::ABOVE))?;
         if !self.use_glass {
             conn.shape_rectangles(shape::SO::SET, shape::SK::BOUNDING, ClipOrdering::UNSORTED, c.win, 0, 0, &rows(f))?;
