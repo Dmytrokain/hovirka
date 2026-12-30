@@ -1,7 +1,6 @@
 /// With a name of its own, so that the user's key isn't touched.
 #[cfg(windows)]
 #[test]
-#[ignore = "1.1"]
 fn windows_keeps_a_secret() {
     use crate::platform::{secret, set_secret};
     const NAME: &str = "acceptance test";

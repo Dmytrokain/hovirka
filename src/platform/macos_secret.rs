@@ -71,7 +71,6 @@ fn dictionary(entries: &[(Ref, Ref)]) -> Owned {
     Owned(unsafe { CFDictionaryCreate(null(), keys.as_ptr(), values.as_ptr(), count, &raw const kCFTypeDictionaryKeyCallBacks, &raw const kCFTypeDictionaryValueCallBacks) })
 }
 
-#[allow(dead_code)]
 pub fn secret(name: &str) -> Option<String> {
     let (service, account) = (string(APP), string(name));
     unsafe {
@@ -87,7 +86,6 @@ pub fn secret(name: &str) -> Option<String> {
     }
 }
 
-#[allow(dead_code)]
 pub fn set_secret(name: &str, value: Option<&str>) -> Result<(), String> {
     let (service, account) = (string(APP), string(name));
     unsafe {

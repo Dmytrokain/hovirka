@@ -10,7 +10,6 @@ use crate::platform;
 
 pub const MODEL: &str = "claude-haiku-5-5";
 /// The key's name in `platform::secret`.
-#[allow(dead_code)]
 pub const KEY: &str = "Claude API key";
 /// The longest a call may take: the user is waiting for their text.
 pub const TIMEOUT: Duration = Duration::from_secs(20);
@@ -98,7 +97,6 @@ pub fn config(key: &str, body: &str) -> String {
 }
 
 /// Takes seconds, but never much longer than `cloud::TIMEOUT`.
-#[allow(dead_code)]
 pub fn rewrite(key: &str, said: &str, request: &str) -> Result<String, String> {
     if key.is_empty() || !key.chars().all(|c| c.is_ascii_graphic()) {
         return Err("the API key has characters no key has, save it again".into());
@@ -141,5 +139,12 @@ mod tests {
     fn a_reached_spend_limit_is_about_money() {
         let a = r#"{"error":{"type":"rate_limit_error","message":"x","details":{"error_code":"enforced_spend_limit_reached"}}}"#;
         assert!(answer(429, a).unwrap_err().contains("credit"));
+    }
+
+    /// Through the real curl to the real API: `cargo test --release a_wrong_key -- --ignored`. It costs nothing.
+    #[test]
+    #[ignore = "needs the internet"]
+    fn a_wrong_key_is_named() {
+        assert_eq!(rewrite("sk-ant-wrong", "Привіт \"світ\"\nі \\ коса", "коротше"), answer(401, "{}"));
     }
 }

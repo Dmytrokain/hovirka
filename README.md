@@ -31,7 +31,7 @@ The text is ready **0.05 to 0.3 s** after you let go of the key. It is recognize
 <td width="33%" valign="top">
 
 ### 🔒 Private
-Your voice **never leaves the computer**. No account, no cloud, and it works on a plane too.
+Your voice **never leaves the computer**. No account, no cloud unless you ask for it, and it works on a plane too.
 
 </td>
 <td width="33%" valign="top">
@@ -85,7 +85,7 @@ These are the word error rates [published by tinyasr's author](https://github.co
 <details>
 <summary><b>When something else suits you better</b></summary>
 
-- You want your words **rewritten**, such as an email made out of loose thoughts. This app types what you said, at most without the "um". Some cloud services do that.
+- You want **every** text rewritten, without asking or paying for an API key. This app types what you said, and [rewrites it only on request](#rewriting-with-claude). Some cloud services always do.
 - You **mix languages** in one sentence. Here each dictation is in one language.
 - You need the **highest accuracy at any price**, for example to transcribe noisy recordings. Large models on a graphics card or in the cloud may do better.
 
@@ -162,6 +162,21 @@ Also in the settings, one per line:
 | **App rules** | `telegram = no-period, lowercase` | How to type in one program: `no-period` leaves out the last full stop, `lowercase` the first capital, and `no-breaks` puts spaces instead of line breaks. |
 
 A program goes by the name of its `.exe` on Windows, its app name on macOS, and its window class on Linux, such as `TelegramDesktop`.
+
+### Rewriting with Claude
+
+Off until you switch it on under **Rewriting** and save an API key of your own from [platform.claude.com](https://platform.claude.com). Then end a dictation with a request:
+
+| You say | What is typed, for example |
+|---|---|
+| "The report will be late. **Hovirka, make it friendlier.**" | Just a heads-up: the report will take a little longer! |
+| «Звіт буде завтра. **Говірка, переклади англійською.**» | The report will be ready tomorrow. |
+
+- You can ask for a tone, a shorter text, corrections or a translation, in the same seven languages as the spoken commands.
+- **Only that dictation's text is sent**, to Anthropic, and you pay them for it. The app looks for the request on your computer, and only at the end of what you say. Snippets are left out of what is sent.
+- The undo key brings back what you said; pressed again, it deletes that too.
+- If there is no answer, what you said is typed, and the app tells you why. If you switch windows meanwhile, nothing is typed there: the text is kept as the last text.
+- The key is kept by the system: in the Credential Manager, the Keychain, or on Linux the Secret Service, which needs `secret-tool` (the package `libsecret-tools` or `libsecret`).
 
 **It keeps itself up to date.** Once a day the app asks GitHub whether there is a new version of it: macOS and Windows ask before installing it, and on Linux you get a message with the address. Updates are signed, so the app installs only ones made here. Newer speech models come only with a new version of the app, which then downloads them and checks their SHA-256; a short note on screen tells you when that happened.
 
@@ -272,7 +287,8 @@ Keys, microphone, recognition and the label each have their own thread, so none 
 
 - The microphone is open **only while you hold a key**, and audio is never saved.
 - To notice the hotkeys the app sees key presses, but **doesn't store them**.
-- The only network access is to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of the app. Nothing about you or what you say is sent.
+- By itself the app only connects to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of the app. Nothing about you or what you say is sent there.
+- If you switch on [rewriting](#rewriting-with-claude), the **text** of a dictation that ends with a request goes to **Anthropic** with your API key. Your voice doesn't, and neither do your other dictations. [How long Anthropic keeps it](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
 
 ## If nothing is typed
 

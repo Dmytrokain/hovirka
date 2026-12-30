@@ -12,7 +12,6 @@ fn target(name: &str) -> Vec<u16> {
     format!("{APP}: {name}").encode_utf16().chain([0]).collect()
 }
 
-#[allow(dead_code)]
 pub fn secret(name: &str) -> Option<String> {
     let target = target(name);
     let mut found: *mut CREDENTIALW = null_mut();
@@ -28,7 +27,6 @@ pub fn secret(name: &str) -> Option<String> {
     }
 }
 
-#[allow(dead_code)]
 pub fn set_secret(name: &str, value: Option<&str>) -> Result<(), String> {
     let mut target = target(name);
     unsafe {

@@ -3,7 +3,6 @@ use crate::text::ask::{names, split};
 use crate::text::{Typed, finish};
 
 #[test]
-#[ignore = "1.1"]
 fn finds_the_request_at_the_end() {
     assert_eq!(split("Звіт буде завтра. Говірка, зроби дружнім.", "uk"), Some(("Звіт буде завтра.", "зроби дружнім")));
     assert_eq!(split("Звіт буде завтра? Говірко, будь ласка, перепиши офіційно", "uk"), Some(("Звіт буде завтра?", "будь ласка, перепиши офіційно")));
@@ -12,7 +11,6 @@ fn finds_the_request_at_the_end() {
 
 /// The recognizer decides on the marks, not the user.
 #[test]
-#[ignore = "1.1"]
 fn whatever_the_marks() {
     for t in ["Звіт завтра, Говірка, зроби дружнім.", "Звіт завтра говірка зроби дружнім", "Звіт завтра. Говірка. Зроби дружнім!"] {
         let (said, request) = split(t, "uk").expect(t);
@@ -21,7 +19,6 @@ fn whatever_the_marks() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn a_style_alone_is_enough() {
     for (t, lang) in [("Звіт завтра. Говірка, коротше.", "uk"), ("Звіт завтра. Говірка, дружньо й англійською.", "uk"), ("Звіт завтра. Говірка, у стилі пірата.", "uk"), ("It's late. Hovirka, shorter.", "en")] {
         assert!(split(t, lang).is_some(), "{t}");
@@ -30,7 +27,6 @@ fn a_style_alone_is_enough() {
 
 /// These would be sent to the cloud by mistake.
 #[test]
-#[ignore = "1.1"]
 fn talking_about_the_app_asks_nothing() {
     for t in [
         "Мені подобається. Говірка – гарна програма.",
@@ -47,14 +43,12 @@ fn talking_about_the_app_asks_nothing() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn nothing_to_rewrite() {
     assert_eq!(split("Говірка, зроби дружнім.", "uk"), None);
     assert_eq!(split(" … Hovirka, make it shorter.", "en"), None);
 }
 
 #[test]
-#[ignore = "1.1"]
 fn knows_the_main_languages() {
     for (t, lang) in [
         ("Отчёт завтра. Говирка, сделай короче.", "ru"),
@@ -70,7 +64,6 @@ fn knows_the_main_languages() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn only_when_switched_on() {
     let t = "Звіт завтра. Говірка, зроби дружнім.";
     let off = Settings { cloud: false, ..settings::get() };
@@ -81,7 +74,6 @@ fn only_when_switched_on() {
 
 /// A snippet may hold an address or a phone number that wasn't said aloud.
 #[test]
-#[ignore = "1.1"]
 fn snippets_are_not_sent() {
     let s = Settings { cloud: true, snippets: vec!["моя адреса = Хрещатик 1".into()], ..settings::get() };
     let Typed::Ask { said, original, .. } = finish("Чекаю тут: моя адреса. Говірка, зроби дружнім.", "uk", None, &s) else { panic!() };

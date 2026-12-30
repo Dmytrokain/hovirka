@@ -145,7 +145,6 @@ fn asking(lang: &str) -> Option<&'static Asking> {
 }
 
 /// How the app's name may be recognized in this language, for the recognizer to expect and for `split` to find.
-#[allow(dead_code)]
 pub fn names(lang: &str) -> &'static [&'static str] {
     asking(lang).map_or(&[], |a| a.names)
 }

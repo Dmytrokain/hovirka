@@ -9,13 +9,11 @@ use super::APP;
 /// Long enough to type the password that unlocks the keyring.
 const LIMIT: Duration = Duration::from_secs(30);
 
-#[allow(dead_code)]
 pub fn secret(name: &str) -> Option<String> {
     let (ok, out, _) = secret_tool(&["lookup"], name, "").ok()?;
     ok.then(|| String::from_utf8(out).ok()).flatten()
 }
 
-#[allow(dead_code)]
 pub fn set_secret(name: &str, value: Option<&str>) -> Result<(), String> {
     let Some(value) = value else {
         let (ok, _, complaint) = secret_tool(&["clear"], name, "")?;

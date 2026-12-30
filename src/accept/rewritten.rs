@@ -4,7 +4,6 @@ const HERE: Option<u64> = Some(1);
 
 /// The user's own words come back first; undoing again deletes them.
 #[test]
-#[ignore = "1.1"]
 fn undo_brings_back_what_was_said() {
     let mut u = Undo::new();
     u.rewritten("Hi! ", "hello ", HERE);
@@ -15,7 +14,6 @@ fn undo_brings_back_what_was_said() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn never_into_another_window() {
     let mut u = Undo::new();
     u.rewritten("Hi! ", "hello ", HERE);

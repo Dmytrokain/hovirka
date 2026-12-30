@@ -37,7 +37,6 @@ pub use linux::*;
 #[cfg_attr(target_os = "macos", path = "macos_secret.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/secret.rs")]
 mod secrets;
-#[allow(unused_imports)]
 pub use secrets::{secret, set_secret};
 
 #[cfg(unix)]
