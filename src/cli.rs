@@ -9,7 +9,7 @@ use crate::keys::Bind;
 use crate::recog::{self, Job, Outcome};
 use crate::settings::Settings;
 use crate::text::{self, Typed};
-use crate::{langs, models, platform, settings, settings_window};
+use crate::{cloud, langs, models, platform, settings, settings_window};
 
 pub fn run(args: &[String]) -> Result<(), String> {
     match args[0].as_str() {
@@ -32,6 +32,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             platform::type_text(&args[1]);
             Ok(())
         }
+        "--rewrite" if args.len() == 3 => rewrite(&args[1], &args[2]),
         "--mic-test" => mic_test(),
         #[cfg(not(target_os = "macos"))]
         "--label" => {
@@ -39,7 +40,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             crate::label::demo(args.get(1).map_or("Оскільки на день можна було здобути лише вісімнадцять медалей, низка країн не змогла піднятися на п'єдестал. Але кожна з них усе одно привезла додому щось важливе, і про це варто розповісти окремо, бо такі історії запам'ятовуються надовше за цифри.", |t| t));
             Ok(())
         }
-        _ => Err("usage: --settings | --setup | --panel | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --type TEXT | --mic-test | --label [TEXT] | --quit".into()),
+        _ => Err("usage: --settings | --setup | --panel | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --rewrite LANGUAGE TEXT | --type TEXT | --mic-test | --label [TEXT] | --quit".into()),
     }
 }
 
@@ -50,6 +51,29 @@ fn finished(t: &str, lang: &str) -> String {
         Typed::Undo => "(takes back the last text)".into(),
         Typed::Ask { said, request, .. } => format!("{said}\n(asks to rewrite it: {request})"),
     }
+}
+
+/// What would be typed if `said` were dictated with rewriting switched on, and how long Claude took.
+fn rewrite(lang: &str, said: &str) -> Result<(), String> {
+    let s = Settings { cloud: true, ..settings::get() };
+    match text::finish(said, lang, None, &s) {
+        Typed::Text(t) => println!("{t}\n(nothing is asked, so nothing is sent)"),
+        Typed::Undo => println!("(takes back the last text)"),
+        Typed::Ask { said, request, original } => {
+            let t0 = Instant::now();
+            let answer = platform::secret(cloud::KEY)
+                .ok_or("there is no API key, add one in the settings".to_string())
+                .and_then(|key| cloud::rewrite(&key, &said, &request));
+            match answer {
+                Ok(a) => println!("[{:.2} s] {}", t0.elapsed().as_secs_f32(), text::last(&a, None, &s)),
+                Err(e) => {
+                    println!("{original}");
+                    return Err(format!("not rewritten after {:.2} s: {e}", t0.elapsed().as_secs_f32()));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Chooses only this language for now, and downloads its model if needed.
