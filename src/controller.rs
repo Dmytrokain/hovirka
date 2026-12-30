@@ -11,7 +11,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::audio::{self, Cmd};
-use crate::keys::{Action, Keys};
+use crate::keys::{self, Action, Keys};
 #[cfg(not(target_os = "macos"))]
 use crate::keys::HOTKEYS;
 use crate::recog::{self, Job, Outcome};
@@ -26,10 +26,14 @@ const NOTICE_FOR: Duration = Duration::from_secs(5);
 const PROBLEM_FOR: Duration = Duration::from_millis(2500);
 /// If the release of a hidden hotkey is never seen, stop after this long.
 const MAX_HOLD: Duration = Duration::from_secs(300);
+/// A recording with no key held may be forgotten, but has to end.
+const MAX_LOCKED: Duration = Duration::from_secs(600);
 const TICK: Duration = Duration::from_millis(250);
 
 enum Msg {
     Key(Action, Instant),
+    /// Two taps: dictation goes on with no key held.
+    Locked,
     Outcome(Outcome),
     /// Something to tell when nobody is dictating.
     Notice(String),
@@ -116,6 +120,7 @@ fn undo() {
 /// The user clicked somewhere, so the last text can't be taken back anymore. Must be quick.
 #[allow(dead_code)] // until `platform` reports clicks
 pub fn clicked() {
+    KEYS.lock().unwrap().clicked();
     UNDO.lock().unwrap().disturbed();
 }
 
@@ -125,6 +130,10 @@ static PAUSED: AtomicBool = AtomicBool::new(false);
 #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 pub fn set_paused(on: bool) {
     PAUSED.store(on, Relaxed);
+    // No key would end it while paused.
+    if on && KEYS.lock().unwrap().unlock() {
+        send(Msg::Key(Action::Stop, Instant::now()));
+    }
 }
 
 #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
@@ -141,7 +150,11 @@ pub fn key_event(code: u32, down: bool) -> bool {
         }
         return false;
     }
+    let was_locked = keys.locked();
     let (action, hide) = keys.event(code, down);
+    if keys.locked() && !was_locked {
+        send(Msg::Locked);
+    }
     // A hotkey doesn't move the cursor, unless it's pressed as part of a shortcut.
     if down && (action == Action::Cancel || !keys.is_hotkey(code)) {
         UNDO.lock().unwrap().disturbed();
@@ -285,6 +298,7 @@ struct Label {
     listening: Option<(String, Instant)>,
     live: String,
     visible: bool,
+    show_after: Duration,
     hide_at: Option<Instant>,
 }
 
@@ -317,7 +331,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
     loop {
         let busy = label.listening.is_some() || label.hide_at.is_some();
         let msg = if busy {
-            let show_in = label.listening.as_ref().filter(|_| !label.visible).map(|l| SHOW_AFTER.saturating_sub(l.1.elapsed()));
+            let show_in = label.listening.as_ref().filter(|_| !label.visible).map(|l| label.show_after.saturating_sub(l.1.elapsed()));
             rx.recv_timeout(show_in.unwrap_or(TICK).min(TICK))
         } else {
             rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
@@ -330,6 +344,13 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 label.listening = Some((lang, at));
                 label.live.clear();
                 label.visible = false; // whatever is still shown gives way to this
+                // With two taps in use, a tap mustn't show anything: what's beside the wave is read only on appearing.
+                label.show_after = if settings::get().hands_free { keys::TAP } else { SHOW_AFTER };
+            }
+            Ok(Msg::Locked) => {
+                if let Some((lang, _)) = &label.listening {
+                    label::tags(&tag(lang), &format!("{} to stop", key_tag(lang)));
+                }
             }
             Ok(Msg::Key(Action::Stop, at)) => {
                 _ = audio.send(Cmd::Stop(at));
@@ -377,7 +398,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 }
                 if let Some((_, since)) = &label.listening {
                     let since = *since;
-                    if !label.visible && since.elapsed() >= SHOW_AFTER {
+                    if !label.visible && since.elapsed() >= label.show_after {
                         label.show_listening();
                     }
                     release_if_missed(since);
@@ -390,7 +411,13 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
 
 /// If the release wasn't seen (screen locked, or a program in front that hides its keys), don't keep recording.
 fn release_if_missed(since: Instant) {
-    let Some(key) = KEYS.lock().unwrap().held() else { return };
+    let mut keys = KEYS.lock().unwrap();
+    if since.elapsed() >= MAX_LOCKED && keys.unlock() {
+        return send(Msg::Key(Action::Stop, Instant::now()));
+    }
+    let held = keys.held();
+    drop(keys); // `key_event` below locks them again
+    let Some(key) = held else { return };
     // The system may not know the state of a hidden key.
     let down = if key.modifier { platform::is_down(key.code) } else { None };
     if !down.unwrap_or(since.elapsed() < MAX_HOLD) {

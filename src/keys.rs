@@ -1,6 +1,11 @@
 //! Hold-to-talk key logic, kept free of Windows calls so it can be tested.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// A press shorter than this is a tap. `audio` throws away recordings that short, so a tap alone types nothing.
+pub const TAP: Duration = Duration::from_millis(300);
+/// The longest pause between two taps that switch to dictating with no key held.
+const BETWEEN_TAPS: Duration = Duration::from_millis(400);
 
 pub struct Hotkey {
     /// The system's code for the key: see `event`.
@@ -106,36 +111,60 @@ pub enum Action {
 enum State {
     Idle,
     Active,
-    /// Cancelled, but the key is still down.
+    /// Cancelled or finished, but the key is still down.
     Dead,
+    /// Dictating after two taps, with no key held.
+    Locked,
 }
 
 pub struct Keys {
     pub binds: Vec<Bind>,
-    /// Two quick taps dictate until the next press. TODO(1.1)
+    /// Two quick taps dictate until the next press.
     pub hands_free: bool,
     /// The place in `HOTKEYS` of the key that takes back the last text.
     pub undo_key: Option<usize>,
     state: State,
-    key: usize, // the hotkey held, unless idle
+    key: usize, // the hotkey held or locked, unless idle
+    /// When the held key went down; None after a click, which makes it no tap.
+    pressed: Option<Instant>,
+    /// The last tap: which hotkey, and when it was let go.
+    tapped: Option<(usize, Instant)>,
+    /// Whether the held key was pressed soon after a tap of it.
+    second: bool,
     /// While the undo key is down: whether nothing else has been pressed with it.
     undo_down: Option<bool>,
 }
 
 impl Keys {
     pub const fn new(binds: Vec<Bind>) -> Keys {
-        Keys { binds, hands_free: false, undo_key: None, state: State::Idle, key: 0, undo_down: None }
+        Keys { binds, hands_free: false, undo_key: None, state: State::Idle, key: 0, pressed: None, tapped: None, second: false, undo_down: None }
     }
 
     /// The hotkey being held, if any.
     pub fn held(&self) -> Option<&'static Hotkey> {
-        (self.state != State::Idle).then(|| &HOTKEYS[self.key])
+        matches!(self.state, State::Active | State::Dead).then(|| &HOTKEYS[self.key])
     }
 
-    /// Whether it is dictating with no key held, after two quick taps. TODO(1.1)
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Whether it is dictating with no key held, after two quick taps.
     pub fn locked(&self) -> bool {
-        false
+        self.state == State::Locked
+    }
+
+    /// Ends such a dictation without a key press. Returns whether there was one.
+    pub fn unlock(&mut self) -> bool {
+        let was = self.locked();
+        if was {
+            self.state = State::Idle;
+        }
+        was
+    }
+
+    /// The mouse was clicked: a key held or let go around that is no tap, and no undo (Ctrl+click).
+    pub fn clicked(&mut self) {
+        (self.pressed, self.tapped) = (None, None);
+        if let Some(alone) = &mut self.undo_down {
+            *alone = false;
+        }
     }
 
     /// Whether this key is one of the chosen ones.
@@ -148,7 +177,9 @@ impl Keys {
         self.event_at(code, down, Instant::now())
     }
 
-    pub fn event_at(&mut self, code: u32, down: bool, _at: Instant) -> (Action, bool) {
+    pub fn event_at(&mut self, code: u32, down: bool, at: Instant) -> (Action, bool) {
+        // Only a tap with nothing pressed since counts.
+        let tapped = if down { self.tapped.take() } else { None };
         if let Some(done) = self.undo_event(code, down) {
             return done;
         }
@@ -157,22 +188,41 @@ impl Keys {
         }
         if self.state == State::Idle {
             if let (true, Some(b)) = (down, self.binds.iter().find(|b| HOTKEYS[b.key].code == code)) {
-                (self.state, self.key) = (State::Active, b.key);
+                (self.state, self.key, self.pressed) = (State::Active, b.key, Some(at));
+                self.second = tapped.is_some_and(|(key, up)| key == b.key && at.duration_since(up) <= BETWEEN_TAPS);
                 return (Action::Start(b.lang.clone()), !HOTKEYS[b.key].modifier);
             }
             return (Action::None, false);
         }
         let hotkey = &HOTKEYS[self.key];
         if code == hotkey.code {
+            if self.state == State::Locked {
+                if !down {
+                    return (Action::None, !hotkey.modifier);
+                }
+                self.state = State::Dead;
+                return (Action::Stop, !hotkey.modifier);
+            }
             if down {
                 return (Action::None, true); // auto-repeat
             }
-            let action = if self.state == State::Active { Action::Stop } else { Action::None };
+            let mut action = Action::None;
+            if self.state == State::Active {
+                action = Action::Stop;
+                if self.hands_free && self.pressed.is_some_and(|p| at.duration_since(p) < TAP) {
+                    if self.second {
+                        self.state = State::Locked;
+                        return (Action::None, !hotkey.modifier);
+                    }
+                    self.tapped = Some((self.key, at));
+                }
+            }
             self.state = State::Idle;
             return (action, !hotkey.modifier);
         }
-        if down && self.state == State::Active {
-            self.state = State::Dead;
+        if down && matches!(self.state, State::Active | State::Locked) {
+            // With no key held there is no release to wait for.
+            self.state = if self.state == State::Active { State::Dead } else { State::Idle };
             return (Action::Cancel, false);
         }
         (Action::None, false)
@@ -194,7 +244,7 @@ impl Keys {
             return Some((Action::None, hide)); // auto-repeat
         }
         // With a dictation key held, it's a shortcut like any other.
-        if self.state != State::Idle {
+        if !matches!(self.state, State::Idle | State::Locked) {
             return None;
         }
         self.undo_down = Some(true);
@@ -266,6 +316,30 @@ mod tests {
         k.event(a, true);
         assert_eq!(k.event(b, true), (Action::Cancel, false));
         assert_eq!(k.event(b, false), (Action::None, false));
+    }
+
+    #[test]
+    fn a_click_or_another_key_between_taps_prevents_the_lock() {
+        let (mut k, a, b) = two();
+        k.hands_free = true;
+        let t = Instant::now();
+        let mut ms = 0;
+        let mut tap = |k: &mut Keys, code| {
+            ms += 100;
+            k.event_at(code, true, t + Duration::from_millis(ms - 50));
+            k.event_at(code, false, t + Duration::from_millis(ms));
+        };
+        tap(&mut k, a);
+        k.clicked();
+        tap(&mut k, a);
+        tap(&mut k, b); // another hotkey
+        tap(&mut k, a);
+        tap(&mut k, OTHER);
+        tap(&mut k, a);
+        assert!(!k.locked());
+        tap(&mut k, a);
+        assert!(k.locked());
+        assert!(k.unlock() && !k.locked());
     }
 
     #[test]
