@@ -230,10 +230,8 @@ fn quiet(ui: &mut Ui, text: &str) -> Response {
 
 fn caption(ui: &mut Ui, text: &str) {
     ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        ui.add_space(4.0);
-        quiet(ui, text);
-    });
+    // Not a horizontal line, where a long one wouldn't wrap evenly.
+    Frame::new().inner_margin(Margin::symmetric(4, 0)).show(ui, |ui| quiet(ui, text));
 }
 
 fn accent_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
@@ -687,17 +685,13 @@ impl Window {
         if list_box(ui, "snippets", &mut self.snippets, SNIPPETS_EXAMPLE) {
             self.s.snippets = words::lines(&self.snippets);
         }
-        caption(ui, "Say the phrase to type the longer text. One per line; \\n starts a new line:");
-        caption(ui, SNIPPETS_EXAMPLE);
+        caption(ui, &format!("Say the phrase, and the longer text is typed. \\n starts a new line:\n{SNIPPETS_EXAMPLE}"));
 
         section(ui, "App rules");
         if list_box(ui, "rules", &mut self.rules, RULES_EXAMPLE) {
             self.s.rules = words::lines(&self.rules);
         }
-        caption(ui, "How to type in one program, one per line:");
-        caption(ui, RULES_EXAMPLE);
-        caption(ui, "no-period: no full stop at the end. lowercase: no capital at the start.");
-        caption(ui, "no-breaks: spaces instead of line breaks.");
+        caption(ui, &format!("How to type in one program, by its name: {RULES_EXAMPLE}. The rules are no-period (no full stop at the end), lowercase (no capital at the start) and no-breaks (spaces instead of line breaks)."));
 
         section(ui, "Options");
         card(ui, |ui| {
