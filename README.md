@@ -11,7 +11,7 @@ Offline, private and free. 94 languages, with punctuation.</p>
 <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Dmytrokain/hovirka?label=download&color=0a84ff" alt="Latest release"></a>
 <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555" alt="Windows, macOS and Linux">
 <img src="https://img.shields.io/badge/works-offline-30d158" alt="Works offline">
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-555" alt="Apache 2.0"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-555" alt="GPL-3.0"></a>
 </p>
 
 <p align="center"><a href="README.uk.md">Українською</a> · <a href="#install">Install</a> · <a href="#how-it-compares">Compare</a> · <a href="#how-it-works">How it works</a></p>
@@ -57,7 +57,7 @@ One small program in Rust, with no browser or Python inside. A **native menu bar
 <td valign="top">
 
 ### 💸 Free, no limits
-No subscription, no words-per-week cap. Open source under **Apache 2.0**.
+No subscription, no words-per-week cap. Open source under **GPL-3.0**.
 
 </td>
 </tr>
@@ -310,7 +310,7 @@ For the app alone, `cargo run --release`. For a new version, change it in `Cargo
 
 ## License
 
-Copyright 2026 Dmytrokain. [Apache License 2.0](LICENSE), the same as tinyasr: you may use, change and share this app, also commercially, as long as you keep the license, the copyright notices and the [NOTICE](NOTICE) file, and say what you changed.
+Copyright 2026 Dmytrokain. [GNU General Public License 3.0](LICENSE): you may use, change and share this app, also commercially. If you share it, changed or as a part of another program, you have to share the source code under the same license, keep the copyright notices and the [NOTICE](NOTICE) file, and say what you changed. Versions before 1.1 were released under the Apache License 2.0 and stay under it.
 
 The speech recognition, both the engine and the models, is [tinyasr](https://github.com/dkaraush/tinyasr) by dkaraush, Apache License 2.0. Its models were trained mainly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) by ESPnet, CC BY 3.0. This app is an independent project, not made or endorsed by tinyasr's author.
 

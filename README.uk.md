@@ -11,7 +11,7 @@
 <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Dmytrokain/hovirka?label=download&color=0a84ff" alt="Останній випуск"></a>
 <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555" alt="Windows, macOS і Linux">
 <img src="https://img.shields.io/badge/works-offline-30d158" alt="Працює без інтернету">
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-555" alt="Apache 2.0"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-555" alt="GPL-3.0"></a>
 </p>
 
 <p align="center"><a href="README.md">In English</a> · <a href="#встановлення">Встановлення</a> · <a href="#порівняння">Порівняння</a> · <a href="#як-це-працює">Як це працює</a></p>
@@ -57,7 +57,7 @@
 <td valign="top">
 
 ### 💸 Безкоштовно, без лімітів
-Без підписки й ліміту слів. Відкритий код під **Apache 2.0**.
+Без підписки й ліміту слів. Відкритий код під **GPL-3.0**.
 
 </td>
 </tr>
@@ -310,7 +310,7 @@ tinyasr — це бібліотека: вона перетворює звук н
 
 ## Ліцензія
 
-Copyright 2026 Dmytrokain. [Apache License 2.0](LICENSE), така сама, як у tinyasr: програму можна використовувати, змінювати й поширювати, також комерційно, якщо зберегти текст ліцензії, згадки про авторські права та файл [NOTICE](NOTICE) і зазначити, що саме змінено.
+Copyright 2026 Dmytrokain. [GNU General Public License 3.0](LICENSE): програму можна використовувати, змінювати й поширювати, також комерційно. Хто поширює її, змінену чи як частину іншої програми, має відкрити вихідний код під тією самою ліцензією, зберегти згадки про авторські права й файл [NOTICE](NOTICE) і вказати, що змінено. Версії до 1.1 вийшли під Apache License 2.0 і лишаються під нею.
 
 Розпізнавання мовлення, і рушій, і моделі, — це [tinyasr](https://github.com/dkaraush/tinyasr) від dkaraush, Apache License 2.0. Моделі навчено переважно на [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) від ESPnet, CC BY 3.0. Ця програма — незалежний проєкт, її не створював і не схвалював автор tinyasr.
 
