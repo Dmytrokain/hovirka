@@ -212,8 +212,8 @@ fn arrow(ui: &Ui, from: Pos2, to: Pos2, color: Color32, moving: bool) {
 impl Viewer {
     fn agents(&mut self, ui: &mut Ui) {
         const TOP: f32 = 92.0;
-        const GAP: f32 = 44.0;
-        const HEIGHT: f32 = 158.0;
+        const GAP: f32 = 36.0;
+        const HEIGHT: f32 = 128.0;
         const SPACE: f32 = 14.0;
         let d = &self.data;
         let waves: Vec<u64> = {
