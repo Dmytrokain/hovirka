@@ -117,7 +117,7 @@ def test(tree, log):
         return False, {}, {}, "\n".join(e.rstrip() for e in errors)[:3500] or out[-3500:]
     # Already built, and they don't depend on each other.
     run = lambda *a: subprocess.Popen(["cargo", "test", "--release", "--locked", *a], cwd=tree, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-    both = [run(), run("accept::", "--", "--ignored")]
+    both = [run(), run("accept::", "--", "--include-ignored")]
     outs = [p.communicate()[0] for p in both]
     with open(log, "a", encoding="utf-8") as f:
         f.write("\n".join(outs))

@@ -21,7 +21,6 @@ fn start() -> Action {
 
 /// Two quick taps start it, and the next press ends it.
 #[test]
-#[ignore = "1.1"]
 fn two_taps_start_and_one_ends() {
     let (mut k, t) = (keys(true), Instant::now());
     assert_eq!(play(&mut k, t, &[(true, 0), (false, 100), (true, 250), (false, 350)]), [start(), Action::Stop, start(), Action::None]);
@@ -35,7 +34,6 @@ fn two_taps_start_and_one_ends() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn holding_still_works() {
     let (mut k, t) = (keys(true), Instant::now());
     assert_eq!(play(&mut k, t, &[(true, 0), (false, 2000)]), [start(), Action::Stop]);
@@ -46,7 +44,6 @@ fn holding_still_works() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn another_key_cancels() {
     let (mut k, t) = (keys(true), Instant::now());
     play(&mut k, t, &[(true, 0), (false, 100), (true, 200), (false, 300)]);
@@ -57,7 +54,6 @@ fn another_key_cancels() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn only_when_switched_on() {
     let (mut k, t) = (keys(false), Instant::now());
     assert_eq!(play(&mut k, t, &[(true, 0), (false, 100), (true, 200), (false, 300)]), [start(), Action::Stop, start(), Action::Stop]);
@@ -70,7 +66,6 @@ fn only_when_switched_on() {
 
 /// The key to take back the last text.
 #[test]
-#[ignore = "1.1"]
 fn undo_key() {
     let (mut k, t) = (keys(false), Instant::now());
     let f9 = HOTKEYS.iter().position(|h| h.name == "F9").unwrap();

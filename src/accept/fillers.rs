@@ -1,7 +1,6 @@
 use crate::text::fillers::remove;
 
 #[test]
-#[ignore = "1.1"]
 fn leaves_out_hesitation() {
     assert_eq!(remove("Я, е-е, думаю, що так.", "uk"), "Я думаю, що так.");
     assert_eq!(remove("Ем, привіт.", "uk"), "Привіт.");
@@ -11,7 +10,6 @@ fn leaves_out_hesitation() {
 
 /// The same letters are a real word in another language, or part of one.
 #[test]
-#[ignore = "1.1"]
 fn leaves_real_words_alone() {
     for (t, lang) in [
         ("Wir treffen uns um acht.", "de"),
@@ -27,7 +25,6 @@ fn leaves_real_words_alone() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn may_leave_nothing() {
     assert_eq!(remove("Um.", "en"), "");
 }

@@ -3,7 +3,6 @@ use crate::undo::Undo;
 const HERE: Option<u64> = Some(1);
 
 #[test]
-#[ignore = "1.1"]
 fn takes_back_exactly_what_was_typed() {
     let mut u = Undo::new();
     assert_eq!(u.take(HERE), 0);
@@ -13,7 +12,6 @@ fn takes_back_exactly_what_was_typed() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn then_the_one_before() {
     let mut u = Undo::new();
     u.typed("one ", HERE);
@@ -22,7 +20,6 @@ fn then_the_one_before() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn not_after_a_key_or_a_click() {
     let mut u = Undo::new();
     u.typed("one ", HERE);
@@ -33,7 +30,6 @@ fn not_after_a_key_or_a_click() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn not_in_another_window() {
     let mut u = Undo::new();
     u.typed("one ", HERE);

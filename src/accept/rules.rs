@@ -5,7 +5,6 @@ fn applied(text: &str, app: &str, entry: &str) -> String {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn no_period() {
     assert_eq!(applied("Добре. Буду о п'ятій.", "Telegram", "telegram = no-period"), "Добре. Буду о п'ятій");
     for t in ["Справді?", "Так!", "Ну...", "Ну…"] {
@@ -14,7 +13,6 @@ fn no_period() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn lowercase() {
     assert_eq!(applied("Git status.", "WindowsTerminal", "WindowsTerminal = no-period, lowercase"), "git status");
     // Names keep their capitals.
@@ -23,13 +21,11 @@ fn lowercase() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn no_breaks() {
     assert_eq!(applied("a\n\nb\nc", "x", "x = no-breaks"), "a b c");
 }
 
 #[test]
-#[ignore = "1.1"]
 fn only_in_that_program() {
     assert_eq!(applied("Так.", "Word", "telegram = no-period"), "Так.");
     assert_eq!(applied("Так.", "Telegram", "telegram.exe = no-period"), "Так");
@@ -42,7 +38,6 @@ fn only_in_that_program() {
 /// The name of a program as rules have it: its file's, without the folder and ".exe".
 #[cfg(windows)]
 #[test]
-#[ignore = "1.1"]
 fn names_a_program() {
     let us = std::env::current_exe().unwrap().file_stem().unwrap().to_str().unwrap().to_string();
     assert_eq!(crate::platform::app_of(std::process::id()), Some(us));

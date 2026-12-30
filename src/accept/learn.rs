@@ -1,7 +1,6 @@
 use crate::learn::{forms, suggest};
 
 #[test]
-#[ignore = "1.1"]
 fn suggests_the_corrected_words() {
     assert_eq!(suggest("Залий це на гітхаб.", "Залий це на GitHub."), ["гітхаб = GitHub"]);
     assert_eq!(suggest("Я читаю маха яну щодня", "Я читаю Махаяну щодня"), ["маха яну = Махаяну"]);
@@ -10,7 +9,6 @@ fn suggests_the_corrected_words() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn suggests_nothing_for_other_edits() {
     assert_eq!(suggest("на гітхаб", "на GitHub!").len(), 1); // so this test says something
     for (typed, corrected) in [
@@ -26,7 +24,6 @@ fn suggests_nothing_for_other_edits() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn offers_ukrainian_cases() {
     let f = forms("гітхаб = GitHub");
     for heard in ["гітхаба", "гітхабу", "гітхабом", "гітхабі"] {
