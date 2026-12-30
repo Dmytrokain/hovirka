@@ -26,19 +26,46 @@ pub fn mask_alt() {
     send(&[key(VK_UNASSIGNED, 0, 0), key(VK_UNASSIGNED, 0, KEYEVENTF_KEYUP)]);
 }
 
-/// Types text into the focused program, leaving the clipboard alone.
-pub fn type_text(text: &str) {
-    // With Ctrl or Alt still down, letters would act as shortcuts.
+/// A real key's press or release, with its scan code, which some programs look at.
+fn press(vk: u16, flags: u32) -> INPUT {
+    key(vk, unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) } as u16, flags)
+}
+
+/// With Ctrl or Alt still down, letters would act as shortcuts, and Backspace would take whole words.
+fn wait_for_modifiers() {
     let held = || [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN].iter().any(|&k| unsafe { GetAsyncKeyState(k as i32) } < 0);
     while held() {
         std::thread::sleep(Duration::from_millis(10));
     }
-    // A line break could send a half-finished chat message.
-    let units: Vec<u16> = text.replace(['\n', '\r'], " ").encode_utf16().collect();
-    for part in units.chunks(16) {
-        let ev: Vec<INPUT> = part.iter().flat_map(|&c| [key(0, c, KEYEVENTF_UNICODE), key(0, c, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)]).collect();
-        send(&ev);
-        std::thread::sleep(Duration::from_millis(5)); // some programs drop characters sent all at once
+}
+
+fn send_slowly(k: &[INPUT]) {
+    send(k);
+    std::thread::sleep(Duration::from_millis(5)); // some programs drop characters sent all at once
+}
+
+/// Types text into the focused program, leaving the clipboard alone.
+pub fn type_text(text: &str) {
+    wait_for_modifiers();
+    for (i, line) in text.replace("\r\n", "\n").split(['\n', '\r']).enumerate() {
+        // Enter alone could send a half-finished chat message.
+        if i > 0 {
+            send_slowly(&[press(VK_SHIFT, 0), press(VK_RETURN, 0), press(VK_RETURN, KEYEVENTF_KEYUP), press(VK_SHIFT, KEYEVENTF_KEYUP)]);
+        }
+        let units: Vec<u16> = line.encode_utf16().collect();
+        for part in units.chunks(16) {
+            let ev: Vec<INPUT> = part.iter().flat_map(|&c| [key(0, c, KEYEVENTF_UNICODE), key(0, c, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)]).collect();
+            send_slowly(&ev);
+        }
+    }
+}
+
+/// Presses Backspace that many times.
+pub fn backspace(characters: usize) {
+    wait_for_modifiers();
+    let one = [press(VK_BACK, 0), press(VK_BACK, KEYEVENTF_KEYUP)];
+    for start in (0..characters).step_by(16) {
+        send_slowly(&one.repeat((characters - start).min(16)));
     }
 }
 
