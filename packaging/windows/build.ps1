@@ -12,10 +12,6 @@ if (-not $Iscc) {
     }
     if (-not $Iscc) { throw 'Inno Setup was not found. Install it, or pass the path of ISCC.exe with -Iscc.' }
 }
-foreach ($step in 'test', 'build') {
-    cargo $step --release --locked
-    if ($LASTEXITCODE) { throw "cargo $step failed" }
-}
 # WinSparkle, for updates of the app itself: downloaded once and checked.
 $ws = 'target\winsparkle-0.9.4'
 if (-not (Test-Path "$ws\WinSparkle.dll")) {
@@ -27,6 +23,11 @@ if (-not (Test-Path "$ws\WinSparkle.dll")) {
     Copy-Item 'target\winsparkle-zip\WinSparkle-0.9.4\x64\Release\WinSparkle.dll', 'target\winsparkle-zip\WinSparkle-0.9.4\COPYING' $ws
     Remove-Item -Recurse $zip, 'target\winsparkle-zip'
 }
+# Also the tests that need WinSparkle.
+cargo test --release --locked -- --include-ignored
+if ($LASTEXITCODE) { throw 'cargo test failed' }
+cargo build --release --locked
+if ($LASTEXITCODE) { throw 'cargo build failed' }
 & $Iscc /Qp packaging\windows\setup.iss
 if ($LASTEXITCODE) { throw 'The installer could not be built.' }
 Get-Item dist\Hovirka-Setup.exe
