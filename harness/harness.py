@@ -193,7 +193,8 @@ def cmd_check(name):
 def cmd_start(name):
     t, tree = task(name), TREES / name
     base = spec()["base"]
-    waiting = [x["id"] for x in spec()["tasks"] if x["wave"] < t["wave"] and x["agent"] == "builder" and load(x["id"]).get("phase") != "merged"]
+    # An experiment stays on its branch, so nothing waits for it.
+    waiting = [x["id"] for x in spec()["tasks"] if x["wave"] < t["wave"] and x["agent"] == "builder" and not x.get("experiment") and load(x["id"]).get("phase") != "merged"]
     if waiting:
         sys.exit(f"{name} is in wave {t['wave']}, and these aren't merged yet: {', '.join(waiting)}")
     if tree.exists():

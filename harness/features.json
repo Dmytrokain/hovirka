@@ -94,7 +94,7 @@
       ]
     },
     {
-      "id": "firefox", "title": "Переклад Firefox (проба)", "wave": 3, "agent": "builder",
+      "id": "firefox", "title": "Переклад Firefox (проба)", "wave": 3, "agent": "builder", "experiment": true,
       "files": ["experiments/firefox/*"],
       "criteria": [
         {"text": "Звіт із замірами: швидкість, пам'ять, приклади, порада", "file": "experiments/firefox/REPORT.md"}
