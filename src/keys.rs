@@ -114,15 +114,17 @@ pub struct Keys {
     pub binds: Vec<Bind>,
     /// Two quick taps dictate until the next press. TODO(1.1)
     pub hands_free: bool,
-    /// The place in `HOTKEYS` of the key that takes back the last text. TODO(1.1)
+    /// The place in `HOTKEYS` of the key that takes back the last text.
     pub undo_key: Option<usize>,
     state: State,
     key: usize, // the hotkey held, unless idle
+    /// While the undo key is down: whether nothing else has been pressed with it.
+    undo_down: Option<bool>,
 }
 
 impl Keys {
     pub const fn new(binds: Vec<Bind>) -> Keys {
-        Keys { binds, hands_free: false, undo_key: None, state: State::Idle, key: 0 }
+        Keys { binds, hands_free: false, undo_key: None, state: State::Idle, key: 0, undo_down: None }
     }
 
     /// The hotkey being held, if any.
@@ -136,12 +138,23 @@ impl Keys {
         false
     }
 
+    /// Whether this key is one of the chosen ones.
+    pub fn is_hotkey(&self, code: u32) -> bool {
+        self.binds.iter().map(|b| b.key).chain(self.undo_key).any(|k| HOTKEYS[k].code == code)
+    }
+
     /// Takes a key press or release. Returns what to do, and whether to hide the event from other programs.
     pub fn event(&mut self, code: u32, down: bool) -> (Action, bool) {
         self.event_at(code, down, Instant::now())
     }
 
     pub fn event_at(&mut self, code: u32, down: bool, _at: Instant) -> (Action, bool) {
+        if let Some(done) = self.undo_event(code, down) {
+            return done;
+        }
+        if let (true, Some(alone)) = (down, &mut self.undo_down) {
+            *alone = false;
+        }
         if self.state == State::Idle {
             if let (true, Some(b)) = (down, self.binds.iter().find(|b| HOTKEYS[b.key].code == code)) {
                 (self.state, self.key) = (State::Active, b.key);
@@ -163,6 +176,29 @@ impl Keys {
             return (Action::Cancel, false);
         }
         (Action::None, false)
+    }
+
+    /// The same as `event`, if this is about the undo key.
+    fn undo_event(&mut self, code: u32, down: bool) -> Option<(Action, bool)> {
+        let key = &HOTKEYS[self.undo_key?];
+        if key.code != code || self.binds.iter().any(|b| HOTKEYS[b.key].code == code) {
+            return None;
+        }
+        let hide = !key.modifier;
+        if !down {
+            // A modifier may be the start of a shortcut, so it only acts when let go alone.
+            let alone = self.undo_down.take()?;
+            return Some((if key.modifier && alone { Action::Undo } else { Action::None }, hide));
+        }
+        if self.undo_down.is_some() {
+            return Some((Action::None, hide)); // auto-repeat
+        }
+        // With a dictation key held, it's a shortcut like any other.
+        if self.state != State::Idle {
+            return None;
+        }
+        self.undo_down = Some(true);
+        Some((if key.modifier { Action::None } else { Action::Undo }, hide))
     }
 }
 
@@ -214,6 +250,22 @@ mod tests {
         k.event(a, true);
         assert_eq!(k.event(OTHER, false).0, Action::None);
         assert_eq!(k.event(a, false).0, Action::Stop);
+    }
+
+    #[test]
+    fn a_modifier_undoes_only_when_let_go_alone() {
+        let (mut k, a, b) = two();
+        k.binds.truncate(1);
+        k.undo_key = Some(1);
+        assert_eq!(k.event(b, true), (Action::None, false));
+        assert_eq!(k.event(b, false), (Action::Undo, false));
+        k.event(b, true);
+        k.event(OTHER, true);
+        assert_eq!(k.event(b, false), (Action::None, false));
+        // While dictating it cancels, like any key.
+        k.event(a, true);
+        assert_eq!(k.event(b, true), (Action::Cancel, false));
+        assert_eq!(k.event(b, false), (Action::None, false));
     }
 
     #[test]

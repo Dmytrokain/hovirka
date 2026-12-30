@@ -39,6 +39,8 @@ static KEYS: Mutex<Keys> = Mutex::new(Keys::new(Vec::new()));
 static MESSAGES: OnceLock<Sender<Msg>> = OnceLock::new();
 static UNDO: Mutex<Undo> = Mutex::new(Undo::new());
 static LAST_TEXT: Mutex<String> = Mutex::new(String::new());
+/// Held while keystrokes are sent: typing and deleting at the same time would garble the text.
+static SENDING: Mutex<()> = Mutex::new(());
 
 /// Starts the threads. The settings must be loaded.
 pub fn start() {
@@ -89,13 +91,22 @@ fn type_text(mut t: String, lang: &str) {
     if langs::has_spaces(lang) && !t.ends_with('\n') {
         t.push(' ');
     }
+    let _sending = SENDING.lock().unwrap();
     let focus = platform::focus();
+    let before = UNDO.lock().unwrap().disturbances();
     platform::type_text(&t);
-    UNDO.lock().unwrap().typed(&t, focus);
+    let after = platform::focus();
+    let mut undo = UNDO.lock().unwrap();
+    if after != focus {
+        undo.disturbed(); // part of the text may have gone elsewhere
+    } else if undo.disturbances() == before {
+        undo.typed(&t, focus);
+    }
 }
 
 /// Takes back the last text, if nothing else has happened since.
 fn undo() {
+    let _sending = SENDING.lock().unwrap();
     let n = UNDO.lock().unwrap().take(platform::focus());
     if n > 0 {
         platform::backspace(n);
@@ -123,14 +134,26 @@ pub fn paused() -> bool {
 
 /// A key went down or up. Returns whether to hide that from other programs. Must be quick.
 pub fn key_event(code: u32, down: bool) -> bool {
-    if paused() && KEYS.lock().unwrap().held().is_none() {
+    let mut keys = KEYS.lock().unwrap();
+    if paused() && keys.held().is_none() {
+        if down {
+            UNDO.lock().unwrap().disturbed(); // the hotkeys too are ordinary keys now
+        }
         return false;
     }
-    let (action, hide) = KEYS.lock().unwrap().event(code, down);
+    let (action, hide) = keys.event(code, down);
+    // A hotkey doesn't move the cursor, unless it's pressed as part of a shortcut.
+    if down && (action == Action::Cancel || !keys.is_hotkey(code)) {
+        UNDO.lock().unwrap().disturbed();
+    }
     if action != Action::None {
-        _ = MESSAGES.get().map(|m| m.send(Msg::Key(action, Instant::now())));
+        send(Msg::Key(action, Instant::now()));
     }
     hide
+}
+
+fn send(msg: Msg) {
+    _ = MESSAGES.get().map(|m| m.send(msg));
 }
 
 pub fn last_text() -> String {
@@ -322,8 +345,8 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 label.listening = None;
                 label.hide();
             }
-            // TODO(1.1): not on this thread, which has to keep the label moving.
-            Ok(Msg::Key(Action::Undo, _)) => undo(),
+            // Deleting takes a while, and may wait for typing; the label has to keep moving.
+            Ok(Msg::Key(Action::Undo, _)) => _ = std::thread::spawn(undo),
             Ok(Msg::Key(Action::None, _)) => {}
             Ok(Msg::Notice(t)) => {
                 if label.listening.is_none() {
