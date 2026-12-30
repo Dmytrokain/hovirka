@@ -8,6 +8,20 @@ use std::sync::Mutex;
 use crate::keys::{Bind, HOTKEYS};
 use crate::{langs, platform, words};
 
+/// What a settings file without a value for it means, and the start for new users.
+const DEFAULT: Settings = Settings {
+    binds: Vec::new(),
+    mic: None,
+    live: true,
+    words: Vec::new(),
+    hands_free: false,
+    undo_key: None,
+    fillers: false,
+    commands: false,
+    snippets: Vec::new(),
+    rules: Vec::new(),
+};
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub binds: Vec<Bind>,
@@ -17,16 +31,28 @@ pub struct Settings {
     pub live: bool,
     /// The user's own words: see `words`.
     pub words: Vec<String>,
+    /// Two quick taps on a hotkey dictate until the next press.
+    pub hands_free: bool,
+    /// The place in `HOTKEYS` of the key that takes back the last text.
+    pub undo_key: Option<usize>,
+    /// Leave out sounds of hesitation.
+    pub fillers: bool,
+    /// Follow spoken commands such as "new line".
+    pub commands: bool,
+    /// Longer texts for short phrases: see `text::snippets`.
+    pub snippets: Vec<String>,
+    /// What is different in some programs: see `text::rules`.
+    pub rules: Vec<String>,
 }
 
-static CURRENT: Mutex<Settings> = Mutex::new(Settings { binds: Vec::new(), mic: None, live: true, words: Vec::new() });
+static CURRENT: Mutex<Settings> = Mutex::new(DEFAULT);
 
 /// English, and the system's language if it's another one.
 fn first() -> Settings {
     let mut codes = vec!["en"];
     codes.extend(platform::locale().and_then(|l| langs::from_locale(&l)).filter(|l| *l != "en"));
     let binds = codes.iter().enumerate().map(|(key, lang)| Bind { key, lang: lang.to_string() }).collect();
-    Settings { binds, mic: None, live: true, words: Vec::new() }
+    Settings { binds, ..DEFAULT }
 }
 
 pub fn get() -> Settings {
@@ -66,15 +92,21 @@ fn format(s: &Settings) -> String {
         out += &format!("hold={}|{}\n", HOTKEYS[b.key].name, b.lang);
     }
     out += &format!("microphone={}\nlive_text={}\n", s.mic.as_deref().unwrap_or(""), s.live as u8);
-    for w in &s.words {
-        out += &format!("word={w}\n");
+    out += &format!("hands_free={}\nfillers={}\ncommands={}\n", s.hands_free as u8, s.fillers as u8, s.commands as u8);
+    if let Some(k) = s.undo_key {
+        out += &format!("undo_key={}\n", HOTKEYS[k].name);
+    }
+    for (name, list) in [("word", &s.words), ("snippet", &s.snippets), ("rule", &s.rules)] {
+        for e in list {
+            out += &format!("{name}={e}\n");
+        }
     }
     out
 }
 
 /// Leaves out what it doesn't know.
 fn parse(text: &str) -> Settings {
-    let mut s = Settings { binds: Vec::new(), mic: None, live: true, words: Vec::new() };
+    let mut s = DEFAULT;
     for (name, value) in text.lines().filter_map(|l| l.split_once('=')) {
         let value = value.trim();
         let bind = match name.trim() {
@@ -88,6 +120,30 @@ fn parse(text: &str) -> Settings {
             }
             "word" => {
                 s.words.extend(words::lines(value));
+                continue;
+            }
+            "snippet" => {
+                s.snippets.extend(words::lines(value));
+                continue;
+            }
+            "rule" => {
+                s.rules.extend(words::lines(value));
+                continue;
+            }
+            "hands_free" => {
+                s.hands_free = value == "1";
+                continue;
+            }
+            "fillers" => {
+                s.fillers = value == "1";
+                continue;
+            }
+            "commands" => {
+                s.commands = value == "1";
+                continue;
+            }
+            "undo_key" => {
+                s.undo_key = HOTKEYS.iter().position(|h| h.name == value);
                 continue;
             }
             "hold" => value.split_once('|'),
@@ -117,8 +173,9 @@ mod tests {
     #[test]
     fn survives_saving() {
         for s in [
-            Settings { binds: vec![bind(0, "en"), bind(1, "no-Bokmål"), bind(5, "zh-Hant")], mic: None, live: true, words: Vec::new() },
-            Settings { binds: vec![], mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false, words: vec!["GitHub".into(), "a = b=c".into()] },
+            Settings { binds: vec![bind(0, "en"), bind(1, "no-Bokmål"), bind(5, "zh-Hant")], ..DEFAULT },
+            Settings { mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false, words: vec!["GitHub".into(), "a = b=c".into()], ..DEFAULT },
+            Settings { hands_free: true, undo_key: Some(3), fillers: true, commands: true, snippets: vec![r"sig = A,\nB".into()], rules: vec!["telegram = no-period".into()], ..DEFAULT },
         ] {
             assert_eq!(parse(&format(&s)), s);
         }

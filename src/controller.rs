@@ -16,6 +16,8 @@ use crate::keys::{Action, Keys};
 use crate::keys::HOTKEYS;
 use crate::recog::{self, Job, Outcome};
 use crate::label::{self, Mood};
+use crate::text::{self, Typed};
+use crate::undo::Undo;
 use crate::{langs, platform, settings};
 
 /// Nothing shows before this, so ordinary shortcuts don't make it flash.
@@ -35,6 +37,7 @@ enum Msg {
 
 static KEYS: Mutex<Keys> = Mutex::new(Keys::new(Vec::new()));
 static MESSAGES: OnceLock<Sender<Msg>> = OnceLock::new();
+static UNDO: Mutex<Undo> = Mutex::new(Undo::new());
 static LAST_TEXT: Mutex<String> = Mutex::new(String::new());
 
 /// Starts the threads. The settings must be loaded.
@@ -43,7 +46,7 @@ pub fn start() {
     let (audio_tx, audio_rx) = channel();
     let (job_tx, job_rx) = channel();
     _ = MESSAGES.set(tx.clone());
-    KEYS.lock().unwrap().binds = settings::get().binds;
+    use_key_settings();
     label::start(platform::label);
     let jobs = job_tx.clone();
     std::thread::spawn(move || audio::run(audio_rx, jobs));
@@ -61,15 +64,48 @@ pub fn start() {
     std::thread::spawn(move || {
         recog::run(job_rx, |o| {
             if let Outcome::Text(t, lang) = &o {
-                LAST_TEXT.lock().unwrap().clone_from(t);
-                // A line break could send a half-finished chat message.
-                platform::type_text(&(t.replace(['\n', '\r'], " ") + if langs::has_spaces(lang) { " " } else { "" }));
+                match text::finish(t, lang, platform::active_app().as_deref(), &settings::get()) {
+                    Typed::Text(t) => type_text(t, lang),
+                    Typed::Undo => undo(),
+                }
             }
             _ = tx.send(Msg::Outcome(o));
         })
     });
     std::thread::spawn(move || run(rx, audio_tx));
     std::thread::spawn(move || watch_settings(job_tx));
+}
+
+fn use_key_settings() {
+    let (s, mut k) = (settings::get(), KEYS.lock().unwrap());
+    (k.binds, k.hands_free, k.undo_key) = (s.binds, s.hands_free, s.undo_key);
+}
+
+fn type_text(mut t: String, lang: &str) {
+    if t.is_empty() {
+        return; // it was only sounds of hesitation
+    }
+    LAST_TEXT.lock().unwrap().clone_from(&t);
+    if langs::has_spaces(lang) && !t.ends_with('\n') {
+        t.push(' ');
+    }
+    let focus = platform::focus();
+    platform::type_text(&t);
+    UNDO.lock().unwrap().typed(&t, focus);
+}
+
+/// Takes back the last text, if nothing else has happened since.
+fn undo() {
+    let n = UNDO.lock().unwrap().take(platform::focus());
+    if n > 0 {
+        platform::backspace(n);
+    }
+}
+
+/// The user clicked somewhere, so the last text can't be taken back anymore. Must be quick.
+#[allow(dead_code)] // until `platform` reports clicks
+pub fn clicked() {
+    UNDO.lock().unwrap().disturbed();
 }
 
 static PAUSED: AtomicBool = AtomicBool::new(false);
@@ -191,7 +227,7 @@ fn watch_settings(jobs: Sender<Job>) {
         if now != seen {
             seen = now;
             settings::load();
-            KEYS.lock().unwrap().binds = settings::get().binds;
+            use_key_settings();
             platform::hotkeys_changed();
         }
         let has = state();
@@ -286,6 +322,8 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 label.listening = None;
                 label.hide();
             }
+            // TODO(1.1): not on this thread, which has to keep the label moving.
+            Ok(Msg::Key(Action::Undo, _)) => undo(),
             Ok(Msg::Key(Action::None, _)) => {}
             Ok(Msg::Notice(t)) => {
                 if label.listening.is_none() {

@@ -1,17 +1,22 @@
 //! Hold-to-talk dictation: hold a key, speak, release, and the text is typed at the cursor.
 #![windows_subsystem = "windows"]
 
+#[cfg(test)]
+mod accept;
 mod audio;
 mod cli;
 mod controller;
 mod keys;
 mod label;
 mod langs;
+mod learn;
 mod models;
 mod platform;
 mod recog;
 mod settings;
 mod settings_window;
+mod text;
+mod undo;
 mod words;
 
 fn main() {

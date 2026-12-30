@@ -1,5 +1,7 @@
 //! Hold-to-talk key logic, kept free of Windows calls so it can be tested.
 
+use std::time::Instant;
+
 pub struct Hotkey {
     /// The system's code for the key: see `event`.
     pub code: u32,
@@ -96,6 +98,8 @@ pub enum Action {
     Start(String),
     Stop,
     Cancel,
+    /// Take back the last text.
+    Undo,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -108,13 +112,17 @@ enum State {
 
 pub struct Keys {
     pub binds: Vec<Bind>,
+    /// Two quick taps dictate until the next press. TODO(1.1)
+    pub hands_free: bool,
+    /// The place in `HOTKEYS` of the key that takes back the last text. TODO(1.1)
+    pub undo_key: Option<usize>,
     state: State,
     key: usize, // the hotkey held, unless idle
 }
 
 impl Keys {
     pub const fn new(binds: Vec<Bind>) -> Keys {
-        Keys { binds, state: State::Idle, key: 0 }
+        Keys { binds, hands_free: false, undo_key: None, state: State::Idle, key: 0 }
     }
 
     /// The hotkey being held, if any.
@@ -122,8 +130,18 @@ impl Keys {
         (self.state != State::Idle).then(|| &HOTKEYS[self.key])
     }
 
+    /// Whether it is dictating with no key held, after two quick taps. TODO(1.1)
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn locked(&self) -> bool {
+        false
+    }
+
     /// Takes a key press or release. Returns what to do, and whether to hide the event from other programs.
     pub fn event(&mut self, code: u32, down: bool) -> (Action, bool) {
+        self.event_at(code, down, Instant::now())
+    }
+
+    pub fn event_at(&mut self, code: u32, down: bool, _at: Instant) -> (Action, bool) {
         if self.state == State::Idle {
             if let (true, Some(b)) = (down, self.binds.iter().find(|b| HOTKEYS[b.key].code == code)) {
                 (self.state, self.key) = (State::Active, b.key);

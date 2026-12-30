@@ -1,0 +1,13 @@
+[package]
+name = "harness-viewer"
+version = "0.1.0"
+edition = "2024"
+description = "Shows what the harness's agents are doing"
+publish = false
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["default_fonts", "glow"] }
+serde_json = "1"
+
+# Not part of the app.
+[workspace]

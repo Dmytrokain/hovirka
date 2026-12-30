@@ -21,7 +21,7 @@ pub enum Job {
 pub enum Outcome {
     /// The words so far, while still speaking; they may change.
     Live(String),
-    /// The final text, and the code of its language.
+    /// The final text as recognized (see `text::finish`), and the code of its language.
     Text(String, String),
     Cancelled,
     Problem(String),
@@ -193,7 +193,7 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                         add(&mut text, ws);
                     }
                     done(if !text.is_empty() {
-                        Outcome::Text(words::fix(&finish(&text), &own), t.lang().to_string())
+                        Outcome::Text(finish(&text), t.lang().to_string())
                     } else if peak == 0.0 {
                         Outcome::Problem("Microphone is silent: check mute and privacy settings".into())
                     } else {

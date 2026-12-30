@@ -3,3 +3,6 @@
 # Models that a copy run from the project folder may use
 /models/
 /hovirka.exe
+/harness/state/
+/.claude/worktrees/
+/.claude/settings.local.json

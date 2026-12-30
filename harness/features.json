@@ -1,0 +1,70 @@
+{
+  "version": "1.1",
+  "base": "next-1.1",
+  "tasks": [
+    {
+      "id": "keys", "title": "Клавіші", "wave": 1, "agent": "builder",
+      "files": ["src/keys.rs", "src/undo.rs", "src/controller.rs"],
+      "criteria": [
+        {"text": "Скасування стирає рівно надруковане", "test": "accept::undo::takes_back_exactly_what_was_typed"},
+        {"text": "Ще раз: скасовує попереднє диктування", "test": "accept::undo::then_the_one_before"},
+        {"text": "Не скасовує після натискання чи кліку", "test": "accept::undo::not_after_a_key_or_a_click"},
+        {"text": "Не скасовує в іншому вікні", "test": "accept::undo::not_in_another_window"},
+        {"text": "Окрема клавіша скасування", "test": "accept::hands_free::undo_key"},
+        {"text": "Подвійний дотик вмикає, наступний вимикає", "test": "accept::hands_free::two_taps_start_and_one_ends"},
+        {"text": "Звичайне утримання працює як раніше", "test": "accept::hands_free::holding_still_works"},
+        {"text": "Інша клавіша скасовує запис", "test": "accept::hands_free::another_key_cancels"},
+        {"text": "Працює, лише коли ввімкнено", "test": "accept::hands_free::only_when_switched_on"},
+        {"text": "Продиктувати довгий текст без утримання", "manual": true}
+      ]
+    },
+    {
+      "id": "text", "title": "Обробка тексту", "wave": 1, "agent": "builder",
+      "files": ["src/text/commands.rs", "src/text/fillers.rs", "src/text/snippets.rs"],
+      "criteria": [
+        {"text": "«Новий рядок» і «новий абзац»", "test": "accept::commands::breaks_lines"},
+        {"text": "Команда між комами", "test": "accept::commands::between_commas_too"},
+        {"text": "Звичайні речення не чіпає", "test": "accept::commands::leaves_ordinary_sentences_alone"},
+        {"text": "«Скасуй», лише якщо сказано тільки це", "test": "accept::commands::undo_only_when_nothing_else_is_said"},
+        {"text": "Команди сімома мовами", "test": "accept::commands::knows_the_main_languages"},
+        {"text": "Прибирає «е-е», «ем», «um»", "test": "accept::fillers::leaves_out_hesitation"},
+        {"text": "Справжні слова лишає (нім. «um»)", "test": "accept::fillers::leaves_real_words_alone"},
+        {"text": "Самі лише «um» не друкує", "test": "accept::fillers::may_leave_nothing"},
+        {"text": "Шаблон: «мій підпис» → кілька рядків", "test": "accept::snippets::a_phrase_alone_becomes_the_text_exactly"},
+        {"text": "Шаблон усередині речення", "test": "accept::snippets::also_within_a_sentence"},
+        {"text": "Шаблони не чіпають решту тексту", "test": "accept::snippets::leaves_the_rest_alone"}
+      ]
+    },
+    {
+      "id": "apps", "title": "Правила для програм", "wave": 1, "agent": "builder",
+      "files": ["src/text/rules.rs", "src/platform/mod.rs", "src/platform/windows/*", "src/platform/linux/*", "src/platform/macos.rs"],
+      "criteria": [
+        {"text": "Без крапки в кінці", "test": "accept::rules::no_period"},
+        {"text": "Без великої літери на початку", "test": "accept::rules::lowercase"},
+        {"text": "Без розривів рядків", "test": "accept::rules::no_breaks"},
+        {"text": "Лише у вибраній програмі", "test": "accept::rules::only_in_that_program"},
+        {"text": "Впізнає назву програми (Windows)", "test": "accept::rules::names_a_program"},
+        {"text": "Розрив рядка не надсилає повідомлення в чаті", "manual": true},
+        {"text": "Скасування стирає текст у Блокноті й браузері", "manual": true}
+      ]
+    },
+    {
+      "id": "translate", "title": "Переклад (дослідження)", "wave": 1, "agent": "researcher",
+      "files": ["harness/reports/translate.md"],
+      "criteria": [
+        {"text": "Звіт: моделі, розмір, ліцензія, якість, порада", "file": "harness/reports/translate.md"}
+      ]
+    },
+    {
+      "id": "ui", "title": "Навчання й налаштування", "wave": 2, "agent": "builder",
+      "files": ["src/learn.rs", "src/settings_window.rs", "src/platform/macos_ui/*", "src/platform/macos_bridge.rs"],
+      "criteria": [
+        {"text": "Пропонує виправлені слова", "test": "accept::learn::suggests_the_corrected_words"},
+        {"text": "Інші правки не вважає виправленнями", "test": "accept::learn::suggests_nothing_for_other_edits"},
+        {"text": "Пропонує українські відмінки", "test": "accept::learn::offers_ukrainian_cases"},
+        {"text": "Нові налаштування видно у вікні", "manual": true},
+        {"text": "Виправлення в панелі додає слово", "manual": true}
+      ]
+    }
+  ]
+}

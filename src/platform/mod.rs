@@ -2,7 +2,8 @@
 //!
 //! - `run`: the app itself. Starts `controller`, reports keys to it, shows the tray icon, and returns on quitting.
 //! - `quit_running`: closes the running app and waits for it.
-//! - `type_text`: types into the focused program. `is_down`: whether a hotkey is down, if the system can tell.
+//! - `type_text`: types into the focused program. `backspace`: deletes characters there.
+//! - `active_app`: the focused program's name. `focus`: a number for its window. None if the system can't tell. `is_down`: whether a hotkey is down, if the system can tell.
 //! - `hotkeys_changed`: other hotkeys were chosen.
 //! - `hotkey_pressed`: called at the start of a dictation, for anything the system needs then.
 //! - `label`: the `label::Screen` that puts the label on screen. Called on the label's thread.
@@ -80,6 +81,23 @@ pub enum Tell {
 /// Only Windows has the panel.
 #[cfg(not(windows))]
 pub fn tell_running(_: Tell) {}
+
+// TODO(1.1): these three belong to each system.
+pub fn backspace(_characters: usize) {}
+
+pub fn active_app() -> Option<String> {
+    None
+}
+
+pub fn focus() -> Option<u64> {
+    None
+}
+
+/// The program with this process id: its file's name, without the folder and ".exe". TODO(1.1)
+#[cfg(all(windows, test))]
+pub fn app_of(_pid: u32) -> Option<String> {
+    None
+}
 
 #[cfg(target_os = "macos")]
 pub fn all_permitted() -> bool {

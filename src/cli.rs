@@ -8,6 +8,7 @@ use crate::audio::{self, Resampler};
 use crate::keys::Bind;
 use crate::recog::{self, Job, Outcome};
 use crate::settings::Settings;
+use crate::text::{self, Typed};
 use crate::{langs, models, platform, settings, settings_window};
 
 pub fn run(args: &[String]) -> Result<(), String> {
@@ -42,6 +43,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
+/// What would be typed.
+fn finished(t: &str, lang: &str) -> String {
+    match text::finish(t, lang, None, &settings::get()) {
+        Typed::Text(t) => t,
+        Typed::Undo => "(takes back the last text)".into(),
+    }
+}
+
 /// Chooses only this language for now, and downloads its model if needed.
 fn prepare(lang: &str, live: bool) -> Result<(), String> {
     let model = langs::models_for(&[lang])[0].ok_or("unknown language: see --languages")?;
@@ -67,7 +76,7 @@ fn files(lang: &str, paths: &[String]) -> Result<(), String> {
         drop(tx);
         let t0 = Instant::now(); // includes loading the model
         recog::run(rx, |o| match o {
-            Outcome::Text(t, _) => println!("[{:.1} s of audio in {:.2} s] {t}", x.len() as f32 / rate as f32, t0.elapsed().as_secs_f32()),
+            Outcome::Text(t, l) => println!("[{:.1} s of audio in {:.2} s] {}", x.len() as f32 / rate as f32, t0.elapsed().as_secs_f32(), finished(&t, &l)),
             Outcome::Problem(e) => println!("problem: {e}"),
             Outcome::Live(_) | Outcome::Cancelled => {}
         });
@@ -96,7 +105,7 @@ fn live(lang: &str, path: &str) -> Result<(), String> {
     });
     recog::run(rx, |o| match o {
         Outcome::Live(t) => println!("{:5.2} s  {t}", t0.elapsed().as_secs_f32()),
-        Outcome::Text(t, _) => println!("final, {} ms after the end: {t}", ended.get().map_or(0, |e| e.elapsed().as_millis())),
+        Outcome::Text(t, l) => println!("final, {} ms after the end: {}", ended.get().map_or(0, |e| e.elapsed().as_millis()), finished(&t, &l)),
         Outcome::Problem(e) => println!("problem: {e}"),
         Outcome::Cancelled => {}
     });
