@@ -1,5 +1,5 @@
-//! Linux with X11: XInput 2 for the keys, XTEST for typing, a plain X window for the label, and a StatusNotifierItem
-//! tray icon. On Wayland this only reaches programs that run through XWayland.
+//! Linux with X11: XInput 2 for the keys and the mouse's buttons, XTEST for typing, a plain X window for the label,
+//! and a StatusNotifierItem tray icon. On Wayland this only reaches programs that run through XWayland.
 
 mod label;
 mod tray;
@@ -12,16 +12,17 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use x11rb::connection::Connection;
+use x11rb::properties::WmClass;
 use x11rb::protocol::Event;
 use x11rb::protocol::xinput::{self, ConnectionExt as _, Device, EventMask, XIEventMask};
-use x11rb::protocol::xproto::{ConnectionExt as _, GrabMode, ModMask};
+use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, GrabMode, ModMask, Window};
 use x11rb::rust_connection::RustConnection;
 
 use super::{APP, single};
 use crate::keys::HOTKEYS;
 use crate::{controller, settings};
 pub use single::quit_running;
-pub use typing::type_text;
+pub use typing::{backspace, type_text};
 
 /// The connection that watches the keys.
 static X: OnceLock<(RustConnection, u32)> = OnceLock::new();
@@ -51,7 +52,7 @@ fn watch(first_run: bool) -> Any<()> {
     let conn = &X.get().unwrap().0;
     conn.xinput_xi_query_version(2, 2)?.reply()?;
     // Raw events come wherever the focus is, and don't take the keys away from anyone.
-    let mask = XIEventMask::RAW_KEY_PRESS | XIEventMask::RAW_KEY_RELEASE;
+    let mask = XIEventMask::RAW_KEY_PRESS | XIEventMask::RAW_KEY_RELEASE | XIEventMask::RAW_BUTTON_PRESS;
     conn.xinput_xi_select_events(root, &[EventMask { deviceid: Device::ALL_MASTER.into(), mask: vec![mask] }])?.check()?;
 
     controller::start();
@@ -65,6 +66,11 @@ fn watch(first_run: bool) -> Any<()> {
         let (e, down) = match conn.wait_for_event()? {
             Event::XinputRawKeyPress(e) => (e, true),
             Event::XinputRawKeyRelease(e) => (e, false),
+            // Buttons 4 to 7 are the wheel.
+            Event::XinputRawButtonPress(e) if !(4..=7).contains(&e.detail) => {
+                controller::clicked();
+                continue;
+            }
             _ => continue,
         };
         if !TYPING.load(Relaxed) {
@@ -72,6 +78,27 @@ fn watch(first_run: bool) -> Any<()> {
             controller::key_event(e.detail, down);
         }
     }
+}
+
+/// The window in front, as the window manager says.
+fn active_window() -> Option<(&'static RustConnection, Window)> {
+    let (conn, root) = X.get()?;
+    let property = conn.intern_atom(false, b"_NET_ACTIVE_WINDOW").ok()?.reply().ok()?.atom;
+    let value = conn.get_property(false, *root, property, AtomEnum::WINDOW, 0, 1).ok()?.reply().ok()?;
+    let window = value.value32()?.next().filter(|&w| w != x11rb::NONE)?;
+    Some((conn, window))
+}
+
+/// The class of the window in front, such as "firefox" or "TelegramDesktop".
+pub fn active_app() -> Option<String> {
+    let (conn, window) = active_window()?;
+    let class = WmClass::get(conn, window).ok()?.reply().ok()??;
+    let name = String::from_utf8_lossy(class.class()).into_owned();
+    (!name.is_empty()).then_some(name)
+}
+
+pub fn focus() -> Option<u64> {
+    active_window().map(|(_, w)| w as u64)
 }
 
 /// Grabs the hotkeys that other programs shouldn't get. Raw events keep reporting them to us.
