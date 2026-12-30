@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -13,7 +14,7 @@ use crate::keys::{Bind, HOTKEYS};
 use crate::langs::{self, Model};
 use crate::platform::{Access, Permission, SETTINGS_TITLE};
 use crate::settings::{self, Settings};
-use crate::{audio, learn, models, platform, words};
+use crate::{audio, cloud, learn, models, platform, words};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -349,8 +350,48 @@ struct Download {
     result: Mutex<Option<Result<(), String>>>,
 }
 
+// ---- The Claude key ----
+
+/// What the window knows of the key in the system's store. The store can be slow, or ask the user first, so every
+/// read and change of it is on a thread of its own, never one in each frame.
+#[derive(Default)]
+struct ApiKey {
+    /// As typed, until it's saved.
+    typed: String,
+    /// Whether one is kept; None until the store has answered.
+    saved: Option<bool>,
+    /// The answer on its way.
+    waiting: Option<Receiver<(bool, Result<(), String>)>>,
+    problem: Option<String>,
+}
+
+impl ApiKey {
+    /// Saves or removes the key, if asked, then looks whether there is one.
+    fn ask_store(&mut self, change: Option<Option<String>>) {
+        let (tx, rx) = channel();
+        self.waiting = Some(rx);
+        self.problem = None;
+        std::thread::spawn(move || {
+            let r = change.map_or(Ok(()), |v| platform::set_secret(cloud::KEY, v.as_deref()));
+            _ = tx.send((platform::secret(cloud::KEY).is_some(), r));
+        });
+    }
+
+    /// Takes in the store's answer, if it's there.
+    fn hear(&mut self) {
+        let Some((saved, r)) = self.waiting.as_ref().and_then(|w| w.try_recv().ok()) else { return };
+        self.waiting = None;
+        self.saved = Some(saved);
+        match r {
+            Ok(()) => self.typed.clear(),
+            Err(e) => self.problem = Some(e),
+        }
+    }
+}
+
 struct Window {
     mode: Mode,
+    key: ApiKey,
     s: Settings,
     mics: Vec<(String, String)>,
     langs: Vec<(&'static str, &'static str)>,
@@ -388,8 +429,14 @@ impl Window {
         let step = if permissions.iter().all(|p| p.access == Access::Granted) { 1 } else { 0 };
         let last = std::env::var("HOVIRKA_LAST_TEXT").unwrap_or_default();
         let s = settings::get();
+        let mut key = ApiKey::default();
+        // Only the settings show it.
+        if mode == Mode::Settings {
+            key.ask_store(None);
+        }
         Window {
             mode,
+            key,
             words: s.words.join("\n"),
             snippets: s.snippets.join("\n"),
             rules: s.rules.join("\n"),
@@ -659,6 +706,43 @@ impl Window {
 
     // ---- The settings ----
 
+    fn rewriting(&mut self, ui: &mut Ui) {
+        self.key.hear();
+        let c = colors(ui);
+        section(ui, "Rewriting");
+        card(ui, |ui| {
+            option_row(ui, &mut self.s.cloud, "Ask Claude to rewrite", "End what you dictate with \"Hovirka, make it friendlier\". The text of that dictation is then sent to Anthropic, with your API key and at your cost. Everything else stays on this computer.");
+            line(ui);
+            row(ui, |ui| {
+                ui.label("API key");
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let key = &mut self.key;
+                    let free = key.waiting.is_none();
+                    if key.saved == Some(true) {
+                        if ui.add_enabled(free, egui::Button::new("Remove")).clicked() {
+                            key.ask_store(Some(None));
+                        }
+                        ui.label(RichText::new("Saved").size(12.5).color(c.quiet));
+                        dot(ui, c.good);
+                    } else {
+                        let typed = key.typed.trim().to_string();
+                        let save = accent_button(ui, "Save", free && !typed.is_empty()).clicked();
+                        let edit = egui::TextEdit::singleline(&mut key.typed).password(true).desired_width(260.0).hint_text("sk-ant-…");
+                        let entered = ui.add(edit).lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        if (save || entered) && free && !typed.is_empty() {
+                            key.ask_store(Some(Some(typed)));
+                        }
+                    }
+                });
+            });
+            if let Some(p) = &self.key.problem {
+                ui.add(egui::Label::new(RichText::new(p).size(12.5).color(c.bad)).wrap());
+                ui.add_space(10.0);
+            }
+        });
+        caption(ui, "Get a key at platform.claude.com. You can ask in English, Ukrainian, Russian, Polish, German, Spanish or French, as \"Говірка, коротше\".");
+    }
+
     fn settings(&mut self, ui: &mut Ui) {
         section(ui, "Languages");
         self.languages(ui);
@@ -692,6 +776,8 @@ impl Window {
             self.s.rules = words::lines(&self.rules);
         }
         caption(ui, &format!("How to type in one program, by its name: {RULES_EXAMPLE}. The rules are no-period (no full stop at the end), lowercase (no capital at the start) and no-breaks (spaces instead of line breaks)."));
+
+        self.rewriting(ui);
 
         section(ui, "Options");
         card(ui, |ui| {
@@ -749,7 +835,7 @@ impl Window {
         self.step = self.step.max(first);
         let shown = self.step - first;
         let (title, subtitle) = match self.step {
-            0 => ("Two permissions, then you’re ready", "Your system asks you to allow these once. Nothing you say leaves this computer."),
+            0 => ("Two permissions, then you’re ready", "Your system asks you to allow these once. Your voice never leaves this computer."),
             1 => ("Choose your languages", "Each language has its own key. Hold it, speak, release."),
             _ => ("Try it", "The words appear at the cursor, in any app."),
         };
@@ -1056,6 +1142,20 @@ mod tests {
         assert_eq!(w.corrected, "Залий на GitHub\nсьогодні");
         assert_eq!(w.suggested, ["гітхаб = GitHub"]);
         assert!(w.s.words.is_empty()); // nothing without a click
+    }
+
+    #[test]
+    fn a_key_that_was_not_saved_stays_in_the_box() {
+        // As if the store had answered: the real one is never asked here.
+        let answered = |saved, r: Result<(), &str>| {
+            let (tx, rx) = channel();
+            _ = tx.send((saved, r.map_err(String::from)));
+            let mut k = ApiKey { typed: "sk-ant-x".into(), waiting: Some(rx), ..ApiKey::default() };
+            k.hear();
+            (k.typed, k.saved, k.problem)
+        };
+        assert_eq!(answered(false, Err("locked")), ("sk-ant-x".into(), Some(false), Some("locked".into())));
+        assert_eq!(answered(true, Ok(())), (String::new(), Some(true), None));
     }
 
     #[test]

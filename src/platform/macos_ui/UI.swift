@@ -61,6 +61,11 @@ struct AppState: Decodable, Equatable {
     let undoKey: Int
     let snippets: String
     let rules: String
+    let cloud: Bool
+    // Nil until the Keychain has answered. The key itself is never sent here.
+    let keySaved: Bool?
+    let keyBusy: Bool
+    let keyError: String
 }
 
 struct Language: Decodable, Identifiable {
@@ -248,6 +253,7 @@ enum Windows {
     }
 
     static func openSettings() {
+        tad_read_key()
         open(&settings, title: "Hovirka Settings", plain: false) {
             AnyView(SettingsView().environmentObject(Core.shared))
         }
@@ -610,7 +616,7 @@ struct SetupView: View {
 
     private let titles = ["Two permissions, then you’re ready", "Choose your languages", "Try it"]
     private let subtitles = [
-        "macOS asks you to allow these once. Nothing you say leaves this Mac.",
+        "macOS asks you to allow these once. Your voice never leaves this Mac.",
         "Each language has its own key. Hold it, speak, release.",
         "The words appear at the cursor, in any app.",
     ]
@@ -786,6 +792,55 @@ struct DictationSection: View {
     }
 }
 
+/// The switch for rewriting with Claude, and the user's API key.
+struct RewritingSection: View {
+    @EnvironmentObject var core: Core
+    @State private var key = ""
+
+    var body: some View {
+        let s = core.state
+        Section {
+            Explained(note: "End what you dictate with “Hovirka, make it friendlier”. The text of that dictation is then sent to Anthropic, with your API key and at your cost. Everything else stays on this Mac.") {
+                Toggle("Ask Claude to rewrite", isOn: Binding(
+                    get: { s?.cloud ?? false },
+                    set: { on in core.then { tad_set_cloud(on) } }
+                ))
+            }
+            HStack {
+                Text("API key")
+                Spacer()
+                if s?.keySaved == true {
+                    Text("Saved").foregroundStyle(.secondary)
+                    Button("Remove") { core.then { tad_remove_key() } }
+                } else {
+                    SecureField("API key", text: $key)
+                        .labelsHidden()
+                        .frame(width: 220)
+                        .onSubmit(save)
+                    Button("Save", action: save)
+                        .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .disabled(s?.keyBusy ?? false)
+            if let problem = s?.keyError, !problem.isEmpty {
+                Text(verbatim: problem).font(.caption).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Rewriting")
+        } footer: {
+            Text(verbatim: "Get a key at platform.claude.com. You can ask in English, Ukrainian, Russian, Polish, German, Spanish or French, as “Говірка, коротше”.").font(.caption).foregroundStyle(.secondary)
+        }
+        // Kept while it isn't saved, so that it can be tried again.
+        .onChange(of: s?.keySaved) { saved in
+            if saved == true { key = "" }
+        }
+    }
+
+    func save() {
+        core.then { key.withCString { tad_save_key($0) } }
+    }
+}
+
 struct SettingsView: View {
     @EnvironmentObject var core: Core
     @State private var adding = false
@@ -841,6 +896,8 @@ struct SettingsView: View {
             } footer: {
                 Text(verbatim: "How to type in one program, by its name, like: Telegram = no-period, lowercase. The rules are no-period (no full stop at the end), lowercase (no capital at the start) and no-breaks (spaces instead of line breaks).").font(.caption).foregroundStyle(.secondary)
             }
+
+            RewritingSection()
 
             Section("Options") {
                 Picker("Microphone", selection: Binding(

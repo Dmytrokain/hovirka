@@ -18,7 +18,7 @@ use crate::recog::{self, Job, Outcome};
 use crate::label::{self, Mood};
 use crate::text::{self, Typed};
 use crate::undo::Undo;
-use crate::{langs, platform, settings};
+use crate::{cloud, langs, platform, settings};
 
 /// Nothing shows before this, so ordinary shortcuts don't make it flash.
 const SHOW_AFTER: Duration = Duration::from_millis(200);
@@ -39,6 +39,10 @@ enum Msg {
     Outcome(Outcome),
     /// Something to tell when nobody is dictating.
     Notice(String),
+    /// Claude has been asked, and the text waits for the answer.
+    Rewriting,
+    /// That is over, with what went wrong.
+    Rewritten(Option<String>),
 }
 
 static KEYS: Mutex<Keys> = Mutex::new(Keys::new(Vec::new()));
@@ -75,7 +79,8 @@ pub fn start() {
                 match text::finish(t, lang, platform::active_app().as_deref(), &settings::get()) {
                     Typed::Text(t) => type_text(t, lang),
                     Typed::Undo => undo(),
-                    Typed::Ask { original, .. } => type_text(original, lang),
+                    // On this thread, so that dictations are typed in the order they were said.
+                    Typed::Ask { said, request, original } => rewrite(&said, &request, original, lang),
                 }
             }
             _ = tx.send(Msg::Outcome(o));
@@ -90,34 +95,83 @@ fn use_key_settings() {
     (k.binds, k.hands_free, k.undo_key) = (s.binds, s.hands_free, s.undo_key);
 }
 
-fn type_text(mut t: String, lang: &str) {
+/// What follows a text, so that the next one doesn't stick to it.
+fn spaced(mut t: String, lang: &str) -> String {
+    if langs::has_spaces(lang) && !t.ends_with('\n') {
+        t.push(' ');
+    }
+    t
+}
+
+fn type_text(t: String, lang: &str) {
     if t.is_empty() {
         return; // it was only sounds of hesitation
     }
     LAST_TEXT.lock().unwrap().clone_from(&t);
-    if langs::has_spaces(lang) && !t.ends_with('\n') {
-        t.push(' ');
-    }
+    let t = spaced(t, lang);
     let _sending = SENDING.lock().unwrap();
-    let focus = platform::focus();
+    send_text(&t, None, platform::focus());
+}
+
+/// Types into the window `focus`, which is in front, and remembers the text for undoing. `SENDING` must be held.
+fn send_text(t: &str, original: Option<&str>, focus: Option<u64>) {
     let before = UNDO.lock().unwrap().disturbances();
-    platform::type_text(&t);
+    platform::type_text(t);
     let after = platform::focus();
     let mut undo = UNDO.lock().unwrap();
     if after != focus {
         undo.disturbed(); // part of the text may have gone elsewhere
     } else if undo.disturbances() == before {
-        undo.typed(&t, focus);
+        match original {
+            Some(original) => undo.rewritten(t, original, focus),
+            None => undo.typed(t, focus),
+        }
     }
 }
 
-/// Takes back the last text, if nothing else has happened since.
+/// Has Claude rewrite what was said, and types that, or what was said if it can't. Takes seconds, and no lock is held
+/// meanwhile: keys and undoing go on.
+fn rewrite(said: &str, request: &str, original: String, lang: &str) {
+    // Where the user was when they asked.
+    let (window, app) = (platform::focus(), platform::active_app());
+    send(Msg::Rewriting);
+    let answer = match platform::secret(cloud::KEY) {
+        Some(key) => cloud::rewrite(&key, said, request),
+        None => Err("there is no API key, add one in the settings".into()),
+    };
+    let (text, original, mut why) = match answer {
+        Ok(a) => (text::last(&a, app.as_deref(), &settings::get()), Some(original), None),
+        Err(e) => (original, None, Some(format!("Not rewritten: {e}"))),
+    };
+    {
+        let _sending = SENDING.lock().unwrap();
+        LAST_TEXT.lock().unwrap().clone_from(&text);
+        if platform::focus() != window {
+            why = Some("Not typed, as you switched windows. It's kept as the last text".into());
+        } else if !text.is_empty() {
+            let original = original.map(|o| spaced(o, lang));
+            send_text(&spaced(text, lang), original.as_deref(), window);
+        }
+    }
+    send(Msg::Rewritten(why));
+}
+
+/// Takes back the last text, if nothing else has happened since. In place of a rewritten one comes what was said.
 fn undo() {
+    // Over both steps, so that nothing else is typed in between.
     let _sending = SENDING.lock().unwrap();
     let focus = platform::focus(); // before the lock, which the keyboard hook waits for
-    let n = UNDO.lock().unwrap().take(focus);
-    if n > 0 {
-        platform::backspace(n);
+    let (n, original) = UNDO.lock().unwrap().take_back(focus);
+    if n == 0 {
+        return;
+    }
+    platform::backspace(n);
+    let Some(original) = original else { return };
+    LAST_TEXT.lock().unwrap().clone_from(&original.trim_end_matches(' ').to_string());
+    if platform::focus() == focus {
+        send_text(&original, None, focus);
+    } else {
+        send(Msg::Notice("Your words weren't typed, as you switched windows. They're kept as the last text".into()));
     }
 }
 
@@ -306,6 +360,10 @@ struct Label {
     visible: bool,
     show_after: Duration,
     hide_at: Option<Instant>,
+    /// A text is being rewritten.
+    rewriting: bool,
+    /// Why it failed, to be told once nobody is dictating.
+    failed: Option<String>,
 }
 
 impl Label {
@@ -319,6 +377,23 @@ impl Label {
         self.visible = false;
         self.hide_at = None;
         label::hide();
+    }
+
+    /// Shows what is left to show when there is nothing of the dictation anymore.
+    fn rest(&mut self) {
+        if self.listening.is_some() {
+            return self.hide();
+        }
+        if let Some(why) = self.failed.take() {
+            label::tags("", "");
+            self.show(Mood::Problem, &why);
+            self.hide_at = Some(Instant::now() + NOTICE_FOR);
+        } else if self.rewriting {
+            label::tags("", "");
+            self.show(Mood::Working, "Rewriting…");
+        } else {
+            self.hide();
+        }
     }
 
     fn show_listening(&mut self) {
@@ -365,8 +440,9 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 // A locked recording ends as the key goes down, and Alt let go alone would open a menu.
                 platform::hotkey_pressed();
                 label.listening = None;
-                if !label.visible {
-                    label.hide();
+                // While a text is being rewritten, this one waits its turn.
+                if !label.visible || label.live.is_empty() && label.rewriting {
+                    label.rest();
                 } else if label.live.is_empty() {
                     label.show(Mood::Working, "Transcribing…");
                 } // else leave the live text up until the final text is typed
@@ -374,7 +450,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
             Ok(Msg::Key(Action::Cancel, _)) => {
                 _ = audio.send(Cmd::Cancel);
                 label.listening = None;
-                label.hide();
+                label.rest();
             }
             // Deleting takes a while, and may wait for typing; the label has to keep moving.
             Ok(Msg::Key(Action::Undo, _)) => _ = std::thread::spawn(undo),
@@ -384,6 +460,19 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                     label::tags("", "");
                     label.show(Mood::Working, &t);
                     label.hide_at = Some(Instant::now() + NOTICE_FOR);
+                }
+            }
+            Ok(Msg::Rewriting) => {
+                label.rewriting = true;
+                if label.listening.is_none() {
+                    label.rest();
+                }
+            }
+            Ok(Msg::Rewritten(why)) => {
+                label.rewriting = false;
+                label.failed = why;
+                if label.listening.is_none() {
+                    label.rest();
                 }
             }
             Ok(Msg::Outcome(Outcome::Live(t))) => {
@@ -398,13 +487,13 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
             }
             Ok(Msg::Outcome(Outcome::Text(..) | Outcome::Cancelled)) => {
                 if label.listening.is_none() && label.hide_at.is_none() {
-                    label.hide();
+                    label.rest();
                 }
             }
             Err(RecvTimeoutError::Timeout) => {
                 let now = Instant::now();
                 if label.hide_at.is_some_and(|t| t <= now) {
-                    label.hide();
+                    label.rest();
                 }
                 if let Some((_, since)) = &label.listening {
                     let since = *since;

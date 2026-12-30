@@ -5,6 +5,7 @@ use std::sync::mpsc::{Receiver, RecvError};
 
 use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Options, Session, Transcription, Word};
 
+use crate::text::ask;
 use crate::{langs, models, settings, words};
 
 pub enum Job {
@@ -158,7 +159,11 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                 peak = 0.0;
                 let s = settings::get();
                 own = s.words;
-                let hints = words::hints(&own);
+                let mut hints = words::hints(&own);
+                if s.cloud {
+                    // So that the app's name is heard when it's asked something. After the user's words, which matter more.
+                    hints.extend(ask::names(&lang));
+                }
                 match models.get(&lang).and_then(|m| Ok((m, Transcription::new(m, &lang, DEFAULT_BEAM)?))) {
                     Ok((m, mut t)) => {
                         t.set_context_phrases(&hints, HINT_STRENGTH);
