@@ -75,6 +75,7 @@ pub fn start() {
                 match text::finish(t, lang, platform::active_app().as_deref(), &settings::get()) {
                     Typed::Text(t) => type_text(t, lang),
                     Typed::Undo => undo(),
+                    Typed::Ask { original, .. } => type_text(original, lang),
                 }
             }
             _ = tx.send(Msg::Outcome(o));

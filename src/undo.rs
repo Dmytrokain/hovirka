@@ -18,6 +18,18 @@ impl Undo {
         self.texts.push((text.chars().count(), focus));
     }
 
+    /// Like `typed`, for a text that was rewritten: `original` is what the user said.
+    #[allow(dead_code)]
+    pub fn rewritten(&mut self, text: &str, _original: &str, focus: Option<u64>) {
+        self.typed(text, focus);
+    }
+
+    /// Like `take`, with the text to type in place of what is deleted, if that was a rewritten one.
+    #[allow(dead_code)]
+    pub fn take_back(&mut self, focus: Option<u64>) -> (usize, Option<String>) {
+        (self.take(focus), None)
+    }
+
     /// The user pressed a key or clicked: the cursor may be anywhere now.
     pub fn disturbed(&mut self) {
         self.texts.clear();

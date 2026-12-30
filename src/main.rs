@@ -5,6 +5,7 @@
 mod accept;
 mod audio;
 mod cli;
+mod cloud;
 mod controller;
 mod keys;
 mod label;

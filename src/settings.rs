@@ -20,6 +20,7 @@ const DEFAULT: Settings = Settings {
     commands: false,
     snippets: Vec::new(),
     rules: Vec::new(),
+    cloud: false,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +44,8 @@ pub struct Settings {
     pub snippets: Vec<String>,
     /// What is different in some programs: see `text::rules`.
     pub rules: Vec<String>,
+    /// Send a text to Claude when the user asks for a rewrite in it: see `text::ask`. The key is in `platform::secret`.
+    pub cloud: bool,
 }
 
 static CURRENT: Mutex<Settings> = Mutex::new(DEFAULT);
@@ -92,7 +95,7 @@ fn format(s: &Settings) -> String {
         out += &format!("hold={}|{}\n", HOTKEYS[b.key].name, b.lang);
     }
     out += &format!("microphone={}\nlive_text={}\n", s.mic.as_deref().unwrap_or(""), s.live as u8);
-    out += &format!("hands_free={}\nfillers={}\ncommands={}\n", s.hands_free as u8, s.fillers as u8, s.commands as u8);
+    out += &format!("hands_free={}\nfillers={}\ncommands={}\ncloud={}\n", s.hands_free as u8, s.fillers as u8, s.commands as u8, s.cloud as u8);
     if let Some(k) = s.undo_key {
         out += &format!("undo_key={}\n", HOTKEYS[k].name);
     }
@@ -142,6 +145,10 @@ fn parse(text: &str) -> Settings {
                 s.commands = value == "1";
                 continue;
             }
+            "cloud" => {
+                s.cloud = value == "1";
+                continue;
+            }
             "undo_key" => {
                 s.undo_key = HOTKEYS.iter().position(|h| h.name == value);
                 continue;
@@ -175,7 +182,7 @@ mod tests {
         for s in [
             Settings { binds: vec![bind(0, "en"), bind(1, "no-Bokmål"), bind(5, "zh-Hant")], ..DEFAULT },
             Settings { mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false, words: vec!["GitHub".into(), "a = b=c".into()], ..DEFAULT },
-            Settings { hands_free: true, undo_key: Some(3), fillers: true, commands: true, snippets: vec![r"sig = A,\nB".into()], rules: vec!["telegram = no-period".into()], ..DEFAULT },
+            Settings { hands_free: true, undo_key: Some(3), fillers: true, commands: true, snippets: vec![r"sig = A,\nB".into()], rules: vec!["telegram = no-period".into()], cloud: true, ..DEFAULT },
         ] {
             assert_eq!(parse(&format(&s)), s);
         }

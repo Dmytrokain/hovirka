@@ -1,6 +1,7 @@
 //! What happens to the recognized text before it's typed, step by step. Each step is off or empty until the user
 //! sets it up.
 
+pub mod ask;
 pub mod commands;
 pub mod fillers;
 pub mod rules;
@@ -15,6 +16,14 @@ pub enum Typed {
     Text(String),
     /// The user said to take back the last dictation.
     Undo,
+    /// To be rewritten by `cloud` as the user asked, and to go through `last` then.
+    Ask {
+        /// What to rewrite, without the request. The snippets aren't in it: they may hold what nobody said aloud.
+        said: String,
+        request: String,
+        /// What to type if that fails, and what undoing brings back.
+        original: String,
+    },
 }
 
 /// `app` is the program it will be typed into: see `platform::active_app`.
@@ -27,12 +36,22 @@ pub fn finish(text: &str, lang: &str, app: Option<&str>, s: &Settings) -> Typed 
     if s.commands && commands::is_undo(&t, lang) {
         return Typed::Undo;
     }
-    if s.commands {
-        t = commands::apply(&t, lang);
+    if let Some((said, request)) = ask::split(&t, lang).filter(|_| s.cloud) {
+        let said = own(said, lang, s);
+        return Typed::Ask { original: last(&said, app, s), said, request: request.to_string() };
     }
-    t = words::fix(&t, &s.words);
-    t = snippets::expand(&t, &s.snippets);
-    Typed::Text(rules::apply(&t, app, &s.rules))
+    Typed::Text(last(&own(&t, lang, s), app, s))
+}
+
+/// The spoken line breaks, and the user's own words.
+fn own(text: &str, lang: &str, s: &Settings) -> String {
+    let t = if s.commands { commands::apply(text, lang) } else { text.to_string() };
+    words::fix(&t, &s.words)
+}
+
+/// The last steps, for a rewritten text too.
+pub fn last(text: &str, app: Option<&str>, s: &Settings) -> String {
+    rules::apply(&snippets::expand(text, &s.snippets), app, &s.rules)
 }
 
 #[cfg(test)]

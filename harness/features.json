@@ -65,6 +65,51 @@
         {"text": "Нові налаштування видно у вікні", "manual": true},
         {"text": "Виправлення в панелі додає слово", "manual": true}
       ]
+    },
+    {
+      "id": "tone", "title": "Прохання до Claude", "wave": 3, "agent": "builder",
+      "files": ["src/text/ask.rs", "src/cloud.rs"],
+      "criteria": [
+        {"text": "Знаходить прохання в кінці диктування", "test": "accept::ask::finds_the_request_at_the_end"},
+        {"text": "Незалежно від розділових знаків", "test": "accept::ask::whatever_the_marks"},
+        {"text": "Досить назвати стиль: «Говірка, коротше»", "test": "accept::ask::a_style_alone_is_enough"},
+        {"text": "Розмова про Говірку нічого не надсилає", "test": "accept::ask::talking_about_the_app_asks_nothing"},
+        {"text": "Без тексту переписувати нічого", "test": "accept::ask::nothing_to_rewrite"},
+        {"text": "Прохання сімома мовами", "test": "accept::ask::knows_the_main_languages"},
+        {"text": "Працює, лише коли ввімкнено", "test": "accept::ask::only_when_switched_on"},
+        {"text": "Вміст шаблонів не надсилається", "test": "accept::ask::snippets_are_not_sent"},
+        {"text": "Надсилає лише текст і прохання", "test": "accept::cloud::sends_only_the_text_and_the_request"},
+        {"text": "Бере текст із відповіді", "test": "accept::cloud::takes_the_text_from_the_answer"},
+        {"text": "Обірвана відповідь не замінює текст", "test": "accept::cloud::an_unfinished_answer_is_a_failure"},
+        {"text": "Пояснює, що не так: ключ, гроші, сервер", "test": "accept::cloud::says_what_is_wrong"},
+        {"text": "Ключ і текст не стають параметрами curl", "test": "accept::cloud::keeps_curls_options_apart"}
+      ]
+    },
+    {
+      "id": "secret", "title": "Сховище ключа", "wave": 3, "agent": "builder",
+      "files": ["src/platform/windows/secret.rs", "src/platform/macos_secret.rs", "src/platform/linux/secret.rs"],
+      "criteria": [
+        {"text": "Windows зберігає, замінює й видаляє ключ", "test": "accept::secret::windows_keeps_a_secret"},
+        {"text": "macOS і Linux зберігають ключ", "manual": true}
+      ]
+    },
+    {
+      "id": "firefox", "title": "Переклад Firefox (проба)", "wave": 3, "agent": "builder",
+      "files": ["experiments/firefox/*"],
+      "criteria": [
+        {"text": "Звіт із замірами: швидкість, пам'ять, приклади, порада", "file": "experiments/firefox/REPORT.md"}
+      ]
+    },
+    {
+      "id": "join", "title": "Зміна тону в програмі", "wave": 4, "agent": "builder",
+      "files": ["src/undo.rs", "src/controller.rs", "src/recog.rs", "src/cli.rs", "src/settings_window.rs", "src/platform/macos_ui/*", "src/platform/macos_bridge.rs"],
+      "criteria": [
+        {"text": "Скасування повертає сказане", "test": "accept::rewritten::undo_brings_back_what_was_said"},
+        {"text": "Не повертає в інше вікно", "test": "accept::rewritten::never_into_another_window"},
+        {"text": "Ключ і перемикач видно в налаштуваннях", "manual": true},
+        {"text": "«Говірка, зроби дружнім» змінює тон", "manual": true},
+        {"text": "Без інтернету друкує сказане й пояснює", "manual": true}
+      ]
     }
   ]
 }

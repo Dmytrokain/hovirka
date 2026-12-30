@@ -48,6 +48,7 @@ fn finished(t: &str, lang: &str) -> String {
     match text::finish(t, lang, None, &settings::get()) {
         Typed::Text(t) => t,
         Typed::Undo => "(takes back the last text)".into(),
+        Typed::Ask { said, request, .. } => format!("{said}\n(asks to rewrite it: {request})"),
     }
 }
 
