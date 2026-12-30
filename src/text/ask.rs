@@ -25,11 +25,16 @@ const ASKING: &[Asking] = &[
         verbs: &[
             "зроби", "зробіть", "перепиши", "перепишіть", "скороти", "скоротіть", "переклади", "перекладіть", "напиши",
             "напишіть", "виправ", "виправте", "перефразуй", "перефразуйте", "сформулюй", "сформулюйте",
+            // "Зміни" alone also means "changes".
+            "зміни тон", "зміни стиль", "змініть тон", "змініть стиль", "поміняй тон", "поміняй стиль", "поміняйте тон",
+            "поміняйте стиль",
         ],
         styles: &[
             "коротше", "коротко", "стисліше", "дружньо", "дружніше", "приязно", "приязніше", "офіційно", "офіційніше",
             "по діловому", "діловіше", "ввічливо", "ввічливіше", "простіше", "англійською", "українською", "у стилі",
-            "в стилі", "у тоні", "в тоні",
+            "в стилі", "у тоні", "в тоні", "дружнім тоном", "приязним тоном", "офіційним тоном", "діловим тоном",
+            "ввічливим тоном", "у дружньому тоні", "в дружньому тоні", "у дружньому стилі", "в дружньому стилі",
+            "в офіційному тоні", "в офіційному стилі", "в діловому тоні", "в діловому стилі",
         ],
         distinct: true,
     },
@@ -37,10 +42,15 @@ const ASKING: &[Asking] = &[
         lang: "en",
         names: &["Hovirka", "Hovirca"],
         please: &["please"],
-        verbs: &["make", "rewrite", "rephrase", "shorten", "translate", "write", "fix"],
+        verbs: &[
+            "make", "rewrite", "rephrase", "shorten", "translate", "write", "fix", "change the tone", "change the style",
+            "change tone", "change its tone", "change this tone",
+        ],
         styles: &[
             "shorter", "friendlier", "friendly", "more friendly", "formal", "formally", "more formal", "politer",
             "more polite", "simpler", "casual", "more casual", "in english", "in the style", "in a style",
+            "in a friendly tone", "in a friendlier tone", "in a formal tone", "in a more formal tone", "in a polite tone",
+            "in a casual tone", "in a friendly style", "in a formal style", "in a casual style",
         ],
         distinct: false,
     },
@@ -51,11 +61,14 @@ const ASKING: &[Asking] = &[
         verbs: &[
             "сделай", "сделайте", "перепиши", "перепишите", "сократи", "сократите", "переведи", "переведите",
             "напиши", "напишите", "исправь", "исправьте", "перефразируй", "перефразируйте", "сформулируй",
-            "сформулируйте",
+            "сформулируйте", "измени тон", "измени стиль", "измените тон", "измените стиль", "поменяй тон", "поменяй стиль",
+            "поменяйте тон", "поменяйте стиль", "смени тон", "смени стиль", "смените тон", "смените стиль",
         ],
         styles: &[
             "короче", "покороче", "дружелюбно", "дружелюбнее", "официально", "официальнее", "вежливо", "вежливее",
-            "проще", "по английски", "на английском", "в стиле",
+            "проще", "по английски", "на английском", "в стиле", "дружелюбным тоном", "официальным тоном",
+            "деловым тоном", "вежливым тоном", "в дружелюбном тоне", "в дружелюбном стиле", "в официальном тоне",
+            "в официальном стиле", "в деловом стиле",
         ],
         distinct: true,
     },
@@ -65,9 +78,14 @@ const ASKING: &[Asking] = &[
         please: &["proszę"],
         verbs: &[
             "zrób", "zróbcie", "przepisz", "przepiszcie", "skróć", "skróćcie", "przetłumacz", "przetłumaczcie",
-            "napisz", "napiszcie", "popraw", "poprawcie", "sformułuj", "sformułujcie",
+            "napisz", "napiszcie", "popraw", "poprawcie", "sformułuj", "sformułujcie", "zmień ton", "zmień styl",
+            "zmieńcie ton", "zmieńcie styl",
         ],
-        styles: &["krócej", "przyjaźnie", "przyjaźniej", "oficjalnie", "formalnie", "uprzejmiej", "po angielsku", "w stylu"],
+        styles: &[
+            "krócej", "przyjaźnie", "przyjaźniej", "oficjalnie", "formalnie", "uprzejmiej", "po angielsku", "w stylu",
+            "przyjaznym tonem", "oficjalnym tonem", "uprzejmym tonem", "w przyjaznym tonie", "w oficjalnym tonie",
+            "w przyjaznym stylu", "w oficjalnym stylu",
+        ],
         distinct: true,
     },
     Asking {
@@ -77,9 +95,14 @@ const ASKING: &[Asking] = &[
         verbs: &[
             "mach", "mache", "machen sie", "schreib", "schreibe", "schreiben sie", "kürz", "kürze", "kürzen sie",
             "übersetz", "übersetze", "übersetzen sie", "formulier", "formuliere", "formulieren sie", "korrigier",
-            "korrigiere", "korrigieren sie",
+            "korrigiere", "korrigieren sie", "änder den ton", "ändere den ton", "ändern sie den ton", "änder den stil",
+            "ändere den stil", "ändern sie den stil",
         ],
-        styles: &["kürzer", "freundlicher", "förmlicher", "formeller", "höflicher", "einfacher", "auf englisch", "im stil"],
+        styles: &[
+            "kürzer", "freundlicher", "förmlicher", "formeller", "höflicher", "einfacher", "auf englisch", "im stil",
+            "in einem freundlichen ton", "in freundlichem ton", "im freundlichen ton", "in freundlichem stil",
+            "in einem förmlichen ton", "in förmlichem ton",
+        ],
         distinct: true,
     },
     Asking {
@@ -89,8 +112,13 @@ const ASKING: &[Asking] = &[
         verbs: &[
             "haz", "hazlo", "hazla", "haga", "hágalo", "reescribe", "reescríbelo", "reescriba", "acorta", "acórtalo",
             "acorte", "traduce", "tradúcelo", "traduzca", "escribe", "escríbelo", "escriba", "corrige", "corríjalo",
+            "cambia el tono", "cambia el estilo", "cámbiale el tono", "cambie el tono", "cambie el estilo",
+            "cámbiele el tono",
         ],
-        styles: &["más corto", "más breve", "más amable", "más amigable", "más formal", "en inglés", "al estilo", "en el estilo"],
+        styles: &[
+            "más corto", "más breve", "más amable", "más amigable", "más formal", "en inglés", "al estilo", "en el estilo",
+            "en tono amable", "en tono formal", "en un tono amable", "en un tono amistoso", "en un tono formal",
+        ],
         distinct: false,
     },
     Asking {
@@ -99,9 +127,13 @@ const ASKING: &[Asking] = &[
         please: &["s'il te plaît", "s'il vous plaît"],
         verbs: &[
             "fais", "faites", "rends", "rendez", "réécris", "réécrivez", "reformule", "reformulez", "raccourcis",
-            "raccourcissez", "traduis", "traduisez", "écris", "écrivez", "corrige", "corrigez",
+            "raccourcissez", "traduis", "traduisez", "écris", "écrivez", "corrige", "corrigez", "change le ton",
+            "change le style", "changez le ton", "changez le style",
         ],
-        styles: &["plus court", "plus amical", "plus formel", "plus poli", "en anglais", "dans le style"],
+        styles: &[
+            "plus court", "plus amical", "plus formel", "plus poli", "en anglais", "dans le style", "sur un ton amical",
+            "sur un ton formel", "sur un ton poli", "d'un ton amical", "avec un ton amical", "dans un style formel",
+        ],
         distinct: false,
     },
 ];
@@ -143,12 +175,13 @@ fn words(text: &str) -> Vec<(usize, usize, String)> {
     out
 }
 
-/// How many of the first `words` say one of the `phrases`.
+/// How many of the first `words` say one of the `phrases`: the longest of those that fit.
 fn begins(words: &[(usize, usize, String)], phrases: &[&str]) -> Option<usize> {
-    phrases.iter().find_map(|p| {
+    let said = phrases.iter().filter_map(|p| {
         let n = p.split(' ').count();
         (words.len() >= n && p.split(' ').zip(words).all(|(a, w)| a == w.2)).then_some(n)
-    })
+    });
+    said.max()
 }
 
 /// Marks that set words apart. Not the dash, which in some languages stands for "is".
@@ -184,10 +217,8 @@ pub fn split<'a>(text: &'a str, lang: &str) -> Option<(&'a str, &'a str)> {
             // "Говірка офіційно вийшла" tells about the app: without a mark, a style has to be all that's said.
             let alone = asked.len() == n || begins(&asked[n..], a.please) == Some(asked.len() - n);
             // And these are ways of saying "in short", not requests.
-            let idiom = asked.get(n).is_some_and(|w| {
-                matches!(w.2.as_str(), "кажучи" | "говоря")
-                    || matches!(asked[0].2.as_str(), "коротше" | "короче") && text[asked[0].1..].starts_with(mark)
-            });
+            let filler = matches!(asked[0].2.as_str(), "коротше" | "короче") && text[asked[0].1..].starts_with(mark);
+            let idiom = asked.get(n).is_some_and(|w| matches!(w.2.as_str(), "кажучи" | "говоря") || filler && !alone);
             (marked || alone) && !idiom
         } else {
             false
@@ -219,6 +250,35 @@ mod tests {
         ] {
             assert_eq!(split(t, lang), None, "{t}");
         }
+    }
+
+    #[test]
+    fn please_after_a_style_is_no_idiom() {
+        assert!(split("Звіт завтра. Говірка, коротше, будь ласка.", "uk").is_some());
+        assert!(split("Отчёт завтра. Говирка, короче, пожалуйста.", "ru").is_some());
+        assert_eq!(split("Отчёт завтра. Говирка, короче, это хорошая вещь.", "ru"), None);
+    }
+
+    #[test]
+    fn asking_to_change_the_tone() {
+        for (t, lang) in [
+            ("Звіт завтра. Говірка, зміни тон на дружній.", "uk"),
+            ("Звіт завтра. Говірка, змініть стиль на діловий.", "uk"),
+            ("Звіт завтра. Говірка, дружнім тоном.", "uk"),
+            ("The report is late. Hovirka, change the tone to friendly.", "en"),
+            ("The report is late. Hovirka, in a friendly tone.", "en"),
+            ("The report is late Hovirka in a friendly tone", "en"),
+            ("Отчёт завтра. Говирка, поменяйте тон на дружеский.", "ru"),
+            ("Raport jutro. Hovirka, zmień ton na przyjazny.", "pl"),
+            ("Der Bericht kommt morgen. Hovirka, ändern Sie den Ton.", "de"),
+            ("El informe llega mañana. Hovirka, cambia el tono.", "es"),
+            ("Le rapport arrive demain. Hovirka, changez le ton.", "fr"),
+        ] {
+            assert!(split(t, lang).is_some(), "{t}");
+        }
+        // "Зміни" are changes here, and "changes" is no imperative.
+        assert_eq!(split("Мені подобається. Говірка, зміни в новій версії чудові.", "uk"), None);
+        assert_eq!(split("I like it. Hovirka changes the tone of my texts.", "en"), None);
     }
 
     #[test]
