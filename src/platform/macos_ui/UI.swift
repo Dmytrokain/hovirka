@@ -55,6 +55,12 @@ struct AppState: Decodable, Equatable {
     let autostart: Bool
     let lastText: String
     let unused: Int
+    let handsFree: Bool
+    let commands: Bool
+    let fillers: Bool
+    let undoKey: Int
+    let snippets: String
+    let rules: String
 }
 
 struct Language: Decodable, Identifiable {
@@ -373,7 +379,7 @@ struct LanguageRow: View {
                 get: { bind.key },
                 set: { key in core.then { tad_set_key(bind.index, Int32(key)) } }
             )) {
-                ForEach(Array((core.state?.hotkeys ?? []).enumerated()), id: \.offset) { i, name in
+                ForEach(Array((core.state?.hotkeys ?? []).enumerated()).filter { $0.offset != core.state?.undoKey }, id: \.offset) { i, name in
                     Text(name).tag(i)
                 }
             }
@@ -437,6 +443,25 @@ struct PermissionButton: View {
         } else {
             Button(p.access == "notAsked" ? "Allow…" : "Open System Settings…") { tad_ask_permission(p.need) }
                 .buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+/// Whether every key already dictates or undoes.
+func noFreeKey(_ s: AppState?) -> Bool {
+    guard let s else { return false }
+    return s.binds.count + (s.undoKey >= 0 ? 1 : 0) >= s.hotkeys.count
+}
+
+/// A switch or a choice with a line or two on what it does.
+struct Explained<Content: View>: View {
+    let note: String
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            content
+            // As it is: no Markdown.
+            Text(verbatim: note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -690,7 +715,7 @@ struct SetupView: View {
                 }
             }
             Button("Add Language…") { adding = true }
-                .disabled((s?.binds.count ?? 0) >= (s?.hotkeys.count ?? 0))
+                .disabled(noFreeKey(s))
         }
         .sheet(isPresented: $adding) { LanguagePicker().environmentObject(core) }
     }
@@ -719,11 +744,55 @@ struct SetupView: View {
 
 // MARK: - Settings
 
+/// The switches for how dictation works, and the undo key.
+struct DictationSection: View {
+    @EnvironmentObject var core: Core
+
+    var body: some View {
+        let s = core.state
+        // A key that dictates can't undo.
+        let taken = Set(s?.binds.map(\.key) ?? [])
+        Section("Dictation") {
+            Explained(note: "Tap a language’s key twice quickly, then speak without holding it. Press it once more to finish.") {
+                Toggle("Hands-free", isOn: Binding(
+                    get: { s?.handsFree ?? false },
+                    set: { on in core.then { tad_set_hands_free(on) } }
+                ))
+            }
+            Explained(note: "Say “new line” or “new paragraph” with a short pause around it, or only “undo that”. Ukrainian, English, Russian, Polish, German, Spanish and French.") {
+                Toggle("Spoken commands", isOn: Binding(
+                    get: { s?.commands ?? false },
+                    set: { on in core.then { tad_set_commands(on) } }
+                ))
+            }
+            Explained(note: "Sounds of hesitation aren’t typed: “Um, yes” becomes “Yes”.") {
+                Toggle("Leave out “um”", isOn: Binding(
+                    get: { s?.fillers ?? false },
+                    set: { on in core.then { tad_set_fillers(on) } }
+                ))
+            }
+            Explained(note: "Press it to delete what was just dictated, if you haven’t typed or clicked since. Option, Command or Control acts when let go by itself.") {
+                Picker("Undo key", selection: Binding(
+                    get: { s?.undoKey ?? -1 },
+                    set: { key in core.then { tad_set_undo_key(Int32(key)) } }
+                )) {
+                    Text("None").tag(-1)
+                    ForEach(Array((s?.hotkeys ?? []).enumerated()).filter { !taken.contains($0.offset) }, id: \.offset) { i, name in
+                        Text(name).tag(i)
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct SettingsView: View {
     @EnvironmentObject var core: Core
     @State private var adding = false
     // As typed: the app leaves out empty lines, which would be in the way while typing.
     @State private var words = ""
+    @State private var snippets = ""
+    @State private var rules = ""
 
     var body: some View {
         let s = core.state
@@ -731,12 +800,14 @@ struct SettingsView: View {
             Section {
                 ForEach(s?.binds ?? []) { b in LanguageRow(bind: b) }
                 Button("Add Language…") { adding = true }
-                    .disabled((s?.binds.count ?? 0) >= (s?.hotkeys.count ?? 0))
+                    .disabled(noFreeKey(s))
             } header: {
                 Text("Languages")
             } footer: {
                 Text("Hold the key, speak, release. The words are typed at the cursor.").font(.caption).foregroundStyle(.secondary)
             }
+
+            DictationSection()
 
             Section {
                 TextEditor(text: $words)
@@ -747,6 +818,28 @@ struct SettingsView: View {
                 Text("Your Words")
             } footer: {
                 Text("Names and terms to listen for, one per line. Or how it sounds = how to write it, like: гітхаб = GitHub").font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section {
+                TextEditor(text: $snippets)
+                    .font(.body)
+                    .frame(height: 84)
+                    .onChange(of: snippets) { text in core.then { text.withCString { tad_set_snippets($0) } } }
+            } header: {
+                Text("Snippets")
+            } footer: {
+                Text(verbatim: "Say the phrase, and the longer text is typed. One per line; \\n starts a new line, like: my signature = Best regards,\\nOlena").font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section {
+                TextEditor(text: $rules)
+                    .font(.body)
+                    .frame(height: 84)
+                    .onChange(of: rules) { text in core.then { text.withCString { tad_set_rules($0) } } }
+            } header: {
+                Text("App Rules")
+            } footer: {
+                Text(verbatim: "How to type in one program, by its name, like: Telegram = no-period, lowercase. The rules are no-period (no full stop at the end), lowercase (no capital at the start) and no-breaks (spaces instead of line breaks).").font(.caption).foregroundStyle(.secondary)
             }
 
             Section("Options") {
@@ -810,6 +903,8 @@ struct SettingsView: View {
         .onAppear {
             core.loadMicrophones()
             words = core.state?.words ?? ""
+            snippets = core.state?.snippets ?? ""
+            rules = core.state?.rules ?? ""
         }
         .sheet(isPresented: $adding) { LanguagePicker().environmentObject(core) }
     }
