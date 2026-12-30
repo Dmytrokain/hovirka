@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui::{self, Align, Color32, ComboBox, CornerRadius, FontData, FontFamily, FontId, Frame, Layout, Margin, PopupCloseBehavior, Pos2, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextStyle, Theme, Ui, Vec2, pos2, vec2};
 
@@ -13,7 +13,7 @@ use crate::keys::{Bind, HOTKEYS};
 use crate::langs::{self, Model};
 use crate::platform::{Access, Permission, SETTINGS_TITLE};
 use crate::settings::{self, Settings};
-use crate::{audio, models, platform, words};
+use crate::{audio, learn, models, platform, words};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -47,6 +47,17 @@ pub fn run(mode: Mode) -> Result<(), String> {
 const ICON: &[u8] = include_bytes!("../res/icon.png");
 /// The box for the user's own words.
 const WORDS: &str = "own words";
+/// The box in the panel for correcting the last text.
+const LAST: &str = "last text";
+const SNIPPETS_EXAMPLE: &str = "my signature = Best regards,\\nOlena";
+/// Programs go by another name on each system.
+const RULES_EXAMPLE: &str = if cfg!(windows) {
+    "telegram = no-period, lowercase"
+} else if cfg!(target_os = "macos") {
+    "Telegram = no-period, lowercase"
+} else {
+    "TelegramDesktop = no-period, lowercase"
+};
 const PANEL_WIDTH: f32 = 340.0;
 const CHECK_EVERY: Duration = Duration::from_secs(1);
 
@@ -303,6 +314,35 @@ fn keycap(ui: &mut Ui, name: &str) {
     ui.painter().galley(r.center() - galley.size() / 2.0, galley, c.text);
 }
 
+/// A switch with a line or two on what it does.
+fn option_row(ui: &mut Ui, on: &mut bool, title: &str, note: &str) {
+    switch_row(ui, on, title);
+    note_below(ui, note);
+}
+
+/// The explanation under a row's title.
+fn note_below(ui: &mut Ui, note: &str) {
+    let c = colors(ui).quiet;
+    ui.add(egui::Label::new(RichText::new(note).size(12.5).color(c)).wrap());
+    ui.add_space(10.0);
+}
+
+/// A box for a list with one entry in each line. True if it was changed.
+fn list_box(ui: &mut Ui, id: &str, text: &mut String, hint: &str) -> bool {
+    card(ui, |ui| {
+        ui.add_space(6.0);
+        let edit = egui::TextEdit::multiline(text).id(egui::Id::unique(id)).desired_rows(3).desired_width(f32::INFINITY).hint_text(hint);
+        let changed = ScrollArea::vertical().id_salt(id).max_height(120.0).show(ui, |ui| ui.add(edit)).inner.changed();
+        ui.add_space(6.0);
+        changed
+    })
+}
+
+/// The first key that neither a language nor undoing has.
+fn free_key(s: &Settings) -> Option<usize> {
+    (0..HOTKEYS.len()).find(|&k| s.undo_key != Some(k) && s.binds.iter().all(|b| b.key != k))
+}
+
 // ---- Downloads ----
 
 #[derive(Default)]
@@ -319,6 +359,11 @@ struct Window {
     search: String,
     /// The user's own words as typed, one in each line.
     words: String,
+    /// The same for the snippets and the rules.
+    snippets: String,
+    rules: String,
+    /// When the settings file that `s` comes from was written.
+    saved: Option<SystemTime>,
     autostart: bool,
     downloads: HashMap<&'static str, Arc<Download>>,
     problem: Option<String>,
@@ -330,6 +375,11 @@ struct Window {
     /// The panel: the last text and whether dictation is paused, from the running app.
     last: String,
     paused: bool,
+    /// The panel: the last text as the user corrects it, and the entries that suggests.
+    corrected: String,
+    suggested: Vec<String>,
+    /// The panel's height on screen.
+    height: f32,
     frames: u32,
     was_focused: bool,
 }
@@ -338,13 +388,18 @@ impl Window {
     fn new(mode: Mode) -> Window {
         let permissions = platform::permissions();
         let step = if permissions.iter().all(|p| p.access == Access::Granted) { 1 } else { 0 };
+        let last = std::env::var("HOVIRKA_LAST_TEXT").unwrap_or_default();
+        let s = settings::get();
         Window {
             mode,
-            s: settings::get(),
+            words: s.words.join("\n"),
+            snippets: s.snippets.join("\n"),
+            rules: s.rules.join("\n"),
+            s,
+            saved: None,
             mics: if mode == Mode::Panel { Vec::new() } else { audio::microphones() },
             langs: langs::all(),
             search: String::new(),
-            words: settings::get().words.join("\n"),
             autostart: platform::autostart(),
             downloads: HashMap::new(),
             problem: None,
@@ -352,11 +407,38 @@ impl Window {
             checked: Instant::now(),
             step,
             try_text: String::new(),
-            last: std::env::var("HOVIRKA_LAST_TEXT").unwrap_or_default(),
+            corrected: last.clone(),
+            last,
+            suggested: Vec::new(),
+            height: 0.0,
             paused: std::env::var_os("HOVIRKA_PAUSED").is_some(),
             frames: 0,
             was_focused: false,
         }
+    }
+
+    /// Takes in what was saved elsewhere meanwhile, so that saving from here doesn't undo it.
+    fn reread(&mut self) {
+        let saved = std::fs::metadata(settings::path()).and_then(|m| m.modified()).ok();
+        if saved.is_none() || saved == self.saved {
+            return;
+        }
+        let was = settings::get();
+        if !settings::load() {
+            return settings::use_for_now(was); // it couldn't be read just now
+        }
+        self.saved = saved;
+        self.take(settings::get());
+    }
+
+    fn take(&mut self, s: Settings) {
+        // A box keeps what is typed, with its empty lines, unless the list really changed.
+        for (text, list) in [(&mut self.words, &s.words), (&mut self.snippets, &s.snippets), (&mut self.rules, &s.rules)] {
+            if words::lines(text) != *list {
+                *text = list.join("\n");
+            }
+        }
+        self.s = s;
     }
 
     fn wanted(&self) -> Vec<Option<&'static Model>> {
@@ -449,7 +531,8 @@ impl Window {
         ComboBox::from_id_salt(("key", row)).width(140.0).selected_text(HOTKEYS[key].name).show_ui(ui, |ui| {
             compact(ui);
             for (i, h) in HOTKEYS.iter().enumerate() {
-                ui.selectable_value(&mut key, i, h.name);
+                // The undo key can't also dictate.
+                ui.add_enabled_ui(self.s.undo_key != Some(i), |ui| ui.selectable_value(&mut key, i, h.name));
             }
         });
         // One key can't mean two languages: they swap.
@@ -491,7 +574,7 @@ impl Window {
     }
 
     fn add_button(&mut self, ui: &mut Ui) {
-        let free = (0..HOTKEYS.len()).find(|k| self.s.binds.iter().all(|b| b.key != *k));
+        let free = free_key(&self.s);
         let c = colors(ui);
         let text = RichText::new("+  Add a language").color(if ui.visuals().dark_mode { Color32::from_rgb(0x99, 0xEB, 0xFF) } else { ACCENT });
         let button = ui.add_enabled(free.is_some(), egui::Button::new(text).frame(false));
@@ -530,6 +613,25 @@ impl Window {
         });
     }
 
+    fn undo_box(&mut self, ui: &mut Ui) {
+        const NONE: &str = "None";
+        let name = self.s.undo_key.map_or(NONE, |k| HOTKEYS[k].name);
+        row(ui, |ui| {
+            ui.label("Undo key");
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ComboBox::from_id_salt("undo key").width(140.0).selected_text(name).show_ui(ui, |ui| {
+                    compact(ui);
+                    ui.selectable_value(&mut self.s.undo_key, None, NONE);
+                    for (i, h) in HOTKEYS.iter().enumerate() {
+                        let taken = self.s.binds.iter().any(|b| b.key == i);
+                        ui.add_enabled_ui(!taken, |ui| ui.selectable_value(&mut self.s.undo_key, Some(i), h.name));
+                    }
+                });
+            });
+        });
+        note_below(ui, "Press it to delete what was just dictated, if you haven't typed or clicked since. A Ctrl or Alt key acts when let go by itself.");
+    }
+
     fn permission_rows(&mut self, ui: &mut Ui) {
         let c = colors(ui);
         card(ui, |ui| {
@@ -564,16 +666,38 @@ impl Window {
         self.languages(ui);
         caption(ui, "Hold the key, speak, release. The words are typed at the cursor.");
 
-        section(ui, "Your words");
+        section(ui, "Dictation");
         card(ui, |ui| {
-            ui.add_space(6.0);
-            let edit = egui::TextEdit::multiline(&mut self.words).id(egui::Id::unique(WORDS)).desired_rows(3).desired_width(f32::INFINITY).hint_text("GitHub\nгітхаб = GitHub");
-            if ScrollArea::vertical().id_salt("words").max_height(120.0).show(ui, |ui| ui.add(edit)).inner.changed() {
-                self.s.words = words::lines(&self.words);
-            }
-            ui.add_space(6.0);
+            option_row(ui, &mut self.s.hands_free, "Hands-free", "Tap a language's key twice quickly, then speak without holding it. Press it once more to finish.");
+            line(ui);
+            option_row(ui, &mut self.s.commands, "Spoken commands", "Say \"new line\" or \"new paragraph\" with a short pause around it, or only \"undo that\". Ukrainian, English, Russian, Polish, German, Spanish and French.");
+            line(ui);
+            option_row(ui, &mut self.s.fillers, "Leave out \"um\"", "Sounds of hesitation aren't typed: \"Um, yes\" becomes \"Yes\".");
+            line(ui);
+            self.undo_box(ui);
         });
+
+        section(ui, "Your words");
+        if list_box(ui, WORDS, &mut self.words, "GitHub\nгітхаб = GitHub") {
+            self.s.words = words::lines(&self.words);
+        }
         caption(ui, "Names and terms to listen for, one per line. Or how it sounds = how to write it.");
+
+        section(ui, "Snippets");
+        if list_box(ui, "snippets", &mut self.snippets, SNIPPETS_EXAMPLE) {
+            self.s.snippets = words::lines(&self.snippets);
+        }
+        caption(ui, "Say the phrase to type the longer text. One per line; \\n starts a new line:");
+        caption(ui, SNIPPETS_EXAMPLE);
+
+        section(ui, "App rules");
+        if list_box(ui, "rules", &mut self.rules, RULES_EXAMPLE) {
+            self.s.rules = words::lines(&self.rules);
+        }
+        caption(ui, "How to type in one program, one per line:");
+        caption(ui, RULES_EXAMPLE);
+        caption(ui, "no-period: no full stop at the end. lowercase: no capital at the start.");
+        caption(ui, "no-breaks: spaces instead of line breaks.");
 
         section(ui, "Options");
         card(ui, |ui| {
@@ -765,13 +889,25 @@ impl Window {
                     ui.label(RichText::new("LAST TEXT").size(11.0).family(bold()).color(c.quiet));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui.small_button("Copy").clicked() {
-                            ui.ctx().copy_text(self.last.clone());
+                            ui.ctx().copy_text(self.corrected.clone());
                         }
                     });
                 });
-                let shown: String = self.last.chars().take(240).collect();
-                ui.label(shown);
+                let edit = egui::TextEdit::multiline(&mut self.corrected).id(egui::Id::unique(LAST)).desired_rows(1).desired_width(f32::INFINITY);
+                if ScrollArea::vertical().id_salt(LAST).max_height(100.0).show(ui, |ui| ui.add(edit)).inner.changed() {
+                    self.suggested = learn::suggest(&self.last, &self.corrected);
+                }
+                if self.suggested.is_empty() {
+                    quiet(ui, "Correct a word here, and it can be remembered.");
+                }
+                // More would push the panel off the screen.
+                for entry in self.suggested.iter().take(3).cloned().collect::<Vec<_>>() {
+                    self.remember(ui, entry);
+                }
             });
+        }
+        if let Some(p) = &self.problem {
+            ui.colored_label(c.bad, p);
         }
         ui.add_space(4.0);
         line(ui);
@@ -792,14 +928,41 @@ impl Window {
         }
     }
 
+    /// An entry learnt from the correction, and buttons to add it. Nothing is added without a click.
+    fn remember(&mut self, ui: &mut Ui, entry: String) {
+        ui.add(egui::Label::new(format!("Remember: {entry}")).wrap());
+        let known = self.s.words.contains(&entry);
+        let mut cases = learn::forms(&entry);
+        cases.retain(|e| !self.s.words.contains(e));
+        ui.horizontal(|ui| {
+            if known {
+                quiet(ui, "In your words");
+            } else if ui.button("Remember").clicked() {
+                self.add_words(vec![entry]);
+            }
+            if !cases.is_empty() && ui.button("Add other cases").on_hover_text(cases.join("\n")).clicked() {
+                self.add_words(cases);
+            }
+        });
+    }
+
+    fn add_words(&mut self, entries: Vec<String>) {
+        self.s.words.extend(entries);
+        self.words = self.s.words.join("\n");
+    }
+
     /// The panel sits above the tray, at the bottom right, and goes away when it loses focus.
     fn place_panel(&mut self, ctx: &egui::Context, height: f32) {
         let (monitor, focused) = ctx.input(|i| (i.viewport().monitor_size, i.viewport().focused));
-        if self.frames == 2 {
+        // Sized once its contents are known, and again when a suggestion appears.
+        if self.frames == 2 || self.frames > 2 && (height - self.height).abs() > 0.5 {
+            self.height = height;
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(PANEL_WIDTH, height)));
             if let Some(m) = monitor {
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(Pos2::new(m.x - PANEL_WIDTH - 12.0, m.y - height - 60.0)));
             }
+        }
+        if self.frames == 2 {
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
         match focused {
@@ -812,6 +975,7 @@ impl Window {
 
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        self.reread(); // before anything can change them
         let before = self.s.clone();
         self.frames += 1;
         // The user gives permissions in the system's settings, and the running app may change things.
@@ -865,5 +1029,44 @@ mod tests {
         }
         assert_eq!(w.words, "Hovirka\n\nгітхаб = GitHub"); // the empty line stays while typing
         assert_eq!(w.s.words, ["Hovirka", "гітхаб = GitHub"]);
+    }
+
+    #[test]
+    fn a_word_added_elsewhere_stays() {
+        let mut w = Window::new(Mode::Panel);
+        w.words = "Hovirka\n".into();
+        let mut s = w.s.clone();
+        s.words = vec!["Hovirka".into()];
+        w.take(s.clone());
+        assert_eq!(w.words, "Hovirka\n"); // the line being started is kept
+        s.words.push("GitHub".into());
+        w.take(s);
+        assert_eq!(w.words, "Hovirka\nGitHub");
+    }
+
+    #[test]
+    fn a_correction_in_the_panel_suggests_words() {
+        let ctx = egui::Context::default();
+        style(&ctx);
+        let mut w = Window::new(Mode::Panel);
+        (w.last, w.corrected) = ("Залий на гітхаб\nсьогодні".into(), "Залий на \nсьогодні".into());
+        // As if the word were typed where one was taken out.
+        let key = |key, pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
+        let mut events = vec![key(egui::Key::Home, true)];
+        events.extend(std::iter::repeat_n(key(egui::Key::ArrowUp, true), 2));
+        events.extend([key(egui::Key::End, true), egui::Event::Text("GitHub".into())]);
+        for events in [vec![], events] {
+            ctx.memory_mut(|m| m.request_focus(egui::Id::unique(LAST)));
+            _ = ctx.run_ui(egui::RawInput { events, focused: true, ..Default::default() }, |ui| w.panel(ui));
+        }
+        assert_eq!(w.corrected, "Залий на GitHub\nсьогодні");
+        assert_eq!(w.suggested, ["гітхаб = GitHub"]);
+        assert!(w.s.words.is_empty()); // nothing without a click
+    }
+
+    #[test]
+    fn the_undo_key_is_not_given_to_a_language() {
+        let s = Settings { binds: vec![Bind { key: 0, lang: "en".into() }], undo_key: Some(1), ..settings::get() };
+        assert_eq!(free_key(&s), Some(2));
     }
 }
