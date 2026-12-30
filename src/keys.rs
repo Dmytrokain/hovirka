@@ -150,6 +150,11 @@ impl Keys {
         self.state == State::Locked
     }
 
+    /// Whether a modifier is down that will take back the last text when let go.
+    pub fn undo_modifier_down(&self) -> bool {
+        self.undo_down.is_some() && self.undo_key.is_some_and(|k| HOTKEYS[k].modifier)
+    }
+
     /// Ends such a dictation without a key press. Returns whether there was one.
     pub fn unlock(&mut self) -> bool {
         let was = self.locked();
@@ -308,7 +313,9 @@ mod tests {
         k.binds.truncate(1);
         k.undo_key = Some(1);
         assert_eq!(k.event(b, true), (Action::None, false));
+        assert!(k.undo_modifier_down()); // Alt has to be masked now, not once it's let go
         assert_eq!(k.event(b, false), (Action::Undo, false));
+        assert!(!k.undo_modifier_down());
         k.event(b, true);
         k.event(OTHER, true);
         assert_eq!(k.event(b, false), (Action::None, false));

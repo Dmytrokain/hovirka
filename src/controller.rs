@@ -34,6 +34,8 @@ enum Msg {
     Key(Action, Instant),
     /// Two taps: dictation goes on with no key held.
     Locked,
+    /// The undo key is a modifier and went down.
+    UndoModifier,
     Outcome(Outcome),
     /// Something to tell when nobody is dictating.
     Notice(String),
@@ -111,7 +113,8 @@ fn type_text(mut t: String, lang: &str) {
 /// Takes back the last text, if nothing else has happened since.
 fn undo() {
     let _sending = SENDING.lock().unwrap();
-    let n = UNDO.lock().unwrap().take(platform::focus());
+    let focus = platform::focus(); // before the lock, which the keyboard hook waits for
+    let n = UNDO.lock().unwrap().take(focus);
     if n > 0 {
         platform::backspace(n);
     }
@@ -150,10 +153,13 @@ pub fn key_event(code: u32, down: bool) -> bool {
         }
         return false;
     }
-    let was_locked = keys.locked();
+    let (was_locked, was_undoing) = (keys.locked(), keys.undo_modifier_down());
     let (action, hide) = keys.event(code, down);
     if keys.locked() && !was_locked {
         send(Msg::Locked);
+    }
+    if keys.undo_modifier_down() && !was_undoing {
+        send(Msg::UndoModifier);
     }
     // A hotkey doesn't move the cursor, unless it's pressed as part of a shortcut.
     if down && (action == Action::Cancel || !keys.is_hotkey(code)) {
@@ -347,6 +353,8 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 // With two taps in use, a tap mustn't show anything: what's beside the wave is read only on appearing.
                 label.show_after = if settings::get().hands_free { keys::TAP } else { SHOW_AFTER };
             }
+            // Now, while it's down: once let go, the menu would be open and would get the Backspaces.
+            Ok(Msg::UndoModifier) => platform::hotkey_pressed(),
             Ok(Msg::Locked) => {
                 if let Some((lang, _)) = &label.listening {
                     label::tags(&tag(lang), &format!("{} to stop", key_tag(lang)));
@@ -354,6 +362,8 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
             }
             Ok(Msg::Key(Action::Stop, at)) => {
                 _ = audio.send(Cmd::Stop(at));
+                // A locked recording ends as the key goes down, and Alt let go alone would open a menu.
+                platform::hotkey_pressed();
                 label.listening = None;
                 if !label.visible {
                     label.hide();
