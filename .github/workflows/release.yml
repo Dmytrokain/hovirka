@@ -80,7 +80,8 @@ jobs:
   macos:
     needs: version
     if: needs.version.outputs.new == 'true'
-    runs-on: macos-latest
+    # Intel: the queue for the Apple silicon ones (macos-latest) can be too long. The app is built for both.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
@@ -113,7 +114,8 @@ jobs:
   # them could take the keys.
   publish:
     needs: [version, windows, linux, macos, models]
-    runs-on: macos-latest
+    # Intel: the queue for the Apple silicon ones (macos-latest) can be too long. The app is built for both.
+    runs-on: macos-15-intel
     permissions:
       contents: write
     steps:
