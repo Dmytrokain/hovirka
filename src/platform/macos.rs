@@ -1,4 +1,4 @@
-//! macOS: an event tap for the keys, `CGEvent` for typing, and AppKit for the label.
+//! macOS: an event tap for the keys and clicks, `CGEvent` for typing, and AppKit for the label.
 //! The menu bar icon, its panel, the setup and the settings are native SwiftUI windows in `macos_ui`, which `macos_bridge` serves.
 //! Seeing the keys and typing need the Accessibility permission, which the user gives in System Settings,
 //! and hearing needs the microphone's. The settings window asks for both, and opens whenever one is missing.
@@ -13,12 +13,12 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use dispatch2::DispatchQueue;
-use objc2::rc::Retained;
+use objc2::rc::{Retained, autoreleasepool};
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
 use objc2_application_services::{AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt};
 use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaTypeAudio};
-use objc2_core_foundation::{CFBoolean, CFData, CFDictionary, CFMachPort, CFRetained, CFRunLoop, kCFRunLoopCommonModes};
+use objc2_core_foundation::{CFBoolean, CFData, CFDictionary, CFMachPort, CFNumber, CFRetained, CFRunLoop, CFString, CFType, kCFRunLoopCommonModes};
 use objc2_core_graphics::*;
 use objc2_quartz_core::CATransaction;
 use objc2_foundation::{NSLocale, NSPoint, NSRect, NSSize};
@@ -146,7 +146,9 @@ fn listen() -> bool {
     if !trusted(false) {
         return false;
     }
-    let mask = [CGEventType::KeyDown, CGEventType::KeyUp, CGEventType::FlagsChanged].iter().fold(0, |m, t| m | 1u64 << t.0);
+    let keys = [CGEventType::KeyDown, CGEventType::KeyUp, CGEventType::FlagsChanged];
+    let clicks = [CGEventType::LeftMouseDown, CGEventType::RightMouseDown, CGEventType::OtherMouseDown];
+    let mask = keys.iter().chain(&clicks).fold(0, |m, t| m | 1u64 << t.0);
     unsafe {
         let tap = CGEvent::tap_create(CGEventTapLocation::SessionEventTap, CGEventTapPlacement::HeadInsertEventTap, CGEventTapOptions::Default, mask, Some(on_event), null_mut());
         let Some(tap) = tap else { return false };
@@ -168,13 +170,17 @@ fn modifier_bit(code: u32) -> Option<u64> {
     }
 }
 
-/// Sees every key press. Only the hotkeys matter; nothing is stored. Must return fast.
+/// Sees every key press and click. Of the keys only the hotkeys matter; nothing is stored. Must return fast.
 unsafe extern "C-unwind" fn on_event(_: CGEventTapProxy, kind: CGEventType, event: NonNull<CGEvent>, _: *mut c_void) -> *mut CGEvent {
     let pass = event.as_ptr();
     if kind == CGEventType::TapDisabledByTimeout || kind == CGEventType::TapDisabledByUserInput {
         if let Some(tap) = unsafe { TAP.load(Relaxed).as_ref() } {
             CGEvent::tap_enable(tap, true);
         }
+        return pass;
+    }
+    if matches!(kind, CGEventType::LeftMouseDown | CGEventType::RightMouseDown | CGEventType::OtherMouseDown) {
+        controller::clicked();
         return pass;
     }
     let e = Some(unsafe { event.as_ref() });
@@ -210,24 +216,98 @@ pub fn is_down(code: u32) -> Option<bool> {
     })
 }
 
+// ---- The program in front ----
+
+fn front() -> Option<Retained<NSRunningApplication>> {
+    NSWorkspace::sharedWorkspace().frontmostApplication()
+}
+
+pub fn active_app() -> Option<String> {
+    // Threads of our own have nothing else that frees what AppKit leaves behind.
+    autoreleasepool(|_| front()?.localizedName().map(|n| n.to_string()))
+}
+
+/// The number of the front window, or of the process if it has none.
+pub fn focus() -> Option<u64> {
+    autoreleasepool(|_| {
+        let pid = front()?.processIdentifier();
+        Some(window_of(pid).unwrap_or(pid as u64))
+    })
+}
+
+/// The process's front window. The list of windows needs no permission; only their names would.
+fn window_of(pid: i32) -> Option<u64> {
+    let option = CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
+    let list = CGWindowListCopyWindowInfo(option, kCGNullWindowID)?;
+    // Dictionaries that describe the windows, the front one first.
+    let windows = unsafe { list.cast_unchecked::<CFDictionary<CFString, CFType>>() };
+    let (owner, layer, number) = unsafe { (kCGWindowOwnerPID, kCGWindowLayer, kCGWindowNumber) };
+    windows.iter().find_map(|w| {
+        let get = |key: &CFString| -> Option<i64> { w.get(key)?.downcast_ref::<CFNumber>()?.as_i64() };
+        // Layer 0 has the ordinary windows, not menus and the like.
+        (get(owner) == Some(pid as i64) && get(layer) == Some(0)).then(|| get(number))?.map(|n| n as u64)
+    })
+}
+
 // ---- Typing ----
 
-pub fn type_text(text: &str) {
-    // With Command or Control still down, letters would act as shortcuts.
+const RETURN: u16 = 36;
+const BACKSPACE: u16 = 51;
+const SHIFT: u16 = 56;
+
+/// With Command or Control still down, letters would act as shortcuts, and Backspace would take whole words.
+fn wait_for_modifiers() {
     let held = CGEventFlags::MaskCommand | CGEventFlags::MaskControl | CGEventFlags::MaskAlternate | CGEventFlags::MaskShift;
     while CGEventSource::flags_state(CGEventSourceStateID::CombinedSessionState).intersects(held) {
         std::thread::sleep(Duration::from_millis(10));
     }
-    // An event holds at most 20 UTF-16 units; characters must not be split.
-    let mut part: Vec<u16> = Vec::new();
-    for c in text.chars() {
-        if part.len() + c.len_utf16() > 20 {
-            type_part(&part);
-            part.clear();
+}
+
+fn pause() {
+    std::thread::sleep(Duration::from_millis(8)); // some programs drop text that comes all at once
+}
+
+/// A real key's press or release, marked as ours.
+fn press(code: u16, down: bool, flags: CGEventFlags) {
+    let e = CGEvent::new_keyboard_event(None, code, down);
+    let e = e.as_deref();
+    CGEvent::set_flags(e, flags);
+    CGEvent::set_integer_value_field(e, CGEventField::EventSourceUserData, MAGIC);
+    CGEvent::post(CGEventTapLocation::HIDEventTap, e);
+}
+
+pub fn type_text(text: &str) {
+    wait_for_modifiers();
+    for (i, line) in text.replace("\r\n", "\n").split(['\n', '\r']).enumerate() {
+        // Enter alone could send a half-finished chat message.
+        if i > 0 {
+            press(SHIFT, true, CGEventFlags::MaskShift);
+            press(RETURN, true, CGEventFlags::MaskShift);
+            press(RETURN, false, CGEventFlags::MaskShift);
+            press(SHIFT, false, CGEventFlags(0));
+            pause();
         }
-        part.extend_from_slice(c.encode_utf16(&mut [0; 2]));
+        // An event holds at most 20 UTF-16 units; characters must not be split.
+        let mut part: Vec<u16> = Vec::new();
+        for c in line.chars() {
+            if part.len() + c.len_utf16() > 20 {
+                type_part(&part);
+                part.clear();
+            }
+            part.extend_from_slice(c.encode_utf16(&mut [0; 2]));
+        }
+        type_part(&part);
     }
-    type_part(&part);
+}
+
+/// Presses Backspace that many times.
+pub fn backspace(characters: usize) {
+    wait_for_modifiers();
+    for _ in 0..characters {
+        press(BACKSPACE, true, CGEventFlags(0));
+        press(BACKSPACE, false, CGEventFlags(0));
+        pause();
+    }
 }
 
 fn type_part(units: &[u16]) {
@@ -242,7 +322,7 @@ fn type_part(units: &[u16]) {
         CGEvent::set_integer_value_field(e, CGEventField::EventSourceUserData, MAGIC);
         CGEvent::post(CGEventTapLocation::HIDEventTap, e);
     }
-    std::thread::sleep(Duration::from_millis(8)); // some programs drop text that comes all at once
+    pause();
 }
 
 // ---- Label ----
