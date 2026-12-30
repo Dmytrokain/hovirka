@@ -1,9 +1,13 @@
 //! What differs between systems. Each one provides the same functions:
 //!
-//! - `run`: the app itself. Starts `controller`, reports keys to it, shows the tray icon, and returns on quitting.
+//! - `run`: the app itself. Starts `controller`, reports keys and mouse clicks to it, shows the tray icon, and
+//!   returns on quitting.
 //! - `quit_running`: closes the running app and waits for it.
-//! - `type_text`: types into the focused program. `backspace`: deletes characters there.
-//! - `active_app`: the focused program's name. `focus`: a number for its window. None if the system can't tell. `is_down`: whether a hotkey is down, if the system can tell.
+//! - `type_text`: types into the focused program; a line break is Shift+Enter, so that a chat doesn't send the
+//!   message. `backspace`: presses Backspace that many times there. Neither press reaches `controller` as the user's.
+//! - `active_app`: the focused program's name. `focus`: a number for its window. None if the system can't tell.
+//!   Windows also has `app_of`, the name of the program with a process id.
+//! - `is_down`: whether a hotkey is down, if the system can tell.
 //! - `hotkeys_changed`: other hotkeys were chosen.
 //! - `hotkey_pressed`: called at the start of a dictation, for anything the system needs then.
 //! - `label`: the `label::Screen` that puts the label on screen. Called on the label's thread.
@@ -81,23 +85,6 @@ pub enum Tell {
 /// Only Windows has the panel.
 #[cfg(not(windows))]
 pub fn tell_running(_: Tell) {}
-
-// TODO(1.1): these three belong to each system.
-pub fn backspace(_characters: usize) {}
-
-pub fn active_app() -> Option<String> {
-    None
-}
-
-pub fn focus() -> Option<u64> {
-    None
-}
-
-/// The program with this process id: its file's name, without the folder and ".exe". TODO(1.1)
-#[cfg(all(windows, test))]
-pub fn app_of(_pid: u32) -> Option<String> {
-    None
-}
 
 #[cfg(target_os = "macos")]
 pub fn all_permitted() -> bool {

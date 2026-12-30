@@ -18,12 +18,13 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+use windows_sys::Win32::UI::Input::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::{APP, SETTINGS_TITLE};
 use crate::controller;
 use tray::Choice;
-pub use typing::{mask_alt as hotkey_pressed, type_text};
+pub use typing::{backspace, mask_alt as hotkey_pressed, type_text};
 use win::w;
 
 const CLASS: &str = "hovirka";
@@ -70,6 +71,7 @@ pub fn run(first_run: bool) -> Result<(), String> {
         if hook.is_null() {
             return Err("Could not listen for the hotkeys.".into());
         }
+        watch_mouse(hwnd);
         tray::add(hwnd);
         update::start(hwnd);
         if first_run {
@@ -106,9 +108,33 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
     }
 }
 
+/// Asks for the mouse's buttons as `WM_INPUT`, wherever the focus is. A mouse hook would slow the mouse down.
+fn watch_mouse(hwnd: HWND) {
+    // The mouse, among the generic desktop devices.
+    let mouse = RAWINPUTDEVICE { usUsagePage: 1, usUsage: 2, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd };
+    unsafe { RegisterRawInputDevices(&mouse, 1, size_of::<RAWINPUTDEVICE>() as u32) };
+}
+
+/// Whether this input is a button going down; movement and the wheel don't count.
+fn is_click(input: HRAWINPUT) -> bool {
+    const DOWN: u32 = RI_MOUSE_BUTTON_1_DOWN | RI_MOUSE_BUTTON_2_DOWN | RI_MOUSE_BUTTON_3_DOWN | RI_MOUSE_BUTTON_4_DOWN | RI_MOUSE_BUTTON_5_DOWN;
+    unsafe {
+        let mut raw: RAWINPUT = std::mem::zeroed();
+        let mut size = size_of::<RAWINPUT>() as u32;
+        let n = GetRawInputData(input, RID_INPUT, (&mut raw as *mut RAWINPUT).cast(), &mut size, size_of::<RAWINPUTHEADER>() as u32);
+        n != u32::MAX && raw.header.dwType == RIM_TYPEMOUSE && raw.data.mouse.Anonymous.Anonymous.usButtonFlags as u32 & DOWN != 0
+    }
+}
+
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     unsafe {
         match msg {
+            WM_INPUT => {
+                if is_click(lp as HRAWINPUT) {
+                    controller::clicked();
+                }
+                return DefWindowProcW(hwnd, msg, wp, lp); // it frees the input
+            }
             WM_SETTINGS => controller::open_settings(),
             WM_SETUP => controller::open_setup(),
             WM_PAUSE => {
@@ -143,6 +169,36 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         }
         0
     }
+}
+
+/// The program with this process id: its file's name, without the folder and ".exe".
+pub fn app_of(pid: u32) -> Option<String> {
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return None;
+        }
+        let mut path = [0u16; 1024];
+        let mut len = path.len() as u32;
+        let ok = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, path.as_mut_ptr(), &mut len);
+        CloseHandle(process);
+        if ok == 0 {
+            return None;
+        }
+        let path = PathBuf::from(String::from_utf16_lossy(&path[..len as usize]));
+        path.file_stem().map(|s| s.to_string_lossy().into_owned())
+    }
+}
+
+pub fn active_app() -> Option<String> {
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
+    app_of(pid)
+}
+
+pub fn focus() -> Option<u64> {
+    let hwnd = unsafe { GetForegroundWindow() };
+    (!hwnd.is_null()).then_some(hwnd as u64)
 }
 
 fn running() -> HWND {
