@@ -2,6 +2,8 @@
 //!
 //! Sending a text nobody asked to send is worse than missing a request, so every doubt here means no request.
 
+use std::ops::Range;
+
 use crate::settings::Settings;
 
 /// What a request can be made of in one language. A phrase is compared word by word, whatever the marks in it.
@@ -152,10 +154,23 @@ pub fn names(lang: &str) -> &'static [&'static str] {
 }
 
 /// What the user calls the app, as it may be recognized in this language: for the recognizer and for `split`.
-#[allow(dead_code)]
 pub fn own_names(s: &Settings, lang: &str) -> Vec<String> {
-    _ = (s, lang);
-    Vec::new()
+    // What was heard belongs to the name, so without one it means nothing.
+    if s.name.trim().is_empty() {
+        return Vec::new();
+    }
+    fn first(lang: &str) -> &str {
+        lang.trim().split('-').next().unwrap_or(lang)
+    }
+    let heard = s.heard.iter().filter_map(|h| h.split_once('=')).filter(|(l, _)| first(l) == first(lang));
+    let mut out: Vec<String> = Vec::new();
+    for name in std::iter::once(s.name.as_str()).chain(heard.map(|(_, n)| n)).map(str::trim) {
+        // A shorter one is too easily said by chance.
+        if name.chars().filter(|c| c.is_alphanumeric()).count() >= 3 && !out.iter().any(|o| o.to_lowercase() == name.to_lowercase()) {
+            out.push(name.to_string());
+        }
+    }
+    out
 }
 
 fn apostrophe(c: char) -> bool {
@@ -163,7 +178,7 @@ fn apostrophe(c: char) -> bool {
 }
 
 /// The words of a text, in lower case, each with where it starts and ends.
-fn words(text: &str) -> Vec<(usize, usize, String)> {
+pub(super) fn words(text: &str) -> Vec<(usize, usize, String)> {
     let mut out: Vec<(usize, usize, String)> = Vec::new();
     for (i, c) in text.char_indices() {
         if !c.is_alphanumeric() && !apostrophe(c) {
@@ -197,53 +212,78 @@ fn mark(c: char) -> bool {
     matches!(c, '.' | ',' | '!' | '?' | ':' | ';' | '…')
 }
 
-/// Whether another sentence starts somewhere in the text.
-fn goes_on(text: &str) -> bool {
-    text.char_indices().any(|(i, c)| {
-        let rest = &text[i + c.len_utf8()..];
-        matches!(c, '.' | '!' | '?' | '…') && rest.starts_with(char::is_whitespace) && rest.chars().any(char::is_alphanumeric)
-    })
+/// Where the last sentence that is followed by another one ends.
+fn last_sentence_break(text: &str) -> Option<usize> {
+    let last_word = text.rfind(char::is_alphanumeric)?;
+    let ends = |&(i, c): &(usize, char)| matches!(c, '.' | '!' | '?' | '…') && text[i + c.len_utf8()..].starts_with(char::is_whitespace);
+    text[..last_word].char_indices().rev().find(ends).map(|(i, _)| i)
 }
 
-/// The text before the request, and the request without the name. None if nothing is asked, or there is nothing to
-/// rewrite. Only what this finds is ever sent anywhere, so when in doubt it's None.
+/// Where a request and what it's about are in the text, in bytes.
+pub(super) struct Found {
+    /// The text before the request ends here.
+    pub said: usize,
+    /// The name starts here.
+    pub name: usize,
+    /// The request without the name.
+    pub request: Range<usize>,
+}
+
+/// Finds the request at the end. None if nothing is asked, or there is nothing to rewrite. Only what this finds is ever
+/// sent anywhere, so when in doubt it's None.
 ///
 /// `own` are more names for the app, from `own_names`.
-pub fn split<'a>(text: &'a str, lang: &str, own: &[String]) -> Option<(&'a str, &'a str)> {
-    _ = own;
+pub(super) fn find(text: &str, lang: &str, own: &[String]) -> Option<Found> {
     let a = asking(lang)?;
+    // Each name as its words, and whether it's the user's. The app's own go first, as their rules are looser.
+    let built = a.names.iter().map(|n| (words(n), false));
+    let names: Vec<_> = built.chain(own.iter().map(|n| (words(n), true))).filter(|n| !n.0.is_empty()).collect();
     let words = words(text);
-    for (i, &(start, end, ref name)) in words.iter().enumerate() {
-        if !a.names.iter().any(|n| n.to_lowercase() == *name) {
-            continue;
-        }
-        let after = &words[i + 1..];
-        let please = begins(after, a.please).unwrap_or(0);
-        let asked = &after[please..];
-        let before = text[..start].trim_end_matches(|c: char| c.is_whitespace() || matches!(c, '¿' | '¡'));
-        let marked = text[end..].trim_start().starts_with(mark);
-        let found = if begins(asked, a.verbs).is_some() {
-            a.distinct || marked || before.ends_with(mark)
-        } else if let Some(n) = begins(asked, a.styles) {
-            // "Говірка офіційно вийшла" tells about the app: without a mark, a style has to be all that's said.
-            let alone = asked.len() == n || begins(&asked[n..], a.please) == Some(asked.len() - n);
-            // And these are ways of saying "in short", not requests.
-            let filler = matches!(asked[0].2.as_str(), "коротше" | "короче") && text[asked[0].1..].starts_with(mark);
-            let idiom = asked.get(n).is_some_and(|w| matches!(w.2.as_str(), "кажучи" | "говоря") || filler && !alone);
-            (marked || alone) && !idiom
-        } else {
-            false
-        };
-        if !found {
-            continue;
-        }
-        let said = before.trim_end_matches(|c: char| c.is_whitespace() || matches!(c, ',' | ':' | ';' | '-' | '–' | '—' | '¿' | '¡'));
-        let request = text[after[0].0..].trim_end_matches(|c: char| c.is_whitespace() || mark(c));
-        if said.chars().any(char::is_alphanumeric) && !goes_on(request) {
-            return Some((said, request));
+    // Found once, or a long text with many names would take forever.
+    let goes_on = last_sentence_break(text);
+    for i in 0..words.len() {
+        for (name, own) in &names {
+            if !words[i..].get(..name.len()).is_some_and(|w| w.iter().zip(name).all(|(w, n)| w.2 == n.2)) {
+                continue;
+            }
+            let (start, end) = (words[i].0, words[i + name.len() - 1].1);
+            let after = &words[i + name.len()..];
+            let please = begins(after, a.please).unwrap_or(0);
+            let asked = &after[please..];
+            let before = text[..start].trim_end_matches(|c: char| c.is_whitespace() || matches!(c, '¿' | '¡'));
+            let marked = text[end..].trim_start().starts_with(mark);
+            let found = if begins(asked, a.verbs).is_some() {
+                a.distinct || marked || before.ends_with(mark)
+            } else if let Some(n) = begins(asked, a.styles) {
+                // "Говірка офіційно вийшла" tells about the app: without a mark, a style has to be all that's said.
+                let alone = asked.len() == n || begins(&asked[n..], a.please) == Some(asked.len() - n);
+                // And these are ways of saying "in short", not requests.
+                let filler = matches!(asked[0].2.as_str(), "коротше" | "короче") && text[asked[0].1..].starts_with(mark);
+                let idiom = asked.get(n).is_some_and(|w| matches!(w.2.as_str(), "кажучи" | "говоря") || filler && !alone);
+                (marked || alone) && !idiom
+            } else {
+                false
+            };
+            // A name of the user's may well be a person's, who comes up in ordinary talk: it has to open a sentence or
+            // a part of one.
+            if !found || *own && !before.ends_with(mark) {
+                continue;
+            }
+            let said = before.trim_end_matches(|c: char| c.is_whitespace() || matches!(c, ',' | ':' | ';' | '-' | '–' | '—' | '¿' | '¡'));
+            let from = after[0].0;
+            let request = text[from..].trim_end_matches(|c: char| c.is_whitespace() || mark(c));
+            if said.chars().any(char::is_alphanumeric) && goes_on.is_none_or(|at| at < from) {
+                return Some(Found { said: said.len(), name: start, request: from..from + request.len() });
+            }
         }
     }
     None
+}
+
+/// The text before the request, and the request without the name. See `find`.
+pub fn split<'a>(text: &'a str, lang: &str, own: &[String]) -> Option<(&'a str, &'a str)> {
+    let f = find(text, lang, own)?;
+    Some((&text[..f.said], &text[f.request]))
 }
 
 #[cfg(test)]
