@@ -36,7 +36,7 @@ pub fn finish(text: &str, lang: &str, app: Option<&str>, s: &Settings) -> Typed 
     if s.commands && commands::is_undo(&t, lang) {
         return Typed::Undo;
     }
-    if let Some((said, request)) = ask::split(&t, lang).filter(|_| s.cloud) {
+    if let Some((said, request)) = ask::split(&t, lang, &ask::own_names(s, lang)).filter(|_| s.cloud) {
         let said = own(said, lang, s);
         return Typed::Ask { original: last(&said, app, s), said, request: request.to_string() };
     }
@@ -52,6 +52,13 @@ fn own(text: &str, lang: &str, s: &Settings) -> String {
 /// The last steps, for a rewritten text too.
 pub fn last(text: &str, app: Option<&str>, s: &Settings) -> String {
     rules::apply(&snippets::expand(text, &s.snippets), app, &s.rules)
+}
+
+/// The parts of the text so far that will be followed, not typed: for the label. Only what `finish` would really do.
+#[allow(dead_code)]
+pub fn commands_in(text: &str, lang: &str, s: &Settings) -> Vec<std::ops::Range<usize>> {
+    _ = (text, lang, s);
+    Vec::new()
 }
 
 #[cfg(test)]

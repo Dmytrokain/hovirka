@@ -11,6 +11,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::audio::{self, Cmd};
+use crate::cloud::Target;
 use crate::keys::{self, Action, Keys};
 #[cfg(not(target_os = "macos"))]
 use crate::keys::HOTKEYS;
@@ -135,8 +136,9 @@ fn rewrite(said: &str, request: &str, original: String, lang: &str) {
     // Where the user was when they asked.
     let (window, app) = (platform::focus(), platform::active_app());
     send(Msg::Rewriting);
-    let answer = match platform::secret(cloud::KEY) {
-        Some(key) => cloud::rewrite(&key, said, request),
+    let to = Target::of(&settings::get());
+    let answer = match platform::secret(to.service.key()) {
+        Some(key) => cloud::rewrite(&to, Some(&key), said, request),
         None => Err("there is no API key, add one in the settings".into()),
     };
     let (text, original, mut why) = match answer {

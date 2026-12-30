@@ -5,11 +5,16 @@
 mod ask;
 mod cloud;
 mod commands;
+mod demo;
 mod fillers;
 mod hands_free;
+mod hear;
 mod learn;
+mod marks;
+mod named;
 mod rewritten;
 mod rules;
 mod secret;
+mod service;
 mod snippets;
 mod undo;

@@ -7,6 +7,8 @@ mod audio;
 mod cli;
 mod cloud;
 mod controller;
+mod demo;
+mod hear;
 mod keys;
 mod label;
 mod langs;

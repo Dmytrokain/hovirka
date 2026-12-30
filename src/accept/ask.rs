@@ -4,16 +4,16 @@ use crate::text::{Typed, finish};
 
 #[test]
 fn finds_the_request_at_the_end() {
-    assert_eq!(split("Звіт буде завтра. Говірка, зроби дружнім.", "uk"), Some(("Звіт буде завтра.", "зроби дружнім")));
-    assert_eq!(split("Звіт буде завтра? Говірко, будь ласка, перепиши офіційно", "uk"), Some(("Звіт буде завтра?", "будь ласка, перепиши офіційно")));
-    assert_eq!(split("The report is late. Hovirka, make it friendlier.", "en"), Some(("The report is late.", "make it friendlier")));
+    assert_eq!(split("Звіт буде завтра. Говірка, зроби дружнім.", "uk", &[]), Some(("Звіт буде завтра.", "зроби дружнім")));
+    assert_eq!(split("Звіт буде завтра? Говірко, будь ласка, перепиши офіційно", "uk", &[]), Some(("Звіт буде завтра?", "будь ласка, перепиши офіційно")));
+    assert_eq!(split("The report is late. Hovirka, make it friendlier.", "en", &[]), Some(("The report is late.", "make it friendlier")));
 }
 
 /// The recognizer decides on the marks, not the user.
 #[test]
 fn whatever_the_marks() {
     for t in ["Звіт завтра, Говірка, зроби дружнім.", "Звіт завтра говірка зроби дружнім", "Звіт завтра. Говірка. Зроби дружнім!"] {
-        let (said, request) = split(t, "uk").expect(t);
+        let (said, request) = split(t, "uk", &[]).expect(t);
         assert_eq!((said.trim_end_matches('.'), request.to_lowercase().as_str()), ("Звіт завтра", "зроби дружнім"), "{t}");
     }
 }
@@ -21,7 +21,7 @@ fn whatever_the_marks() {
 #[test]
 fn a_style_alone_is_enough() {
     for (t, lang) in [("Звіт завтра. Говірка, коротше.", "uk"), ("Звіт завтра. Говірка, дружньо й англійською.", "uk"), ("Звіт завтра. Говірка, у стилі пірата.", "uk"), ("It's late. Hovirka, shorter.", "en")] {
-        assert!(split(t, lang).is_some(), "{t}");
+        assert!(split(t, lang, &[]).is_some(), "{t}");
     }
 }
 
@@ -38,14 +38,14 @@ fn talking_about_the_app_asks_nothing() {
         "Говірка",
         "",
     ] {
-        assert_eq!(split(t, "uk"), None, "{t}");
+        assert_eq!(split(t, "uk", &[]), None, "{t}");
     }
 }
 
 #[test]
 fn nothing_to_rewrite() {
-    assert_eq!(split("Говірка, зроби дружнім.", "uk"), None);
-    assert_eq!(split(" … Hovirka, make it shorter.", "en"), None);
+    assert_eq!(split("Говірка, зроби дружнім.", "uk", &[]), None);
+    assert_eq!(split(" … Hovirka, make it shorter.", "en", &[]), None);
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn knows_the_main_languages() {
         ("Le rapport arrive demain. Hovirka, rends-le plus amical.", "fr"),
         ("It's late. Hovirka, make it shorter.", "en-GB"),
     ] {
-        assert!(split(t, lang).is_some(), "{t}");
+        assert!(split(t, lang, &[]).is_some(), "{t}");
         assert!(!names(lang).is_empty(), "{lang}");
     }
 }

@@ -105,8 +105,8 @@ static KEY: Mutex<ApiKey> = Mutex::new(ApiKey { saved: None, busy: false, proble
 fn ask_store(change: Option<Option<String>>) {
     KEY.lock().unwrap().busy = true;
     std::thread::spawn(move || {
-        let r = change.map_or(Ok(()), |v| crate::platform::set_secret(cloud::KEY, v.as_deref()));
-        let saved = Some(crate::platform::secret(cloud::KEY).is_some());
+        let r = change.map_or(Ok(()), |v| crate::platform::set_secret(cloud::Service::Claude.key(), v.as_deref()));
+        let saved = Some(crate::platform::secret(cloud::Service::Claude.key()).is_some());
         *KEY.lock().unwrap() = ApiKey { saved, busy: false, problem: r.err().unwrap_or_default() };
     });
 }

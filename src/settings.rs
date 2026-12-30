@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+use crate::cloud::Service;
 use crate::keys::{Bind, HOTKEYS};
 use crate::{langs, platform, words};
 
@@ -21,7 +22,16 @@ const DEFAULT: Settings = Settings {
     snippets: Vec::new(),
     rules: Vec::new(),
     cloud: false,
+    service: Service::Claude,
+    server: String::new(),
+    model: String::new(),
+    name: String::new(),
+    heard: Vec::new(),
+    seen: String::new(),
 };
+
+/// The latest version with something to show in "What's new".
+pub const NEWS: &str = "1.1";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -44,8 +54,27 @@ pub struct Settings {
     pub snippets: Vec<String>,
     /// What is different in some programs: see `text::rules`.
     pub rules: Vec<String>,
-    /// Send a text to Claude when the user asks for a rewrite in it: see `text::ask`. The key is in `platform::secret`.
+    /// Have a text rewritten when the user asks for it in the text: see `text::ask`. The keys are in `platform::secret`.
     pub cloud: bool,
+    /// Who rewrites.
+    pub service: Service,
+    /// The user's own server and the model on it, for `Service::Server`.
+    pub server: String,
+    pub model: String,
+    /// What the user calls the app when asking for something. Empty for its own name, which always works too.
+    pub name: String,
+    /// How that name is recognized when said, as "uk=Джарвіс".
+    pub heard: Vec<String>,
+    /// The version whose news were shown last.
+    pub seen: String,
+}
+
+impl Settings {
+    /// Whether this version has news the user hasn't seen.
+    pub fn has_news(&self, version: &str) -> bool {
+        let number = |v: &str| v.split('.').map(|n| n.parse().unwrap_or(0)).take(2).collect::<Vec<u32>>();
+        number(version) >= number(NEWS) && number(&self.seen) < number(NEWS)
+    }
 }
 
 static CURRENT: Mutex<Settings> = Mutex::new(DEFAULT);
@@ -89,6 +118,11 @@ pub fn path() -> PathBuf {
     platform::settings_dir().join("settings.ini")
 }
 
+/// So that nothing typed or pasted becomes another setting.
+fn one_line(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn format(s: &Settings) -> String {
     let mut out = String::new();
     for b in &s.binds {
@@ -96,10 +130,11 @@ fn format(s: &Settings) -> String {
     }
     out += &format!("microphone={}\nlive_text={}\n", s.mic.as_deref().unwrap_or(""), s.live as u8);
     out += &format!("hands_free={}\nfillers={}\ncommands={}\ncloud={}\n", s.hands_free as u8, s.fillers as u8, s.commands as u8, s.cloud as u8);
+    out += &format!("service={}\nserver={}\nmodel={}\nname={}\nseen={}\n", s.service.id(), one_line(&s.server), one_line(&s.model), one_line(&s.name), s.seen);
     if let Some(k) = s.undo_key {
         out += &format!("undo_key={}\n", HOTKEYS[k].name);
     }
-    for (name, list) in [("word", &s.words), ("snippet", &s.snippets), ("rule", &s.rules)] {
+    for (name, list) in [("word", &s.words), ("snippet", &s.snippets), ("rule", &s.rules), ("heard", &s.heard)] {
         for e in list {
             out += &format!("{name}={e}\n");
         }
@@ -149,6 +184,30 @@ fn parse(text: &str) -> Settings {
                 s.cloud = value == "1";
                 continue;
             }
+            "service" => {
+                s.service = Service::ALL.into_iter().find(|v| v.id() == value).unwrap_or(Service::Claude);
+                continue;
+            }
+            "server" => {
+                s.server = value.into();
+                continue;
+            }
+            "model" => {
+                s.model = value.into();
+                continue;
+            }
+            "name" => {
+                s.name = value.into();
+                continue;
+            }
+            "seen" => {
+                s.seen = value.into();
+                continue;
+            }
+            "heard" => {
+                s.heard.push(value.into());
+                continue;
+            }
             "undo_key" => {
                 s.undo_key = HOTKEYS.iter().position(|h| h.name == value);
                 continue;
@@ -183,9 +242,17 @@ mod tests {
             Settings { binds: vec![bind(0, "en"), bind(1, "no-Bokmål"), bind(5, "zh-Hant")], ..DEFAULT },
             Settings { mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false, words: vec!["GitHub".into(), "a = b=c".into()], ..DEFAULT },
             Settings { hands_free: true, undo_key: Some(3), fillers: true, commands: true, snippets: vec![r"sig = A,\nB".into()], rules: vec!["telegram = no-period".into()], cloud: true, ..DEFAULT },
+            Settings { service: Service::Server, server: "http://localhost:11434/v1".into(), model: "llama3.2".into(), name: "Джарвіс".into(), heard: vec!["en=Jarvis".into()], seen: "1.1".into(), ..DEFAULT },
         ] {
             assert_eq!(parse(&format(&s)), s);
         }
+    }
+
+    #[test]
+    fn news_are_shown_once() {
+        let seen = |v: &str| Settings { seen: v.into(), ..DEFAULT };
+        assert!(seen("").has_news("1.1.0") && seen("1.0").has_news("1.1.3") && seen("").has_news("1.10.0"));
+        assert!(!seen("1.1").has_news("1.1.1") && !seen("").has_news("1.0.2") && !seen("2.0").has_news("2.0.0"));
     }
 
     #[test]

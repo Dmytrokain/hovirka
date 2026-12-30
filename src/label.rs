@@ -159,6 +159,13 @@ impl Lines {
     }
 }
 
+/// The parts of `marks` that fall into this line of the text, counted from the line's start.
+#[allow(dead_code)]
+pub fn within(marks: &[std::ops::Range<usize>], line: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
+    _ = (marks, line);
+    Vec::new()
+}
+
 /// How much of the text goes on its first line.
 fn line_length(text: &str, fits: &mut impl FnMut(&str) -> bool) -> usize {
     // No line holds more than this.

@@ -21,6 +21,16 @@ pub enum Mode {
     Settings,
     Setup,
     Panel,
+    /// What the app can do, shown and to be tried.
+    Tour,
+    /// What this version brought.
+    News,
+}
+
+/// Opens another of the app's windows, from any of its processes.
+#[allow(dead_code)]
+pub fn open(arg: &str) -> Result<(), String> {
+    std::env::current_exe().and_then(|e| std::process::Command::new(e).arg(arg).spawn()).map(|_| ()).map_err(|e| format!("Can't open the window: {e}"))
 }
 
 pub fn run(mode: Mode) -> Result<(), String> {
@@ -29,6 +39,8 @@ pub fn run(mode: Mode) -> Result<(), String> {
         Mode::Settings => [560.0, 660.0],
         Mode::Setup => [600.0, 580.0],
         Mode::Panel => [PANEL_WIDTH, 360.0],
+        Mode::Tour => [600.0, 640.0],
+        Mode::News => [560.0, 830.0],
     };
     let mut viewport = egui::ViewportBuilder::default().with_inner_size(size).with_resizable(false).with_maximize_button(false).with_icon(icon).with_app_id("hovirka");
     if mode == Mode::Panel {
@@ -372,8 +384,8 @@ impl ApiKey {
         self.waiting = Some(rx);
         self.problem = None;
         std::thread::spawn(move || {
-            let r = change.map_or(Ok(()), |v| platform::set_secret(cloud::KEY, v.as_deref()));
-            _ = tx.send((platform::secret(cloud::KEY).is_some(), r));
+            let r = change.map_or(Ok(()), |v| platform::set_secret(cloud::Service::Claude.key(), v.as_deref()));
+            _ = tx.send((platform::secret(cloud::Service::Claude.key()).is_some(), r));
         });
     }
 

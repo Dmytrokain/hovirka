@@ -3,8 +3,15 @@
   "base": "next-1.1",
   "tasks": [
     {
-      "id": "keys", "title": "Клавіші", "wave": 1, "agent": "builder",
-      "files": ["src/keys.rs", "src/undo.rs", "src/controller.rs"],
+      "id": "keys",
+      "title": "Клавіші",
+      "wave": 1,
+      "agent": "builder",
+      "files": [
+        "src/keys.rs",
+        "src/undo.rs",
+        "src/controller.rs"
+      ],
       "criteria": [
         {"text": "Скасування стирає рівно надруковане", "test": "accept::undo::takes_back_exactly_what_was_typed"},
         {"text": "Ще раз: скасовує попереднє диктування", "test": "accept::undo::then_the_one_before"},
@@ -19,8 +26,15 @@
       ]
     },
     {
-      "id": "text", "title": "Обробка тексту", "wave": 1, "agent": "builder",
-      "files": ["src/text/commands.rs", "src/text/fillers.rs", "src/text/snippets.rs"],
+      "id": "text",
+      "title": "Обробка тексту",
+      "wave": 1,
+      "agent": "builder",
+      "files": [
+        "src/text/commands.rs",
+        "src/text/fillers.rs",
+        "src/text/snippets.rs"
+      ],
       "criteria": [
         {"text": "«Новий рядок» і «новий абзац»", "test": "accept::commands::breaks_lines"},
         {"text": "Команда між комами", "test": "accept::commands::between_commas_too"},
@@ -36,8 +50,17 @@
       ]
     },
     {
-      "id": "apps", "title": "Правила для програм", "wave": 1, "agent": "builder",
-      "files": ["src/text/rules.rs", "src/platform/mod.rs", "src/platform/windows/*", "src/platform/linux/*", "src/platform/macos.rs"],
+      "id": "apps",
+      "title": "Правила для програм",
+      "wave": 1,
+      "agent": "builder",
+      "files": [
+        "src/text/rules.rs",
+        "src/platform/mod.rs",
+        "src/platform/windows/*",
+        "src/platform/linux/*",
+        "src/platform/macos.rs"
+      ],
       "criteria": [
         {"text": "Без крапки в кінці", "test": "accept::rules::no_period"},
         {"text": "Без великої літери на початку", "test": "accept::rules::lowercase"},
@@ -49,15 +72,28 @@
       ]
     },
     {
-      "id": "translate", "title": "Переклад (дослідження)", "wave": 1, "agent": "researcher",
-      "files": ["harness/reports/translate.md"],
+      "id": "translate",
+      "title": "Переклад (дослідження)",
+      "wave": 1,
+      "agent": "researcher",
+      "files": [
+        "harness/reports/translate.md"
+      ],
       "criteria": [
         {"text": "Звіт: моделі, розмір, ліцензія, якість, порада", "file": "harness/reports/translate.md"}
       ]
     },
     {
-      "id": "ui", "title": "Навчання й налаштування", "wave": 2, "agent": "builder",
-      "files": ["src/learn.rs", "src/settings_window.rs", "src/platform/macos_ui/*", "src/platform/macos_bridge.rs"],
+      "id": "ui",
+      "title": "Навчання й налаштування",
+      "wave": 2,
+      "agent": "builder",
+      "files": [
+        "src/learn.rs",
+        "src/settings_window.rs",
+        "src/platform/macos_ui/*",
+        "src/platform/macos_bridge.rs"
+      ],
       "criteria": [
         {"text": "Пропонує виправлені слова", "test": "accept::learn::suggests_the_corrected_words"},
         {"text": "Інші правки не вважає виправленнями", "test": "accept::learn::suggests_nothing_for_other_edits"},
@@ -67,8 +103,14 @@
       ]
     },
     {
-      "id": "tone", "title": "Прохання до Claude", "wave": 3, "agent": "builder",
-      "files": ["src/text/ask.rs", "src/cloud.rs"],
+      "id": "tone",
+      "title": "Прохання до Claude",
+      "wave": 3,
+      "agent": "builder",
+      "files": [
+        "src/text/ask.rs",
+        "src/cloud.rs"
+      ],
       "criteria": [
         {"text": "Знаходить прохання в кінці диктування", "test": "accept::ask::finds_the_request_at_the_end"},
         {"text": "Незалежно від розділових знаків", "test": "accept::ask::whatever_the_marks"},
@@ -86,29 +128,187 @@
       ]
     },
     {
-      "id": "secret", "title": "Сховище ключа", "wave": 3, "agent": "builder",
-      "files": ["src/platform/windows/secret.rs", "src/platform/macos_secret.rs", "src/platform/linux/secret.rs"],
+      "id": "secret",
+      "title": "Сховище ключа",
+      "wave": 3,
+      "agent": "builder",
+      "files": [
+        "src/platform/windows/secret.rs",
+        "src/platform/macos_secret.rs",
+        "src/platform/linux/secret.rs"
+      ],
       "criteria": [
         {"text": "Windows зберігає, замінює й видаляє ключ", "test": "accept::secret::windows_keeps_a_secret"},
         {"text": "macOS і Linux зберігають ключ", "manual": true}
       ]
     },
     {
-      "id": "firefox", "title": "Переклад Firefox (проба)", "wave": 3, "agent": "builder", "experiment": true,
-      "files": ["experiments/firefox/*"],
+      "id": "firefox",
+      "title": "Переклад Firefox (проба)",
+      "wave": 3,
+      "agent": "builder",
+      "experiment": true,
+      "files": [
+        "experiments/firefox/*"
+      ],
       "criteria": [
         {"text": "Звіт із замірами: швидкість, пам'ять, приклади, порада", "file": "experiments/firefox/REPORT.md"}
       ]
     },
     {
-      "id": "join", "title": "Зміна тону в програмі", "wave": 4, "agent": "builder",
-      "files": ["src/undo.rs", "src/controller.rs", "src/recog.rs", "src/cli.rs", "src/settings_window.rs", "src/platform/macos_ui/*", "src/platform/macos_bridge.rs"],
+      "id": "join",
+      "title": "Зміна тону в програмі",
+      "wave": 4,
+      "agent": "builder",
+      "files": [
+        "src/undo.rs",
+        "src/controller.rs",
+        "src/recog.rs",
+        "src/cli.rs",
+        "src/settings_window.rs",
+        "src/platform/macos_ui/*",
+        "src/platform/macos_bridge.rs"
+      ],
       "criteria": [
         {"text": "Скасування повертає сказане", "test": "accept::rewritten::undo_brings_back_what_was_said"},
         {"text": "Не повертає в інше вікно", "test": "accept::rewritten::never_into_another_window"},
         {"text": "Ключ і перемикач видно в налаштуваннях", "manual": true},
         {"text": "«Говірка, зроби дружнім» змінює тон", "manual": true},
         {"text": "Без інтернету друкує сказане й пояснює", "manual": true}
+      ]
+    },
+    {
+      "id": "service",
+      "title": "Claude, GPT або свій сервер",
+      "wave": 5,
+      "agent": "builder",
+      "files": [
+        "src/cloud.rs"
+      ],
+      "criteria": [
+        {"text": "GPT у його форматі", "test": "accept::service::asks_gpt_in_its_own_format"},
+        {"text": "Свій сервер, ключ необов’язковий", "test": "accept::service::asks_the_users_own_server"},
+        {"text": "Розуміє адресу, як її вписали", "test": "accept::service::understands_the_address_as_typed"},
+        {"text": "Небезпечну адресу відхиляє", "test": "accept::service::refuses_an_unsafe_address"},
+        {"text": "Знає, що лишається на комп’ютері", "test": "accept::service::knows_what_stays_on_this_computer"},
+        {"text": "Бере текст із відповіді, обірвану відхиляє", "test": "accept::service::takes_the_text_from_their_answer"},
+        {"text": "Каже, хто і чому не зміг", "test": "accept::service::says_who_failed_and_why"},
+        {"text": "Claude працює як раніше", "test": "accept::cloud::sends_only_the_text_and_the_request"},
+        {"text": "Ключ не стає параметром curl", "test": "accept::cloud::keeps_curls_options_apart"}
+      ]
+    },
+    {
+      "id": "marks",
+      "title": "Своє ім’я і блакитні команди",
+      "wave": 5,
+      "agent": "builder",
+      "files": [
+        "src/text.rs",
+        "src/text/ask.rs",
+        "src/text/commands.rs",
+        "src/label.rs"
+      ],
+      "criteria": [
+        {"text": "Відгукується на своє ім’я", "test": "accept::named::answers_to_the_users_name"},
+        {"text": "Ім’я може мати два слова", "test": "accept::named::a_name_may_have_two_words"},
+        {"text": "Розмова про Макса нічого не надсилає", "test": "accept::named::talking_about_someone_asks_nothing"},
+        {"text": "Закоротке ім’я не діє", "test": "accept::named::no_name_that_is_too_short"},
+        {"text": "Прохання стає блакитним", "test": "accept::marks::marks_a_request_once_it_is_one"},
+        {"text": "Те, що надрукується, лишається білим", "test": "accept::marks::marks_nothing_that_will_be_typed"},
+        {"text": "«Новий рядок» теж блакитний", "test": "accept::marks::marks_spoken_commands"},
+        {"text": "Колір переходить на наступний рядок", "test": "accept::marks::a_mark_goes_on_in_the_next_line"},
+        {"text": "Розмова про Говірку нічого не надсилає", "test": "accept::ask::talking_about_the_app_asks_nothing"}
+      ]
+    },
+    {
+      "id": "stage",
+      "title": "Жива сцена й навчання імені",
+      "wave": 5,
+      "agent": "builder",
+      "files": [
+        "src/demo.rs",
+        "src/hear.rs"
+      ],
+      "criteria": [
+        {"text": "Грає сама і спиняється", "test": "accept::demo::plays_by_itself_and_rests"},
+        {"text": "Можна затиснути клавішу", "test": "accept::demo::the_user_can_hold_the_key"},
+        {"text": "Два дотики й натиск", "test": "accept::demo::two_taps_and_one_press"},
+        {"text": "Команди блакитні й виконуються", "test": "accept::demo::commands_are_blue_and_followed"},
+        {"text": "Грає зі словами людини", "test": "accept::demo::plays_with_the_users_own_words"},
+        {"text": "Без анімацій показує кінець", "test": "accept::demo::without_animations_shows_how_it_ends"},
+        {"text": "Бере ім’я зі сказаного", "test": "accept::hear::takes_the_name_from_what_was_said"},
+        {"text": "Одне ім’я на мову", "test": "accept::hear::keeps_one_for_each_language"}
+      ]
+    },
+    {
+      "id": "core",
+      "title": "З’єднати все в програмі",
+      "wave": 6,
+      "agent": "builder",
+      "files": [
+        "src/controller.rs",
+        "src/recog.rs",
+        "src/cli.rs",
+        "src/main.rs",
+        "src/platform/windows/*",
+        "src/platform/linux/*"
+      ],
+      "criteria": [
+        {"text": "Скасування переписаного працює", "test": "accept::rewritten::undo_brings_back_what_was_said"},
+        {"text": "Не друкує в інше вікно", "test": "accept::rewritten::never_into_another_window"},
+        {"text": "Команда блакитна, поки говориш", "manual": true},
+        {"text": "«Джарвіс, зроби коротше» працює", "manual": true},
+        {"text": "Переписує GPT або свій сервер", "manual": true},
+        {"text": "«Що нового» раз після оновлення", "manual": true}
+      ]
+    },
+    {
+      "id": "options",
+      "title": "Налаштування: модель, ім’я, довідка",
+      "wave": 6,
+      "agent": "builder",
+      "files": [
+        "src/settings_window.rs"
+      ],
+      "criteria": [
+        {"text": "Небезпечну адресу відхиляє", "test": "accept::service::refuses_an_unsafe_address"},
+        {"text": "Одне ім’я на мову", "test": "accept::hear::keeps_one_for_each_language"},
+        {"text": "Вибір моделі й «Test» у вікні", "manual": true},
+        {"text": "«Say it» запам’ятовує ім’я", "manual": true},
+        {"text": "Telegram відкривається", "manual": true}
+      ]
+    },
+    {
+      "id": "mac",
+      "title": "macOS: усе нове",
+      "wave": 6,
+      "agent": "builder",
+      "files": [
+        "src/platform/macos_ui/*",
+        "src/platform/macos_bridge.rs",
+        "src/platform/macos.rs"
+      ],
+      "criteria": [
+        {"text": "Нічого не зламано", "test": "accept::demo::plays_by_itself_and_rests"},
+        {"text": "Збирається й працює на Mac", "manual": true}
+      ]
+    },
+    {
+      "id": "tour",
+      "title": "Тур і «Що нового»",
+      "wave": 7,
+      "agent": "builder",
+      "files": [
+        "src/tour_window.rs",
+        "src/settings_window.rs",
+        "src/main.rs"
+      ],
+      "criteria": [
+        {"text": "Сцена грає і спиняється", "test": "accept::demo::plays_by_itself_and_rests"},
+        {"text": "Можна затиснути клавішу", "test": "accept::demo::the_user_can_hold_the_key"},
+        {"text": "Тур: усі кроки можна спробувати", "manual": true},
+        {"text": "«Що нового» показує приклади", "manual": true},
+        {"text": "Тур відкривається після навчання", "manual": true}
       ]
     }
   ]

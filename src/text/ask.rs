@@ -2,6 +2,8 @@
 //!
 //! Sending a text nobody asked to send is worse than missing a request, so every doubt here means no request.
 
+use crate::settings::Settings;
+
 /// What a request can be made of in one language. A phrase is compared word by word, whatever the marks in it.
 struct Asking {
     lang: &'static str,
@@ -149,6 +151,13 @@ pub fn names(lang: &str) -> &'static [&'static str] {
     asking(lang).map_or(&[], |a| a.names)
 }
 
+/// What the user calls the app, as it may be recognized in this language: for the recognizer and for `split`.
+#[allow(dead_code)]
+pub fn own_names(s: &Settings, lang: &str) -> Vec<String> {
+    _ = (s, lang);
+    Vec::new()
+}
+
 fn apostrophe(c: char) -> bool {
     matches!(c, '\'' | '’' | 'ʼ')
 }
@@ -198,7 +207,10 @@ fn goes_on(text: &str) -> bool {
 
 /// The text before the request, and the request without the name. None if nothing is asked, or there is nothing to
 /// rewrite. Only what this finds is ever sent anywhere, so when in doubt it's None.
-pub fn split<'a>(text: &'a str, lang: &str) -> Option<(&'a str, &'a str)> {
+///
+/// `own` are more names for the app, from `own_names`.
+pub fn split<'a>(text: &'a str, lang: &str, own: &[String]) -> Option<(&'a str, &'a str)> {
+    _ = own;
     let a = asking(lang)?;
     let words = words(text);
     for (i, &(start, end, ref name)) in words.iter().enumerate() {
@@ -247,15 +259,15 @@ mod tests {
             ("Послухай. Говірка, коротше, це гарна річ.", "uk"),
             ("Escucha. Me gusta cómo Hovirka escribe mis textos.", "es"),
         ] {
-            assert_eq!(split(t, lang), None, "{t}");
+            assert_eq!(split(t, lang, &[]), None, "{t}");
         }
     }
 
     #[test]
     fn please_after_a_style_is_no_idiom() {
-        assert!(split("Звіт завтра. Говірка, коротше, будь ласка.", "uk").is_some());
-        assert!(split("Отчёт завтра. Говирка, короче, пожалуйста.", "ru").is_some());
-        assert_eq!(split("Отчёт завтра. Говирка, короче, это хорошая вещь.", "ru"), None);
+        assert!(split("Звіт завтра. Говірка, коротше, будь ласка.", "uk", &[]).is_some());
+        assert!(split("Отчёт завтра. Говирка, короче, пожалуйста.", "ru", &[]).is_some());
+        assert_eq!(split("Отчёт завтра. Говирка, короче, это хорошая вещь.", "ru", &[]), None);
     }
 
     #[test]
@@ -273,18 +285,18 @@ mod tests {
             ("El informe llega mañana. Hovirka, cambia el tono.", "es"),
             ("Le rapport arrive demain. Hovirka, changez le ton.", "fr"),
         ] {
-            assert!(split(t, lang).is_some(), "{t}");
+            assert!(split(t, lang, &[]).is_some(), "{t}");
         }
         // "Зміни" are changes here, and "changes" is no imperative.
-        assert_eq!(split("Мені подобається. Говірка, зміни в новій версії чудові.", "uk"), None);
-        assert_eq!(split("I like it. Hovirka changes the tone of my texts.", "en"), None);
+        assert_eq!(split("Мені подобається. Говірка, зміни в новій версії чудові.", "uk", &[]), None);
+        assert_eq!(split("I like it. Hovirka changes the tone of my texts.", "en", &[]), None);
     }
 
     #[test]
     fn other_ways_to_ask() {
-        assert!(split("Звіт завтра говірко коротше", "uk").is_some());
-        assert!(split("À demain. Hovirka, s’il te plaît, rends-le plus court.", "fr").is_some());
-        assert!(split("Bis morgen. Hovirka, machen Sie das bitte kürzer.", "de").is_some());
-        assert!(split("The build is 3.5. Hovirka, please translate it into Ukrainian.", "en").is_some());
+        assert!(split("Звіт завтра говірко коротше", "uk", &[]).is_some());
+        assert!(split("À demain. Hovirka, s’il te plaît, rends-le plus court.", "fr", &[]).is_some());
+        assert!(split("Bis morgen. Hovirka, machen Sie das bitte kürzer.", "de", &[]).is_some());
+        assert!(split("The build is 3.5. Hovirka, please translate it into Ukrainian.", "en", &[]).is_some());
     }
 }

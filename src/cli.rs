@@ -16,6 +16,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "--settings" => settings_window::run(settings_window::Mode::Settings),
         "--setup" => settings_window::run(settings_window::Mode::Setup),
         "--panel" => settings_window::run(settings_window::Mode::Panel),
+        "--tour" => settings_window::run(settings_window::Mode::Tour),
+        "--news" => settings_window::run(settings_window::Mode::News),
         "--languages" => {
             langs::all().iter().for_each(|(code, name)| println!("{code}\t{name}"));
             Ok(())
@@ -40,7 +42,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             crate::label::demo(args.get(1).map_or("Оскільки на день можна було здобути лише вісімнадцять медалей, низка країн не змогла піднятися на п'єдестал. Але кожна з них усе одно привезла додому щось важливе, і про це варто розповісти окремо, бо такі історії запам'ятовуються надовше за цифри.", |t| t));
             Ok(())
         }
-        _ => Err("usage: --settings | --setup | --panel | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --rewrite LANGUAGE TEXT | --type TEXT | --mic-test | --label [TEXT] | --quit".into()),
+        _ => Err("usage: --settings | --setup | --panel | --tour | --news | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --rewrite LANGUAGE TEXT | --type TEXT | --mic-test | --label [TEXT] | --quit".into()),
     }
 }
 
@@ -61,9 +63,10 @@ fn rewrite(lang: &str, said: &str) -> Result<(), String> {
         Typed::Undo => println!("(takes back the last text)"),
         Typed::Ask { said, request, original } => {
             let t0 = Instant::now();
-            let answer = platform::secret(cloud::KEY)
+            let to = cloud::Target::of(&s);
+            let answer = platform::secret(to.service.key())
                 .ok_or("there is no API key, add one in the settings".to_string())
-                .and_then(|key| cloud::rewrite(&key, &said, &request));
+                .and_then(|key| cloud::rewrite(&to, Some(&key), &said, &request));
             match answer {
                 Ok(a) => println!("[{:.2} s] {}", t0.elapsed().as_secs_f32(), text::last(&a, None, &s)),
                 Err(e) => {
