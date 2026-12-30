@@ -136,7 +136,7 @@ pub extern "C" fn tad_state() -> *mut c_char {
     let used: Vec<&Model> = wanted.iter().flatten().copied().collect();
     let hotkeys: Vec<String> = HOTKEYS.iter().map(|h| js(h.name)).collect();
     give(format!(
-        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"hotkeys\":[{}],\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"lastText\":{},\"unused\":{}}}",
+        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"hotkeys\":[{}],\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"lastText\":{},\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoKey\":{},\"snippets\":{},\"rules\":{}}}",
         listening && permitted && all_ready && !s.binds.is_empty(),
         controller::paused(),
         perms.join(","),
@@ -147,7 +147,13 @@ pub extern "C" fn tad_state() -> *mut c_char {
         js(s.mic.as_deref().unwrap_or("")),
         super::autostart(),
         js(&controller::last_text()),
-        models::unused(&used).len()
+        models::unused(&used).len(),
+        s.hands_free,
+        s.commands,
+        s.fillers,
+        s.undo_key.map_or(-1, |k| k as i64),
+        js(&s.snippets.join("\n")),
+        js(&s.rules.join("\n"))
     ))
 }
 
@@ -178,7 +184,7 @@ fn change(f: impl FnOnce(&mut Settings)) {
 pub extern "C" fn tad_set_key(index: i32, key: i32) {
     let (index, key) = (index as usize, key as usize);
     change(|s| {
-        if index >= s.binds.len() || key >= HOTKEYS.len() {
+        if index >= s.binds.len() || key >= HOTKEYS.len() || s.undo_key == Some(key) {
             return;
         }
         let old = s.binds[index].key;
@@ -192,7 +198,7 @@ pub extern "C" fn tad_set_key(index: i32, key: i32) {
 pub extern "C" fn tad_add_language(code: *const c_char) {
     let code = arg(code);
     change(|s| {
-        let free = (0..HOTKEYS.len()).find(|k| s.binds.iter().all(|b| b.key != *k));
+        let free = (0..HOTKEYS.len()).find(|&k| s.undo_key != Some(k) && s.binds.iter().all(|b| b.key != k));
         if let (Some(key), Some(_), false) = (free, langs::name(&code), s.binds.iter().any(|b| b.lang == code)) {
             s.binds.push(Bind { key, lang: code });
         }
@@ -219,6 +225,45 @@ pub extern "C" fn tad_set_mic(id: *const c_char) {
 pub extern "C" fn tad_set_words(text: *const c_char) {
     let text = arg(text);
     change(|s| s.words = words::lines(&text));
+}
+
+/// One in each line, as above.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_snippets(text: *const c_char) {
+    let text = arg(text);
+    change(|s| s.snippets = words::lines(&text));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_rules(text: *const c_char) {
+    let text = arg(text);
+    change(|s| s.rules = words::lines(&text));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_hands_free(on: bool) {
+    change(|s| s.hands_free = on);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_commands(on: bool) {
+    change(|s| s.commands = on);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_fillers(on: bool) {
+    change(|s| s.fillers = on);
+}
+
+/// -1 for none. A key that dictates can't be it.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_undo_key(key: i32) {
+    let key = usize::try_from(key).ok().filter(|&k| k < HOTKEYS.len());
+    change(|s| {
+        if key.is_none_or(|k| s.binds.iter().all(|b| b.key != k)) {
+            s.undo_key = key;
+        }
+    });
 }
 
 #[unsafe(no_mangle)]
