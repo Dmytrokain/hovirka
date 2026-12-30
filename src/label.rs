@@ -299,7 +299,7 @@ impl Label {
         let width = (TEXT_WIDTH * s).min(place.width - 2.0 * soft[0] * s).max(80.0).round();
         self.width = width;
         self.lines.set(text, |t| screen.width(t, s) <= width);
-        if fresh || moved {
+        if fresh || moved || self.mood != Some(mood) {
             let (language, key) = TAGS.lock().unwrap_or_else(|e| e.into_inner()).clone();
             let mut tag = |t: &str| if t.is_empty() { Mask::default() } else { screen.line(t, s * TAG) };
             self.tags = [tag(&language), tag(&key)];
