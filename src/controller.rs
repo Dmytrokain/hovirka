@@ -11,7 +11,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::audio::{self, Cmd};
-use crate::keys::{Action, Keys};
+use crate::keys::{self, Action, Keys};
 #[cfg(not(target_os = "macos"))]
 use crate::keys::HOTKEYS;
 use crate::recog::{self, Job, Outcome};
@@ -26,10 +26,16 @@ const NOTICE_FOR: Duration = Duration::from_secs(5);
 const PROBLEM_FOR: Duration = Duration::from_millis(2500);
 /// If the release of a hidden hotkey is never seen, stop after this long.
 const MAX_HOLD: Duration = Duration::from_secs(300);
+/// A recording with no key held may be forgotten, but has to end.
+const MAX_LOCKED: Duration = Duration::from_secs(600);
 const TICK: Duration = Duration::from_millis(250);
 
 enum Msg {
     Key(Action, Instant),
+    /// Two taps: dictation goes on with no key held.
+    Locked,
+    /// The undo key is a modifier and went down.
+    UndoModifier,
     Outcome(Outcome),
     /// Something to tell when nobody is dictating.
     Notice(String),
@@ -39,6 +45,8 @@ static KEYS: Mutex<Keys> = Mutex::new(Keys::new(Vec::new()));
 static MESSAGES: OnceLock<Sender<Msg>> = OnceLock::new();
 static UNDO: Mutex<Undo> = Mutex::new(Undo::new());
 static LAST_TEXT: Mutex<String> = Mutex::new(String::new());
+/// Held while keystrokes are sent: typing and deleting at the same time would garble the text.
+static SENDING: Mutex<()> = Mutex::new(());
 
 /// Starts the threads. The settings must be loaded.
 pub fn start() {
@@ -89,14 +97,24 @@ fn type_text(mut t: String, lang: &str) {
     if langs::has_spaces(lang) && !t.ends_with('\n') {
         t.push(' ');
     }
+    let _sending = SENDING.lock().unwrap();
     let focus = platform::focus();
+    let before = UNDO.lock().unwrap().disturbances();
     platform::type_text(&t);
-    UNDO.lock().unwrap().typed(&t, focus);
+    let after = platform::focus();
+    let mut undo = UNDO.lock().unwrap();
+    if after != focus {
+        undo.disturbed(); // part of the text may have gone elsewhere
+    } else if undo.disturbances() == before {
+        undo.typed(&t, focus);
+    }
 }
 
 /// Takes back the last text, if nothing else has happened since.
 fn undo() {
-    let n = UNDO.lock().unwrap().take(platform::focus());
+    let _sending = SENDING.lock().unwrap();
+    let focus = platform::focus(); // before the lock, which the keyboard hook waits for
+    let n = UNDO.lock().unwrap().take(focus);
     if n > 0 {
         platform::backspace(n);
     }
@@ -105,6 +123,7 @@ fn undo() {
 /// The user clicked somewhere, so the last text can't be taken back anymore. Must be quick.
 #[allow(dead_code)] // until `platform` reports clicks
 pub fn clicked() {
+    KEYS.lock().unwrap().clicked();
     UNDO.lock().unwrap().disturbed();
 }
 
@@ -114,6 +133,10 @@ static PAUSED: AtomicBool = AtomicBool::new(false);
 #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 pub fn set_paused(on: bool) {
     PAUSED.store(on, Relaxed);
+    // No key would end it while paused.
+    if on && KEYS.lock().unwrap().unlock() {
+        send(Msg::Key(Action::Stop, Instant::now()));
+    }
 }
 
 #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
@@ -123,14 +146,33 @@ pub fn paused() -> bool {
 
 /// A key went down or up. Returns whether to hide that from other programs. Must be quick.
 pub fn key_event(code: u32, down: bool) -> bool {
-    if paused() && KEYS.lock().unwrap().held().is_none() {
+    let mut keys = KEYS.lock().unwrap();
+    if paused() && keys.held().is_none() {
+        if down {
+            UNDO.lock().unwrap().disturbed(); // the hotkeys too are ordinary keys now
+        }
         return false;
     }
-    let (action, hide) = KEYS.lock().unwrap().event(code, down);
+    let (was_locked, was_undoing) = (keys.locked(), keys.undo_modifier_down());
+    let (action, hide) = keys.event(code, down);
+    if keys.locked() && !was_locked {
+        send(Msg::Locked);
+    }
+    if keys.undo_modifier_down() && !was_undoing {
+        send(Msg::UndoModifier);
+    }
+    // A hotkey doesn't move the cursor, unless it's pressed as part of a shortcut.
+    if down && (action == Action::Cancel || !keys.is_hotkey(code)) {
+        UNDO.lock().unwrap().disturbed();
+    }
     if action != Action::None {
-        _ = MESSAGES.get().map(|m| m.send(Msg::Key(action, Instant::now())));
+        send(Msg::Key(action, Instant::now()));
     }
     hide
+}
+
+fn send(msg: Msg) {
+    _ = MESSAGES.get().map(|m| m.send(msg));
 }
 
 pub fn last_text() -> String {
@@ -262,6 +304,7 @@ struct Label {
     listening: Option<(String, Instant)>,
     live: String,
     visible: bool,
+    show_after: Duration,
     hide_at: Option<Instant>,
 }
 
@@ -294,7 +337,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
     loop {
         let busy = label.listening.is_some() || label.hide_at.is_some();
         let msg = if busy {
-            let show_in = label.listening.as_ref().filter(|_| !label.visible).map(|l| SHOW_AFTER.saturating_sub(l.1.elapsed()));
+            let show_in = label.listening.as_ref().filter(|_| !label.visible).map(|l| label.show_after.saturating_sub(l.1.elapsed()));
             rx.recv_timeout(show_in.unwrap_or(TICK).min(TICK))
         } else {
             rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
@@ -307,9 +350,20 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 label.listening = Some((lang, at));
                 label.live.clear();
                 label.visible = false; // whatever is still shown gives way to this
+                // With two taps in use, a tap mustn't show anything: what's beside the wave is read only on appearing.
+                label.show_after = if settings::get().hands_free { keys::TAP } else { SHOW_AFTER };
+            }
+            // Now, while it's down: once let go, the menu would be open and would get the Backspaces.
+            Ok(Msg::UndoModifier) => platform::hotkey_pressed(),
+            Ok(Msg::Locked) => {
+                if let Some((lang, _)) = &label.listening {
+                    label::tags(&tag(lang), &format!("{} to stop", key_tag(lang)));
+                }
             }
             Ok(Msg::Key(Action::Stop, at)) => {
                 _ = audio.send(Cmd::Stop(at));
+                // A locked recording ends as the key goes down, and Alt let go alone would open a menu.
+                platform::hotkey_pressed();
                 label.listening = None;
                 if !label.visible {
                     label.hide();
@@ -322,8 +376,8 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 label.listening = None;
                 label.hide();
             }
-            // TODO(1.1): not on this thread, which has to keep the label moving.
-            Ok(Msg::Key(Action::Undo, _)) => undo(),
+            // Deleting takes a while, and may wait for typing; the label has to keep moving.
+            Ok(Msg::Key(Action::Undo, _)) => _ = std::thread::spawn(undo),
             Ok(Msg::Key(Action::None, _)) => {}
             Ok(Msg::Notice(t)) => {
                 if label.listening.is_none() {
@@ -354,7 +408,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 }
                 if let Some((_, since)) = &label.listening {
                     let since = *since;
-                    if !label.visible && since.elapsed() >= SHOW_AFTER {
+                    if !label.visible && since.elapsed() >= label.show_after {
                         label.show_listening();
                     }
                     release_if_missed(since);
@@ -367,7 +421,13 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
 
 /// If the release wasn't seen (screen locked, or a program in front that hides its keys), don't keep recording.
 fn release_if_missed(since: Instant) {
-    let Some(key) = KEYS.lock().unwrap().held() else { return };
+    let mut keys = KEYS.lock().unwrap();
+    if since.elapsed() >= MAX_LOCKED && keys.unlock() {
+        return send(Msg::Key(Action::Stop, Instant::now()));
+    }
+    let held = keys.held();
+    drop(keys); // `key_event` below locks them again
+    let Some(key) = held else { return };
     // The system may not know the state of a hidden key.
     let down = if key.modifier { platform::is_down(key.code) } else { None };
     if !down.unwrap_or(since.elapsed() < MAX_HOLD) {
