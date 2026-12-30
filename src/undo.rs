@@ -2,9 +2,16 @@
 
 #[derive(Default)]
 pub struct Undo {
-    /// The length of each dictation still safe to delete, and its window; the latest last.
-    texts: Vec<(usize, Option<u64>)>,
+    /// Each dictation still safe to delete, the latest last.
+    texts: Vec<Text>,
     disturbances: u64,
+}
+
+struct Text {
+    length: usize,
+    window: Option<u64>,
+    /// What the user said, if something else was typed in its place.
+    original: Option<String>,
 }
 
 impl Undo {
@@ -14,20 +21,17 @@ impl Undo {
 
     /// This was just typed into the window `focus` (see `platform::focus`).
     pub fn typed(&mut self, text: &str, focus: Option<u64>) {
-        // One Backspace takes a whole character, however many bytes or UTF-16 units it has.
-        self.texts.push((text.chars().count(), focus));
+        self.add(text, None, focus);
     }
 
     /// Like `typed`, for a text that was rewritten: `original` is what the user said.
-    #[allow(dead_code)]
-    pub fn rewritten(&mut self, text: &str, _original: &str, focus: Option<u64>) {
-        self.typed(text, focus);
+    pub fn rewritten(&mut self, text: &str, original: &str, focus: Option<u64>) {
+        self.add(text, Some(original.into()), focus);
     }
 
-    /// Like `take`, with the text to type in place of what is deleted, if that was a rewritten one.
-    #[allow(dead_code)]
-    pub fn take_back(&mut self, focus: Option<u64>) -> (usize, Option<String>) {
-        (self.take(focus), None)
+    fn add(&mut self, text: &str, original: Option<String>, window: Option<u64>) {
+        // One Backspace takes a whole character, however many bytes or UTF-16 units it has.
+        self.texts.push(Text { length: text.chars().count(), window, original });
     }
 
     /// The user pressed a key or clicked: the cursor may be anywhere now.
@@ -43,13 +47,19 @@ impl Undo {
 
     /// How many characters to delete to take back the last dictation; 0 if that isn't safe. The next call is about
     /// the dictation before it.
+    #[cfg(test)]
     pub fn take(&mut self, focus: Option<u64>) -> usize {
+        self.take_back(focus).0
+    }
+
+    /// Like `take`, with the text to type in place of what is deleted, if that was a rewritten one.
+    pub fn take_back(&mut self, focus: Option<u64>) -> (usize, Option<String>) {
         match self.texts.pop() {
-            Some((n, window)) if window.is_some() && window == focus => n,
+            Some(t) if t.window.is_some() && t.window == focus => (t.length, t.original),
             // Where the system can't tell the window, better nothing than someone else's text.
             _ => {
                 self.texts.clear();
-                0
+                (0, None)
             }
         }
     }
