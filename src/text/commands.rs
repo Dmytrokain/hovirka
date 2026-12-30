@@ -1,5 +1,7 @@
 //! Spoken commands: "new line", "new paragraph", and "undo that".
 
+use std::ops::Range;
+
 /// What can be said in one language. A phrase that may well be meant literally doesn't belong here.
 struct Phrases {
     lang: &'static str,
@@ -61,18 +63,41 @@ fn capitalize(s: &str) -> String {
     format!("{}{}{}", &s[..i], c.to_uppercase(), &s[i + c.len_utf8()..])
 }
 
+/// The line break that a phrase asks for, if it is a command.
+fn break_for(p: &Phrases, words: &str) -> Option<&'static str> {
+    let said = plain(words);
+    if p.line.contains(&said.as_str()) {
+        Some("\n")
+    } else if p.paragraph.contains(&said.as_str()) {
+        Some("\n\n")
+    } else {
+        None
+    }
+}
+
+/// Where the phrases that `apply` turns into line breaks are, in bytes.
+pub fn breaks(text: &str, lang: &str) -> Vec<Range<usize>> {
+    let Some(p) = phrases(lang) else { return Vec::new() };
+    let mut at = 0;
+    let mut out = Vec::new();
+    for (words, after) in pieces(text) {
+        if break_for(p, words).is_some() {
+            let start = at + words.len() - words.trim_start().len();
+            out.push(start..start + words.trim().len());
+        }
+        // The pieces are the whole text, one after another.
+        at += words.len() + after.len();
+    }
+    out
+}
+
 /// Puts line breaks where the user said to.
 pub fn apply(text: &str, lang: &str) -> String {
     let Some(p) = phrases(lang) else { return text.to_string() };
     let mut out = String::with_capacity(text.len());
     let mut broke = false;
     for (words, after) in pieces(text) {
-        let said = plain(words);
-        let breaks = if p.line.contains(&said.as_str()) {
-            "\n"
-        } else if p.paragraph.contains(&said.as_str()) {
-            "\n\n"
-        } else {
+        let Some(breaks) = break_for(p, words) else {
             if broke {
                 out += &capitalize(words);
             } else {
