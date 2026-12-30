@@ -10,7 +10,7 @@ use super::{Access, Need};
 use crate::keys::{Bind, HOTKEYS};
 use crate::langs::{self, Model};
 use crate::settings::{self, Settings};
-use crate::{audio, controller, models, words};
+use crate::{audio, cloud, controller, models, words};
 
 unsafe extern "C" {
     pub fn tad_ui_start();
@@ -88,6 +88,29 @@ fn status(m: &'static Model) -> Status {
     Status::Downloading(0.0)
 }
 
+// ---- The Claude key ----
+
+/// What the window knows of the key in the Keychain. The system may ask the user before it answers, so every read and
+/// change is on a thread of its own, and the state has only what the last one found. Never the key itself.
+struct ApiKey {
+    /// Whether one is kept; None until the Keychain has answered.
+    saved: Option<bool>,
+    busy: bool,
+    problem: String,
+}
+
+static KEY: Mutex<ApiKey> = Mutex::new(ApiKey { saved: None, busy: false, problem: String::new() });
+
+/// Saves or removes the key, if asked, then looks whether there is one.
+fn ask_store(change: Option<Option<String>>) {
+    KEY.lock().unwrap().busy = true;
+    std::thread::spawn(move || {
+        let r = change.map_or(Ok(()), |v| crate::platform::set_secret(cloud::KEY, v.as_deref()));
+        let saved = Some(crate::platform::secret(cloud::KEY).is_some());
+        *KEY.lock().unwrap() = ApiKey { saved, busy: false, problem: r.err().unwrap_or_default() };
+    });
+}
+
 // ---- State ----
 
 fn access(a: Access) -> &'static str {
@@ -135,8 +158,9 @@ pub extern "C" fn tad_state() -> *mut c_char {
     let all_ready = s.binds.len() == wanted.len() && wanted.iter().all(|m| m.is_some_and(|m| models::find(m).is_some()));
     let used: Vec<&Model> = wanted.iter().flatten().copied().collect();
     let hotkeys: Vec<String> = HOTKEYS.iter().map(|h| js(h.name)).collect();
+    let key = KEY.lock().unwrap();
     give(format!(
-        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"hotkeys\":[{}],\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"lastText\":{},\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoKey\":{},\"snippets\":{},\"rules\":{}}}",
+        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"hotkeys\":[{}],\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"lastText\":{},\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoKey\":{},\"snippets\":{},\"rules\":{},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{}}}",
         listening && permitted && all_ready && !s.binds.is_empty(),
         controller::paused(),
         perms.join(","),
@@ -153,7 +177,11 @@ pub extern "C" fn tad_state() -> *mut c_char {
         s.fillers,
         s.undo_key.map_or(-1, |k| k as i64),
         js(&s.snippets.join("\n")),
-        js(&s.rules.join("\n"))
+        js(&s.rules.join("\n")),
+        s.cloud,
+        key.saved.map_or("null", |on| if on { "true" } else { "false" }),
+        key.busy,
+        js(&key.problem)
     ))
 }
 
@@ -253,6 +281,30 @@ pub extern "C" fn tad_set_commands(on: bool) {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_fillers(on: bool) {
     change(|s| s.fillers = on);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_cloud(on: bool) {
+    change(|s| s.cloud = on);
+}
+
+/// Looks whether there is a key, for a window that opens.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_read_key() {
+    ask_store(None);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_save_key(key: *const c_char) {
+    let key = arg(key).trim().to_string();
+    if !key.is_empty() {
+        ask_store(Some(Some(key)));
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_remove_key() {
+    ask_store(Some(None));
 }
 
 /// -1 for none. A key that dictates can't be it.
