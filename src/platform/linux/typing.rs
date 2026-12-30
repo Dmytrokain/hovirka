@@ -99,9 +99,9 @@ fn type_all(text: &str) -> Any<()> {
         return Err("the keyboard layout has no empty keys".into());
     }
 
-    // Enter alone could send a half-finished chat message.
-    let (shift, enter) = (keycode(&map, min, SHIFT)?, keycode(&map, min, RETURN)?);
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    // Enter alone could send a half-finished chat message. Looked up only if needed: a layout may lack these keys.
+    let line_break = if text.contains('\n') { Some((keycode(&map, min, SHIFT)?, keycode(&map, min, RETURN)?)) } else { None };
     let mut rest: Vec<char> = text.chars().filter(|&c| c == '\n' || !c.is_control()).collect();
     let mut used = 0;
     while !rest.is_empty() {
@@ -124,9 +124,9 @@ fn type_all(text: &str) -> Any<()> {
         pause(60); // programs have to notice the new keys first
         TYPING.store(true, Relaxed);
         for c in rest.drain(..n) {
-            match c {
-                '\n' => tap(&conn, root, &[shift], enter)?,
-                c => tap(&conn, root, &[], keys[&c])?,
+            match line_break {
+                Some((shift, enter)) if c == '\n' => tap(&conn, root, &[shift], enter)?,
+                _ => tap(&conn, root, &[], keys[&c])?,
             }
         }
         pause(60); // and have to look up the keys before they change again

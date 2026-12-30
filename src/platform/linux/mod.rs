@@ -104,10 +104,10 @@ pub fn focus() -> Option<u64> {
 /// Grabs the hotkeys that other programs shouldn't get. Raw events keep reporting them to us.
 pub fn hotkeys_changed() {
     let Some((conn, root)) = X.get() else { return };
-    let chosen = settings::get().binds;
+    let s = settings::get();
     for (i, h) in HOTKEYS.iter().enumerate().filter(|(_, h)| !h.modifier) {
         _ = conn.ungrab_key(h.code as u8, *root, ModMask::ANY).map(|c| c.ignore_error());
-        if chosen.iter().any(|b| b.key == i) {
+        if s.binds.iter().any(|b| b.key == i) || s.undo_key == Some(i) {
             _ = conn.grab_key(false, *root, ModMask::ANY, h.code as u8, GrabMode::ASYNC, GrabMode::ASYNC).map(|c| c.ignore_error());
         }
     }
