@@ -121,7 +121,6 @@ fn undo() {
 }
 
 /// The user clicked somewhere, so the last text can't be taken back anymore. Must be quick.
-#[allow(dead_code)] // until `platform` reports clicks
 pub fn clicked() {
     KEYS.lock().unwrap().clicked();
     UNDO.lock().unwrap().disturbed();
