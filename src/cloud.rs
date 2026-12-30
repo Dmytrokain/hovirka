@@ -1,6 +1,7 @@
 //! Rewriting a text with Claude, GPT or a server of the user's own. The only place that sends anything the user said.
 
 use std::io::Write;
+use std::net::{IpAddr, Ipv6Addr};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
@@ -76,15 +77,96 @@ impl Target {
     pub fn url(&self) -> Result<String, String> {
         match self.service {
             Service::Claude => Ok("https://api.anthropic.com/v1/messages".into()),
-            _ => Err("not made yet".into()),
+            Service::Gpt => Ok("https://api.openai.com/v1/chat/completions".into()),
+            Service::Server if self.model.trim().is_empty() => Err("no model is named for your server".into()),
+            Service::Server => server_address(&self.address).map(|(url, _)| url),
         }
     }
 
     /// Whether the text never leaves this computer.
     #[allow(dead_code)]
     pub fn stays_here(&self) -> bool {
-        false
+        self.place() == Place::Here
     }
+
+    /// Claude and GPT are always away, and so is an address that can't be read.
+    fn place(&self) -> Place {
+        match self.service {
+            Service::Server => server_address(&self.address).map_or(Place::Away, |(_, place)| place),
+            _ => Place::Away,
+        }
+    }
+}
+
+/// How far a text travels, which decides whether it may go unencrypted.
+#[derive(Clone, Copy, PartialEq)]
+enum Place {
+    /// This computer.
+    Here,
+    /// The user's own network.
+    Nearby,
+    Away,
+}
+
+/// Where a host is. A name that only looks like a local address is away.
+fn place(host: &str) -> Place {
+    match host.parse() {
+        Ok(IpAddr::V4(ip)) if ip.is_loopback() => Place::Here,
+        Ok(IpAddr::V4(ip)) if ip.is_private() || ip.is_link_local() => Place::Nearby,
+        Ok(IpAddr::V6(ip)) if ip.is_loopback() => Place::Here,
+        Ok(IpAddr::V6(ip)) if ip.is_unique_local() || ip.is_unicast_link_local() => Place::Nearby,
+        Ok(_) => Place::Away,
+        Err(_) if host.eq_ignore_ascii_case("localhost") => Place::Here,
+        Err(_) if host.to_ascii_lowercase().ends_with(".local") => Place::Nearby,
+        Err(_) => Place::Away,
+    }
+}
+
+/// The full address of the user's own server, from what they typed, and where it is. Strict on purpose: whatever curl
+/// might read as another host than we do is refused.
+fn server_address(typed: &str) -> Result<(String, Place), String> {
+    let typed = typed.trim();
+    if typed.is_empty() {
+        return Err("the server's address is missing".into());
+    }
+    // `@` would name a user and put the real host after it; curl also decodes `%` in a host.
+    if typed.chars().any(|c| c.is_whitespace() || c.is_control() || "@?#\\".contains(c)) {
+        return Err("the server's address has characters it can't have".into());
+    }
+    let (scheme, rest) = match typed.split_once("://") {
+        Some((s, rest)) => (Some(s.to_ascii_lowercase()), rest),
+        None => (None, typed),
+    };
+    if scheme.as_deref().is_some_and(|s| s != "http" && s != "https") {
+        return Err("the server's address must start with http:// or https://".into());
+    }
+    let rest = rest.trim_end_matches('/');
+    let authority = rest.split('/').next().unwrap_or_default();
+    let wrong = || "the server's address has a wrong host or port".to_string();
+    let (host, port) = match authority.strip_prefix('[') {
+        Some(v6) => {
+            let (host, port) = v6.split_once(']').ok_or_else(wrong)?;
+            host.parse::<Ipv6Addr>().map_err(|_| wrong())?;
+            (host, if port.is_empty() { None } else { Some(port.strip_prefix(':').ok_or_else(wrong)?) })
+        }
+        None => {
+            let (host, port) = authority.split_once(':').map_or((authority, None), |(h, p)| (h, Some(p)));
+            if host.is_empty() || !host.chars().all(|c| c.is_ascii_alphanumeric() || "-._".contains(c)) {
+                return Err(wrong());
+            }
+            (host, port)
+        }
+    };
+    if port.is_some_and(|p| !p.bytes().all(|b| b.is_ascii_digit()) || p.parse::<u16>().unwrap_or(0) == 0) {
+        return Err(wrong());
+    }
+    let place = place(host);
+    let scheme = scheme.unwrap_or_else(|| if place == Place::Away { "https" } else { "http" }.into());
+    if scheme == "http" && place == Place::Away {
+        return Err("use https://, as http is only for your own network".into());
+    }
+    let end = if rest.ends_with("/chat/completions") { "" } else { "/chat/completions" };
+    Ok((format!("{scheme}://{rest}{end}"), place))
 }
 
 pub const CLAUDE_MODEL: &str = "claude-haiku-5-5";
