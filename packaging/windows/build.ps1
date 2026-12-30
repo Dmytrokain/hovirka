@@ -15,11 +15,12 @@ if (-not $Iscc) {
 # WinSparkle, for updates of the app itself: downloaded once and checked.
 $ws = 'target\winsparkle-0.9.4'
 if (-not (Test-Path "$ws\WinSparkle.dll")) {
+    # Also makes target, which a fresh copy of the project doesn't have yet.
+    New-Item -ItemType Directory -Force $ws | Out-Null
     $zip = 'target\winsparkle.zip'
     Invoke-WebRequest 'https://github.com/vslavik/winsparkle/releases/download/v0.9.4/WinSparkle-0.9.4.zip' -OutFile $zip
     if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '6037DF37FC263BD1650A1C4949681A9D40FFE991D01F35892A406CB5D103C976') { throw 'WinSparkle download does not match.' }
     Expand-Archive $zip 'target\winsparkle-zip' -Force
-    New-Item -ItemType Directory -Force $ws | Out-Null
     Copy-Item 'target\winsparkle-zip\WinSparkle-0.9.4\x64\Release\WinSparkle.dll', 'target\winsparkle-zip\WinSparkle-0.9.4\COPYING' $ws
     Remove-Item -Recurse $zip, 'target\winsparkle-zip'
 }
