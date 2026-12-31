@@ -13,6 +13,6 @@ You are the orchestrator, and should be running on Opus: if you aren't, say so b
 5. **If an agent is stuck**, find out why. Change the task, or give it a hint. If an acceptance test is wrong, you may correct it on the base branch, and tell the user. After two rounds without success, ask the user.
 6. **Merge one at a time**: `merge TASK`, then `check-base`. If that fails, repair it before the next one.
 7. **Next wave** only when all builders of this one are merged.
-8. **Finish.** Remove `#[ignore = "1.1"]` from the acceptance tests, clean up leftovers such as `allow(dead_code)`, run `check-base`, and update both READMEs. Then tell the user what works, what only they can try (the criteria marked `manual`), and what is unverified on macOS and Linux.
+8. **Finish.** Remove `#[ignore = "1.2"]` from the acceptance tests, clean up leftovers such as `allow(dead_code)`, run `check-base`, and update both READMEs. Then tell the user what works, what only they can try (the criteria marked `manual`), and what is unverified on macOS and Linux.
 
 Never push, raise the version, or open a pull request without the user's agreement: a new version on main is released to everyone at once. Leave the worktrees until the user agrees to remove them.

@@ -103,6 +103,18 @@ impl Look {
         readable(self.color.unwrap_or(self.theme().accent), self.theme().back)
     }
 
+    /// For the spark while a service rewrites: orange.
+    #[allow(dead_code)]
+    pub fn ai(&self) -> Rgb {
+        todo!()
+    }
+
+    /// For problems: red.
+    #[allow(dead_code)]
+    pub fn problem(&self) -> Rgb {
+        todo!()
+    }
+
     /// As lines of the settings file.
     pub fn save(&self) -> String {
         let color = self.color.map_or(String::new(), |[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"));

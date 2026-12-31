@@ -190,6 +190,12 @@ impl Hotkey {
         kinds.chain(self.code.and_then(key).map(|k| k.name)).collect::<Vec<_>>().join(" + ")
     }
 
+    /// Its name for the user, in the language of the windows. `name` is for the settings file.
+    #[allow(dead_code)]
+    pub fn shown(&self) -> String {
+        todo!()
+    }
+
     /// Whether only modifiers make it. They still reach other programs, so shortcuts and AltGr characters keep working.
     /// The key of any other hotkey is hidden from them, where the system allows it.
     pub fn passes(&self) -> bool {

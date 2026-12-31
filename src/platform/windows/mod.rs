@@ -1,5 +1,6 @@
 //! Windows: a low-level keyboard hook, `SendInput`, and plain Win32 windows.
 
+mod apps;
 mod overlay;
 mod record;
 mod tray;
@@ -7,6 +8,8 @@ mod typing;
 pub mod update;
 mod win;
 
+#[allow(unused_imports)]
+pub use apps::open_apps;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;

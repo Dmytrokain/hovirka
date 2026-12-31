@@ -25,6 +25,18 @@ const PROGRAM: &str = if cfg!(windows) {
     "TelegramDesktop"
 };
 
+/// Adds a word, and how it sounds if that is given. False if there is nothing to add, or it is there already.
+#[allow(dead_code)]
+pub fn add_word(_words: &mut Vec<String>, _word: &str, _sounds: &str) -> bool {
+    todo!()
+}
+
+/// The word of an entry, and how it sounds.
+#[allow(dead_code)]
+pub fn word_parts(_entry: &str) -> (String, Option<String>) {
+    todo!()
+}
+
 impl Window {
     pub(super) fn words_tab(&mut self, ui: &mut Ui) {
         if let Some(set) = self.slang.open {

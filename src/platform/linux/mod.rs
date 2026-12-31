@@ -1,12 +1,15 @@
 //! Linux with X11: XInput 2 for the keys and the mouse's buttons, XTEST for typing, a plain X window for the label,
 //! and a StatusNotifierItem tray icon. On Wayland this only reaches programs that run through XWayland.
 
+mod apps;
 mod label;
 mod record;
 mod tray;
 mod typing;
 mod update;
 
+#[allow(unused_imports)]
+pub use apps::open_apps;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;

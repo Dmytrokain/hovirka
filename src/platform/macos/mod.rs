@@ -3,6 +3,7 @@
 //! Seeing the keys and typing need the Accessibility permission, which the user gives in System Settings,
 //! and hearing needs the microphone's. The settings window asks for both, and opens whenever one is missing.
 
+mod apps;
 mod bridge;
 mod front;
 mod keys;
@@ -11,6 +12,8 @@ mod permissions;
 mod places;
 mod typing;
 
+#[allow(unused_imports)]
+pub use apps::open_apps;
 use std::process::Command;
 use std::time::Duration;
 

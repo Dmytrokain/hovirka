@@ -9,6 +9,7 @@
 mod card;
 mod lines;
 mod paint;
+pub mod signs;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::ops::Range;

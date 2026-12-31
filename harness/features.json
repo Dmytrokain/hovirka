@@ -1,584 +1,398 @@
 {
-  "version": "1.1",
-  "base": "next-1.2",
-  "tasks": [
+ "version": "1.2",
+ "base": "next-1.2",
+ "tasks": [
+  {
+   "id": "sound",
+   "title": "Звуки й перевірка мікрофона",
+   "wave": 1,
+   "agent": "builder",
+   "files": [
+    "src/sounds.rs",
+    "src/meter.rs",
+    "src/audio.rs"
+   ],
+   "criteria": [
     {
-      "id": "keys",
-      "title": "Клавіші",
-      "wave": 1,
-      "agent": "builder",
-      "files": [
-        "src/keys.rs",
-        "src/undo.rs",
-        "src/controller.rs"
-      ],
-      "criteria": [
-        {"text": "Скасування стирає рівно надруковане", "test": "accept::undo::takes_back_exactly_what_was_typed"},
-        {"text": "Ще раз: скасовує попереднє диктування", "test": "accept::undo::then_the_one_before"},
-        {"text": "Не скасовує після натискання чи кліку", "test": "accept::undo::not_after_a_key_or_a_click"},
-        {"text": "Не скасовує в іншому вікні", "test": "accept::undo::not_in_another_window"},
-        {"text": "Окрема клавіша скасування", "test": "accept::hands_free::undo_key"},
-        {"text": "Подвійний дотик вмикає, наступний вимикає", "test": "accept::hands_free::two_taps_start_and_one_ends"},
-        {"text": "Звичайне утримання працює як раніше", "test": "accept::hands_free::holding_still_works"},
-        {"text": "Інша клавіша скасовує запис", "test": "accept::hands_free::another_key_cancels"},
-        {"text": "Працює, лише коли ввімкнено", "test": "accept::hands_free::only_when_switched_on"},
-        {"text": "Продиктувати довгий текст без утримання", "manual": true}
-      ]
+     "text": "Три набори: тихі, короткі, без клацань",
+     "test": "accept::sounds::are_short_quiet_and_end_softly"
     },
     {
-      "id": "text",
-      "title": "Обробка тексту",
-      "wave": 1,
-      "agent": "builder",
-      "files": [
-        "src/text/commands.rs",
-        "src/text/fillers.rs",
-        "src/text/snippets.rs"
-      ],
-      "criteria": [
-        {"text": "«Новий рядок» і «новий абзац»", "test": "accept::commands::breaks_lines"},
-        {"text": "Команда між комами", "test": "accept::commands::between_commas_too"},
-        {"text": "Звичайні речення не чіпає", "test": "accept::commands::leaves_ordinary_sentences_alone"},
-        {"text": "«Скасуй», лише якщо сказано тільки це", "test": "accept::commands::undo_only_when_nothing_else_is_said"},
-        {"text": "Команди сімома мовами", "test": "accept::commands::knows_the_main_languages"},
-        {"text": "Прибирає «е-е», «ем», «um»", "test": "accept::fillers::leaves_out_hesitation"},
-        {"text": "Справжні слова лишає (нім. «um»)", "test": "accept::fillers::leaves_real_words_alone"},
-        {"text": "Самі лише «um» не друкує", "test": "accept::fillers::may_leave_nothing"},
-        {"text": "Шаблон: «мій підпис» → кілька рядків", "test": "accept::snippets::a_phrase_alone_becomes_the_text_exactly"},
-        {"text": "Шаблон усередині речення", "test": "accept::snippets::also_within_a_sentence"},
-        {"text": "Шаблони не чіпають решту тексту", "test": "accept::snippets::leaves_the_rest_alone"}
-      ]
+     "text": "Набори й звуки різні",
+     "test": "accept::sounds::can_be_told_apart"
     },
     {
-      "id": "apps",
-      "title": "Правила для програм",
-      "wave": 1,
-      "agent": "builder",
-      "files": [
-        "src/text/rules.rs",
-        "src/platform/mod.rs",
-        "src/platform/windows/*",
-        "src/platform/linux/*",
-        "src/platform/macos.rs"
-      ],
-      "criteria": [
-        {"text": "Без крапки в кінці", "test": "accept::rules::no_period"},
-        {"text": "Без великої літери на початку", "test": "accept::rules::lowercase"},
-        {"text": "Без розривів рядків", "test": "accept::rules::no_breaks"},
-        {"text": "Лише у вибраній програмі", "test": "accept::rules::only_in_that_program"},
-        {"text": "Впізнає назву програми (Windows)", "test": "accept::rules::names_a_program"},
-        {"text": "Розрив рядка не надсилає повідомлення в чаті", "manual": true},
-        {"text": "Скасування стирає текст у Блокноті й браузері", "manual": true}
-      ]
+     "text": "«Вимкнено» мовчить",
+     "test": "accept::sounds::off_is_silent"
     },
     {
-      "id": "translate",
-      "title": "Переклад (дослідження)",
-      "wave": 1,
-      "agent": "researcher",
-      "files": [
-        "harness/reports/translate.md"
-      ],
-      "criteria": [
-        {"text": "Звіт: моделі, розмір, ліцензія, якість, порада", "file": "harness/reports/translate.md"}
-      ]
+     "text": "Каже «добре чути» після голосу",
+     "test": "accept::meter::a_voice_is_heard_well"
     },
     {
-      "id": "ui",
-      "title": "Навчання й налаштування",
-      "wave": 2,
-      "agent": "builder",
-      "files": [
-        "src/learn.rs",
-        "src/settings_window.rs",
-        "src/platform/macos_ui/*",
-        "src/platform/macos_bridge.rs"
-      ],
-      "criteria": [
-        {"text": "Пропонує виправлені слова", "test": "accept::learn::suggests_the_corrected_words"},
-        {"text": "Інші правки не вважає виправленнями", "test": "accept::learn::suggests_nothing_for_other_edits"},
-        {"text": "Пропонує українські відмінки", "test": "accept::learn::offers_ukrainian_cases"},
-        {"text": "Нові налаштування видно у вікні", "manual": true},
-        {"text": "Виправлення в панелі додає слово", "manual": true}
-      ]
+     "text": "Каже «не чути» після тиші",
+     "test": "accept::meter::silence_is_told_after_a_while"
     },
     {
-      "id": "tone",
-      "title": "Прохання до Claude",
-      "wave": 3,
-      "agent": "builder",
-      "files": [
-        "src/text/ask.rs",
-        "src/cloud.rs"
-      ],
-      "criteria": [
-        {"text": "Знаходить прохання в кінці диктування", "test": "accept::ask::finds_the_request_at_the_end"},
-        {"text": "Незалежно від розділових знаків", "test": "accept::ask::whatever_the_marks"},
-        {"text": "Досить назвати стиль: «Говірка, коротше»", "test": "accept::ask::a_style_alone_is_enough"},
-        {"text": "Розмова про Говірку нічого не надсилає", "test": "accept::ask::talking_about_the_app_asks_nothing"},
-        {"text": "Без тексту переписувати нічого", "test": "accept::ask::nothing_to_rewrite"},
-        {"text": "Прохання сімома мовами", "test": "accept::ask::knows_the_main_languages"},
-        {"text": "Працює, лише коли ввімкнено", "test": "accept::ask::only_when_switched_on"},
-        {"text": "Вміст шаблонів не надсилається", "test": "accept::ask::snippets_are_not_sent"},
-        {"text": "Надсилає лише текст і прохання", "test": "accept::cloud::sends_only_the_text_and_the_request"},
-        {"text": "Бере текст із відповіді", "test": "accept::cloud::takes_the_text_from_the_answer"},
-        {"text": "Обірвана відповідь не замінює текст", "test": "accept::cloud::an_unfinished_answer_is_a_failure"},
-        {"text": "Пояснює, що не так: ключ, гроші, сервер", "test": "accept::cloud::says_what_is_wrong"},
-        {"text": "Ключ і текст не стають параметрами curl", "test": "accept::cloud::keeps_curls_options_apart"}
-      ]
-    },
-    {
-      "id": "secret",
-      "title": "Сховище ключа",
-      "wave": 3,
-      "agent": "builder",
-      "files": [
-        "src/platform/windows/secret.rs",
-        "src/platform/macos_secret.rs",
-        "src/platform/linux/secret.rs"
-      ],
-      "criteria": [
-        {"text": "Windows зберігає, замінює й видаляє ключ", "test": "accept::secret::windows_keeps_a_secret"},
-        {"text": "macOS і Linux зберігають ключ", "manual": true}
-      ]
-    },
-    {
-      "id": "firefox",
-      "title": "Переклад Firefox (проба)",
-      "wave": 3,
-      "agent": "builder",
-      "experiment": true,
-      "files": [
-        "experiments/firefox/*"
-      ],
-      "criteria": [
-        {"text": "Звіт із замірами: швидкість, пам'ять, приклади, порада", "file": "experiments/firefox/REPORT.md"}
-      ]
-    },
-    {
-      "id": "join",
-      "title": "Зміна тону в програмі",
-      "wave": 4,
-      "agent": "builder",
-      "files": [
-        "src/undo.rs",
-        "src/controller.rs",
-        "src/recog.rs",
-        "src/cli.rs",
-        "src/settings_window.rs",
-        "src/platform/macos_ui/*",
-        "src/platform/macos_bridge.rs"
-      ],
-      "criteria": [
-        {"text": "Скасування повертає сказане", "test": "accept::rewritten::undo_brings_back_what_was_said"},
-        {"text": "Не повертає в інше вікно", "test": "accept::rewritten::never_into_another_window"},
-        {"text": "Ключ і перемикач видно в налаштуваннях", "manual": true},
-        {"text": "«Говірка, зроби дружнім» змінює тон", "manual": true},
-        {"text": "Без інтернету друкує сказане й пояснює", "manual": true}
-      ]
-    },
-    {
-      "id": "service",
-      "title": "Claude, GPT або свій сервер",
-      "wave": 5,
-      "agent": "builder",
-      "files": [
-        "src/cloud.rs"
-      ],
-      "criteria": [
-        {"text": "GPT у його форматі", "test": "accept::service::asks_gpt_in_its_own_format"},
-        {"text": "Свій сервер, ключ необов’язковий", "test": "accept::service::asks_the_users_own_server"},
-        {"text": "Розуміє адресу, як її вписали", "test": "accept::service::understands_the_address_as_typed"},
-        {"text": "Небезпечну адресу відхиляє", "test": "accept::service::refuses_an_unsafe_address"},
-        {"text": "Знає, що лишається на комп’ютері", "test": "accept::service::knows_what_stays_on_this_computer"},
-        {"text": "Бере текст із відповіді, обірвану відхиляє", "test": "accept::service::takes_the_text_from_their_answer"},
-        {"text": "Каже, хто і чому не зміг", "test": "accept::service::says_who_failed_and_why"},
-        {"text": "Claude працює як раніше", "test": "accept::cloud::sends_only_the_text_and_the_request"},
-        {"text": "Ключ не стає параметром curl", "test": "accept::cloud::keeps_curls_options_apart"}
-      ]
-    },
-    {
-      "id": "marks",
-      "title": "Своє ім’я і блакитні команди",
-      "wave": 5,
-      "agent": "builder",
-      "files": [
-        "src/text.rs",
-        "src/text/ask.rs",
-        "src/text/commands.rs",
-        "src/label.rs"
-      ],
-      "criteria": [
-        {"text": "Відгукується на своє ім’я", "test": "accept::named::answers_to_the_users_name"},
-        {"text": "Ім’я може мати два слова", "test": "accept::named::a_name_may_have_two_words"},
-        {"text": "Розмова про Макса нічого не надсилає", "test": "accept::named::talking_about_someone_asks_nothing"},
-        {"text": "Закоротке ім’я не діє", "test": "accept::named::no_name_that_is_too_short"},
-        {"text": "Прохання стає блакитним", "test": "accept::marks::marks_a_request_once_it_is_one"},
-        {"text": "Те, що надрукується, лишається білим", "test": "accept::marks::marks_nothing_that_will_be_typed"},
-        {"text": "«Новий рядок» теж блакитний", "test": "accept::marks::marks_spoken_commands"},
-        {"text": "Колір переходить на наступний рядок", "test": "accept::marks::a_mark_goes_on_in_the_next_line"},
-        {"text": "Розмова про Говірку нічого не надсилає", "test": "accept::ask::talking_about_the_app_asks_nothing"}
-      ]
-    },
-    {
-      "id": "stage",
-      "title": "Жива сцена й навчання імені",
-      "wave": 5,
-      "agent": "builder",
-      "files": [
-        "src/demo.rs",
-        "src/hear.rs"
-      ],
-      "criteria": [
-        {"text": "Грає сама і спиняється", "test": "accept::demo::plays_by_itself_and_rests"},
-        {"text": "Можна затиснути клавішу", "test": "accept::demo::the_user_can_hold_the_key"},
-        {"text": "Два дотики й натиск", "test": "accept::demo::two_taps_and_one_press"},
-        {"text": "Команди блакитні й виконуються", "test": "accept::demo::commands_are_blue_and_followed"},
-        {"text": "Грає зі словами людини", "test": "accept::demo::plays_with_the_users_own_words"},
-        {"text": "Без анімацій показує кінець", "test": "accept::demo::without_animations_shows_how_it_ends"},
-        {"text": "Бере ім’я зі сказаного", "test": "accept::hear::takes_the_name_from_what_was_said"},
-        {"text": "Одне ім’я на мову", "test": "accept::hear::keeps_one_for_each_language"}
-      ]
-    },
-    {
-      "id": "core",
-      "title": "З’єднати все в програмі",
-      "wave": 6,
-      "agent": "builder",
-      "files": [
-        "src/controller.rs",
-        "src/recog.rs",
-        "src/cli.rs",
-        "src/main.rs",
-        "src/platform/windows/*",
-        "src/platform/linux/*"
-      ],
-      "criteria": [
-        {"text": "Скасування переписаного працює", "test": "accept::rewritten::undo_brings_back_what_was_said"},
-        {"text": "Не друкує в інше вікно", "test": "accept::rewritten::never_into_another_window"},
-        {"text": "Команда блакитна, поки говориш", "manual": true},
-        {"text": "«Джарвіс, зроби коротше» працює", "manual": true},
-        {"text": "Переписує GPT або свій сервер", "manual": true},
-        {"text": "«Що нового» раз після оновлення", "manual": true}
-      ]
-    },
-    {
-      "id": "options",
-      "title": "Налаштування: модель, ім’я, довідка",
-      "wave": 6,
-      "agent": "builder",
-      "files": [
-        "src/settings_window.rs"
-      ],
-      "criteria": [
-        {"text": "Небезпечну адресу відхиляє", "test": "accept::service::refuses_an_unsafe_address"},
-        {"text": "Одне ім’я на мову", "test": "accept::hear::keeps_one_for_each_language"},
-        {"text": "Вибір моделі й «Test» у вікні", "manual": true},
-        {"text": "«Say it» запам’ятовує ім’я", "manual": true},
-        {"text": "Telegram відкривається", "manual": true}
-      ]
-    },
-    {
-      "id": "mac",
-      "title": "macOS: усе нове",
-      "wave": 6,
-      "agent": "builder",
-      "files": [
-        "src/platform/macos_ui/*",
-        "src/platform/macos_bridge.rs",
-        "src/platform/macos.rs"
-      ],
-      "criteria": [
-        {"text": "Нічого не зламано", "test": "accept::demo::plays_by_itself_and_rests"},
-        {"text": "Збирається й працює на Mac", "manual": true}
-      ]
-    },
-    {
-      "id": "tour",
-      "title": "Тур і «Що нового»",
-      "wave": 7,
-      "agent": "builder",
-      "files": [
-        "src/tour_window.rs",
-        "src/settings_window.rs",
-        "src/main.rs"
-      ],
-      "criteria": [
-        {"text": "Сцена грає і спиняється", "test": "accept::demo::plays_by_itself_and_rests"},
-        {"text": "Можна затиснути клавішу", "test": "accept::demo::the_user_can_hold_the_key"},
-        {"text": "Тур: усі кроки можна спробувати", "manual": true},
-        {"text": "«Що нового» показує приклади", "manual": true},
-        {"text": "Тур відкривається після навчання", "manual": true}
-      ]
-    },
-    {
-      "id": "chords",
-      "title": "Клавіші натисканням",
-      "wave": 8,
-      "agent": "builder",
-      "files": [
-        "src/keys.rs",
-        "src/controller.rs",
-        "src/platform/mod.rs",
-        "src/platform/windows/*",
-        "src/platform/linux/*",
-        "src/platform/macos.rs"
-      ],
-      "criteria": [
-        {"text": "Комбінацію тримають", "test": "accept::hotkeys::a_combination_is_held"},
-        {"text": "Лише саме ця комбінація", "test": "accept::hotkeys::only_exactly_that_combination"},
-        {"text": "Самі модифікатори: Ctrl + Win", "test": "accept::hotkeys::modifiers_alone_make_a_combination"},
-        {"text": "Одна клавіша переростає в комбінацію", "test": "accept::hotkeys::one_hotkey_may_grow_into_another"},
-        {"text": "Два дотики комбінацією", "test": "accept::hotkeys::two_taps_work_with_a_combination"},
-        {"text": "Скасування комбінацією", "test": "accept::hotkeys::undo_by_a_combination"},
-        {"text": "Записує натиснуте", "test": "accept::hotkeys::records_what_is_pressed"},
-        {"text": "Каже, які клавіші не можна", "test": "accept::hotkeys::says_which_keys_cannot_be_used"},
-        {"text": "Каже, що варто знати про клавішу", "test": "accept::hotkeys::says_what_to_know_about_a_key"},
-        {"text": "Утримання й дотики як раніше", "test": "accept::hands_free::two_taps_start_and_one_ends"},
-        {"text": "Після комбінації текст друкується без ярликів", "manual": true}
-      ]
-    },
-    {
-      "id": "look",
-      "title": "Вигляд напису й теми",
-      "wave": 8,
-      "agent": "builder",
-      "files": [
-        "src/look.rs",
-        "src/label.rs"
-      ],
-      "criteria": [
-        {"text": "Читабельний колір лишається, яким вибрали", "test": "accept::look::a_readable_color_stays_as_chosen"},
-        {"text": "Жоден колір не робить слова нечитабельними", "test": "accept::look::no_color_makes_the_words_unreadable"},
-        {"text": "Підправлений колір того ж відтінку", "test": "accept::look::a_corrected_color_keeps_its_hue"},
-        {"text": "Стоїть там, де поставили", "test": "accept::look::stands_where_it_was_put"},
-        {"text": "Колір переходить на наступний рядок", "test": "accept::marks::a_mark_goes_on_in_the_next_line"},
-        {"text": "Теми й місця гарні на екрані", "manual": true}
-      ]
-    },
-    {
-      "id": "styles",
-      "title": "Власні стилі",
-      "wave": 8,
-      "agent": "builder",
-      "files": [
-        "src/text.rs",
-        "src/text/ask.rs",
-        "src/cloud.rs"
-      ],
-      "criteria": [
-        {"text": "Стиль за назвою", "test": "accept::styles::a_style_is_asked_for_by_its_name"},
-        {"text": "Стиль усередині прохання", "test": "accept::styles::also_within_a_request"},
-        {"text": "Назва може бути як прохання", "test": "accept::styles::a_style_may_be_named_like_a_request"},
-        {"text": "Розмова нічого не надсилає", "test": "accept::styles::talking_is_no_request"},
-        {"text": "Недописаний стиль нічого не робить", "test": "accept::styles::an_unfinished_style_does_nothing"},
-        {"text": "Стиль блакитний на екрані", "test": "accept::styles::a_style_is_blue"},
-        {"text": "Розмова про Говірку нічого не надсилає", "test": "accept::ask::talking_about_the_app_asks_nothing"}
-      ]
-    },
-    {
-      "id": "pages",
-      "title": "Налаштування з вкладками",
-      "wave": 9,
-      "agent": "builder",
-      "files": [
-        "src/keys.rs",
-        "src/label.rs",
-        "src/look.rs",
-        "src/settings.rs",
-        "src/text/ask.rs",
-        "src/platform/text.rs",
-        "src/platform/mod.rs",
-        "src/platform/windows/*",
-        "src/platform/linux/*",
-        "src/settings_window.rs",
-        "src/settings_window/*",
-        "src/cli.rs",
-        "src/controller.rs",
-        "src/tour_window.rs",
-        "src/main.rs"
-      ],
-      "criteria": [
-        {"text": "Записує натиснуте", "test": "accept::hotkeys::records_what_is_pressed"},
-        {"text": "Жоден колір не робить слова нечитабельними", "test": "accept::look::no_color_makes_the_words_unreadable"},
-        {"text": "Клавіша натисканням у вікні", "manual": true},
-        {"text": "Вигляд міняється відразу", "manual": true},
-        {"text": "«Try it» переписує приклад", "manual": true}
-      ]
-    },
-    {
-      "id": "macpages",
-      "title": "macOS: кастомізація",
-      "wave": 9,
-      "agent": "builder",
-      "files": [
-        "src/platform/macos.rs",
-        "src/platform/macos_ui/*",
-        "src/platform/macos_bridge.rs"
-      ],
-      "criteria": [
-        {"text": "Нічого не зламано", "test": "accept::hotkeys::records_what_is_pressed"},
-        {"text": "Збирається й працює на Mac", "manual": true}
-      ]
-    },
-    {
-      "id": "lang",
-      "title": "Українська: повідомлення й меню",
-      "wave": 10,
-      "agent": "builder",
-      "files": [
-        "src/keys.rs",
-        "src/controller.rs",
-        "src/controller/*",
-        "src/cloud.rs",
-        "src/models.rs",
-        "src/audio.rs",
-        "src/hear.rs",
-        "src/recog.rs",
-        "src/api_key.rs",
-        "src/look.rs",
-        "src/slang.rs",
-        "src/main.rs",
-        "src/platform/mod.rs",
-        "src/platform/windows/*",
-        "src/platform/linux/*",
-        "src/platform/macos/mod.rs",
-        "src/platform/macos/permissions.rs",
-        "src/platform/macos/places.rs",
-        "src/platform/macos/secret.rs",
-        "res/ui/uk/core.tsv"
-      ],
-      "criteria": [
-        {"text": "Усі повідомлення й меню перекладені", "test": "accept::tr::messages_and_menus"},
-        {"text": "94 мови мають українські назви", "test": "accept::tr::languages_have_names"},
-        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"},
-        {"text": "Напис і меню трею українською", "manual": true}
-      ]
-    },
-    {
-      "id": "guide",
-      "title": "Список можливостей і сцена",
-      "wave": 10,
-      "agent": "builder",
-      "files": [
-        "src/features.rs",
-        "src/demo.rs",
-        "res/ui/uk/guide.tsv"
-      ],
-      "criteria": [
-        {"text": "Кожна можливість в одному рядку", "test": "accept::features::each_is_explained_in_a_line"},
-        {"text": "Каже, що ввімкнено", "test": "accept::features::says_what_is_on"},
-        {"text": "Переписуванню потрібен ключ", "test": "accept::features::rewriting_needs_a_key"},
-        {"text": "Поради не повторюються й закінчуються", "test": "accept::features::tips_end"},
-        {"text": "Сленг виділено там, де він друкується", "test": "accept::tour::slang_is_marked_where_it_is_typed"},
-        {"text": "Сленг латинкою, якщо так вибрано", "test": "accept::tour::slang_is_written_as_the_user_has_it"},
-        {"text": "Утримання і «без рук» в одному кроці", "test": "accept::tour::holding_and_hands_free_share_a_step"},
-        {"text": "Українською сцена говорить українською", "test": "accept::tour::the_stage_speaks_the_language_of_the_windows"},
-        {"text": "Тексти перекладені", "test": "accept::tr::the_stage_and_the_list"},
-        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"}
-      ]
-    },
-    {
-      "id": "rows",
-      "title": "Шаблони й правила рядками",
-      "wave": 10,
-      "agent": "builder",
-      "files": [
-        "src/text/rules.rs",
-        "src/text/snippets.rs"
-      ],
-      "criteria": [
-        {"text": "Шаблон показано й збережено як введено", "test": "accept::rows::a_snippet_is_shown_and_kept_as_typed"},
-        {"text": "Кожна програма один раз", "test": "accept::rows::programs_are_shown_once_with_their_rules"},
-        {"text": "Правило міняється для однієї програми", "test": "accept::rows::a_rule_is_switched_for_one_program"},
-        {"text": "Програму додають і прибирають", "test": "accept::rows::programs_are_added_and_removed"}
-      ]
-    },
-    {
-      "id": "newtour",
-      "title": "Новий тур і список",
-      "wave": 11,
-      "agent": "builder",
-      "files": [
-        "src/demo.rs",
-        "src/tour_window.rs",
-        "src/cli.rs",
-        "src/main.rs",
-        "src/controller.rs",
-        "src/text/rules.rs",
-        "src/text/snippets.rs",
-        "src/settings_window.rs",
-        "src/settings_window/news.rs",
-        "src/settings_window/help.rs",
-        "src/settings_window/panel.rs",
-        "src/settings_window/lists.rs",
-        "src/settings_window/guide.rs",
-        "res/ui/uk/windows.tsv"
-      ],
-      "criteria": [
-        {"text": "Тур, новини, довідка, панель і слова перекладені", "test": "accept::tr::the_tour_and_the_news"},
-        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"},
-        {"text": "Тур зі сленгом, шість кроків", "manual": true},
-        {"text": "Плитки ведуть куди треба", "manual": true},
-        {"text": "Порада в панелі", "manual": true},
-        {"text": "Шаблони й правила кнопками", "manual": true}
-      ]
-    },
-    {
-      "id": "tabs",
-      "title": "Українська: налаштування",
-      "wave": 11,
-      "agent": "builder",
-      "files": [
-        "src/settings_window/ai.rs",
-        "src/settings_window/choose.rs",
-        "src/settings_window/dictation.rs",
-        "src/settings_window/languages.rs",
-        "src/settings_window/look_tab.rs",
-        "src/settings_window/preview.rs",
-        "src/settings_window/setup.rs",
-        "src/settings_window/slang.rs",
-        "src/settings_window/styles.rs",
-        "src/settings_window/tabs.rs",
-        "src/settings_window/widgets.rs",
-        "res/ui/uk/tabs.tsv"
-      ],
-      "criteria": [
-        {"text": "Усі вкладки й навчання перекладені", "test": "accept::tr::the_settings"},
-        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"},
-        {"text": "Мова міняється відразу", "manual": true},
-        {"text": "Нічого не обрізано", "manual": true}
-      ]
-    },
-    {
-      "id": "newmac",
-      "title": "macOS: новий тур і список",
-      "wave": 11,
-      "agent": "builder",
-      "files": [
-        "src/platform/macos/ui/*",
-        "src/platform/macos/bridge/*",
-        "res/ui/uk/mac.tsv"
-      ],
-      "criteria": [
-        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"},
-        {"text": "Збирається й працює на Mac", "manual": true}
-      ]
-    },
-    {
-      "id": "ukmac",
-      "title": "Українська: вікна macOS",
-      "wave": 12,
-      "agent": "builder",
-      "files": [
-        "src/platform/macos/*",
-        "res/ui/uk/mac.tsv"
-      ],
-      "criteria": [
-        {"text": "Усі вікна macOS перекладені", "test": "accept::tr::the_windows_of_macos"},
-        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"},
-        {"text": "Збирається й працює на Mac", "manual": true}
-      ]
+     "text": "Звук чути відразу, і він не заважає розпізнаванню",
+     "manual": true
     }
-  ]
+   ]
+  },
+  {
+   "id": "presence",
+   "title": "Вітання, віхи, останні тексти",
+   "wave": 1,
+   "agent": "builder",
+   "files": [
+    "src/presence.rs",
+    "src/clock.rs",
+    "src/recent.rs",
+    "res/ui/uk/presence.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Вітання за часом і датою",
+     "test": "accept::presence::greets_by_the_time"
+    },
+    {
+     "text": "Слова рахує й мовами без пробілів",
+     "test": "accept::presence::counts_words"
+    },
+    {
+     "text": "Картка після першого диктування, один раз",
+     "test": "accept::presence::the_first_dictation_is_celebrated_once"
+    },
+    {
+     "text": "Віхи: 1000, 10 000, 50 000…",
+     "test": "accept::presence::milestones_are_rare"
+    },
+    {
+     "text": "Рахунок переживає перезапуск",
+     "test": "accept::presence::the_counts_survive"
+    },
+    {
+     "text": "Три останні тексти, найновіший перший",
+     "test": "accept::recent::keeps_the_latest"
+    },
+    {
+     "text": "Тексти доходять до панелі цілими",
+     "test": "accept::recent::reach_the_panel"
+    },
+    {
+     "text": "Тексти перекладені",
+     "test": "accept::tr::the_presence"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    }
+   ]
+  },
+  {
+   "id": "icon",
+   "title": "Рухомий значок",
+   "wave": 1,
+   "agent": "builder",
+   "files": [
+    "src/icon.rs",
+    "src/platform/mod.rs",
+    "src/platform/windows/tray.rs",
+    "src/platform/windows/mod.rs",
+    "src/platform/linux/tray.rs",
+    "src/platform/linux/mod.rs",
+    "src/platform/macos/mod.rs"
+   ],
+   "criteria": [
+    {
+     "text": "Кожен стан видно навіть у 16 пікселів",
+     "test": "accept::icon::states_can_be_told_apart"
+    },
+    {
+     "text": "Рухається лише коли щось відбувається",
+     "test": "accept::icon::moves_only_while_something_happens"
+    },
+    {
+     "text": "Блакитна хвиля, помаранчева іскра",
+     "test": "accept::icon::has_the_colors_of_the_label"
+    },
+    {
+     "text": "Рухається в треї й не навантажує комп’ютер",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "label",
+   "title": "Напис: галочка, іскра, помилки",
+   "wave": 2,
+   "agent": "builder",
+   "files": [
+    "src/label.rs",
+    "src/label/*",
+    "src/look.rs"
+   ],
+   "criteria": [
+    {
+     "text": "Хвиля перетекає в галочку й іскру",
+     "test": "accept::signs::a_line_glides_into_another"
+    },
+    {
+     "text": "Іскра має чотири промені",
+     "test": "accept::signs::the_spark_is_a_star"
+    },
+    {
+     "text": "Галочка схожа на галочку",
+     "test": "accept::signs::the_check_is_a_check"
+    },
+    {
+     "text": "Помаранчевий для ШІ, червоний для помилок, у кожній темі",
+     "test": "accept::look::ai_is_orange_and_problems_are_red"
+    },
+    {
+     "text": "Рухається плавно",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "names",
+   "title": "Назви клавіш і відкриті програми",
+   "wave": 2,
+   "agent": "builder",
+   "files": [
+    "src/keys.rs",
+    "src/platform/windows/apps.rs",
+    "src/platform/linux/apps.rs",
+    "src/platform/macos/apps.rs",
+    "res/ui/uk/names.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Українською: «Правий Alt»",
+     "test": "accept::hotkeys::keys_are_named_in_ukrainian"
+    },
+    {
+     "text": "У файлі назви лишаються ті самі",
+     "test": "accept::hotkeys::the_file_keeps_the_english_names"
+    },
+    {
+     "text": "Список відкритих програм",
+     "test": "accept::rules::open_programs_can_be_listed"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    }
+   ]
+  },
+  {
+   "id": "frame",
+   "title": "Налаштування: меню збоку й пошук",
+   "wave": 2,
+   "agent": "builder",
+   "files": [
+    "src/settings_window.rs",
+    "src/settings_window/tabs.rs",
+    "src/settings_window/search.rs",
+    "src/settings_window/guide.rs",
+    "src/settings_window/help.rs",
+    "src/settings_window/slang.rs",
+    "src/settings_window/widgets.rs",
+    "src/settings_window/choose.rs",
+    "src/settings_window/languages.rs",
+    "src/settings_window/lists.rs",
+    "src/settings_window/panel.rs",
+    "src/settings_window/mic.rs",
+    "src/settings_window/dictation.rs",
+    "src/features.rs",
+    "res/ui/uk/pages.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Знаходить українською й англійською",
+     "test": "accept::search::finds_in_either_language"
+    },
+    {
+     "text": "Знаходить частину слова, без регістру",
+     "test": "accept::search::part_of_a_word_is_enough"
+    },
+    {
+     "text": "Кожен розділ можна знайти",
+     "test": "accept::search::every_section_can_be_found"
+    },
+    {
+     "text": "Порожній пошук нічого не показує",
+     "test": "accept::search::nothing_for_nothing"
+    },
+    {
+     "text": "Вікна перекладені",
+     "test": "accept::tr::the_new_windows"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Меню збоку, пошук, клавіатура",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "flow",
+   "title": "Значок, звуки й картки під час диктування",
+   "wave": 3,
+   "agent": "builder",
+   "files": [
+    "src/controller.rs",
+    "src/controller/*",
+    "src/main.rs",
+    "src/platform/windows/mod.rs",
+    "src/platform/linux/mod.rs",
+    "src/platform/macos/mod.rs",
+    "src/presence.rs",
+    "src/recent.rs",
+    "res/ui/uk/presence.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Повідомлення перекладені",
+     "test": "accept::tr::messages_and_menus"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Краплі на початку й у кінці, не на випадковий натиск",
+     "manual": true
+    },
+    {
+     "text": "Галочка після друку, іскра під час переписування",
+     "manual": true
+    },
+    {
+     "text": "Картки: перше диктування, віха, «Запам’ятала»",
+     "manual": true
+    },
+    {
+     "text": "Перший текст після звуку розпізнано повністю",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "pages",
+   "title": "Розділи: слова, програми, мікрофон",
+   "wave": 3,
+   "agent": "builder",
+   "files": [
+    "src/settings_window/lists.rs",
+    "src/settings_window/dictation.rs",
+    "src/settings_window/languages.rs",
+    "src/settings_window/look_tab.rs",
+    "res/ui/uk/pages.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Слово додають і прибирають кнопками",
+     "test": "accept::rows::words_are_added_and_removed"
+    },
+    {
+     "text": "Розділи перекладені",
+     "test": "accept::tr::the_settings"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Вибір з відкритих програм",
+     "manual": true
+    },
+    {
+     "text": "Перевірка мікрофона лише з кнопки",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "sides",
+   "title": "Панель і перше знайомство",
+   "wave": 3,
+   "agent": "builder",
+   "files": [
+    "src/settings_window/panel.rs",
+    "src/settings_window/setup.rs",
+    "res/ui/uk/sides.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Панель і навчання перекладені",
+     "test": "accept::tr::the_new_windows"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Три останні тексти, вибір мікрофона",
+     "manual": true
+    },
+    {
+     "text": "Крок «Мікрофон» каже, чи чути",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "macside",
+   "title": "macOS: значок, панель, знайомство",
+   "wave": 4,
+   "agent": "builder",
+   "files": [
+    "src/platform/macos/*",
+    "res/ui/uk/mac.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Вікна macOS перекладені",
+     "test": "accept::tr::the_windows_of_macos"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Збирається й працює на Mac",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "macset",
+   "title": "macOS: налаштування з меню збоку",
+   "wave": 5,
+   "agent": "builder",
+   "files": [
+    "src/platform/macos/*",
+    "res/ui/uk/mac.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Вікна macOS перекладені",
+     "test": "accept::tr::the_windows_of_macos"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Збирається й працює на Mac",
+     "manual": true
+    }
+   ]
+  }
+ ]
 }

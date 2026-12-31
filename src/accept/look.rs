@@ -51,3 +51,17 @@ fn stands_where_it_was_put() {
         }
     }
 }
+
+/// In every theme, whatever color the user chose, both can be read and told from each other.
+#[ignore = "1.2"]
+#[test]
+fn ai_is_orange_and_problems_are_red() {
+    for (theme, t) in THEMES.iter().enumerate() {
+        let look = Look { theme, color: Some([90, 200, 250]), ..Look::FIRST };
+        let ([r, g, b], red) = (look.ai().map(f32::from), look.problem().map(f32::from));
+        assert!(contrast(look.ai(), t.back) >= 4.5 && contrast(look.problem(), t.back) >= 4.5, "{}", t.name);
+        assert!(r > g && g > b, "{}: {r} {g} {b}", t.name);
+        assert!(red[0] > red[1] + 60.0 && (red[1] - red[2]).abs() < 40.0, "{}: {red:?}", t.name);
+        assert!((g - b) > (red[1] - red[2]).abs() + 20.0, "{}: {r} {g} {b} and {red:?}", t.name);
+    }
+}

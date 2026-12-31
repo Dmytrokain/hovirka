@@ -5,6 +5,7 @@
 //! - `quit_running`: closes the running app and waits for it.
 //! - `type_text`: types into the focused program; a line break is Shift+Enter, so that a chat doesn't send the
 //!   message. `backspace`: presses Backspace that many times there. Neither press reaches `controller` as the user's.
+//! - `open_apps`: the names of the programs with windows.
 //! - `active_app`: the focused program's name. `focus`: a number for its window. None if the system can't tell.
 //!   Windows also has `app_of`, the name of the program with a process id.
 //! - `is_down`: whether a hotkey is down, if the system can tell.
