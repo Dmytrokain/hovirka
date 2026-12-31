@@ -31,14 +31,18 @@ fn press(vk: u16, flags: u32) -> INPUT {
     key(vk, unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) } as u16, flags)
 }
 
-/// With Ctrl or Alt still down, letters would act as shortcuts, and Backspace would take whole words. Not forever:
-/// the system may be wrong about a key, and then the words mustn't be stuck.
-fn wait_for_modifiers() {
+/// With Ctrl or Alt still down, letters would act as shortcuts, and Backspace would take whole words. Not forever: the
+/// system may be wrong about a key. Returns whether they are up.
+fn wait_for_modifiers() -> bool {
     let held = || [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN].iter().any(|&k| unsafe { GetAsyncKeyState(k as i32) } < 0);
     let since = Instant::now();
-    while held() && since.elapsed() < Duration::from_secs(10) {
+    while held() {
+        if since.elapsed() > Duration::from_secs(10) {
+            return false;
+        }
         std::thread::sleep(Duration::from_millis(10));
     }
+    true
 }
 
 fn send_slowly(k: &[INPUT]) {
@@ -48,6 +52,7 @@ fn send_slowly(k: &[INPUT]) {
 
 /// Types text into the focused program, leaving the clipboard alone.
 pub fn type_text(text: &str) {
+    // Characters are sent as such, not as keys, so if a key is stuck they still arrive.
     wait_for_modifiers();
     for (i, line) in text.replace("\r\n", "\n").split(['\n', '\r']).enumerate() {
         // Enter alone could send a half-finished chat message.
@@ -62,13 +67,16 @@ pub fn type_text(text: &str) {
     }
 }
 
-/// Presses Backspace that many times.
-pub fn backspace(characters: usize) {
-    wait_for_modifiers();
+/// Presses Backspace that many times. False if that would have deleted something else.
+pub fn backspace(characters: usize) -> bool {
+    if !wait_for_modifiers() {
+        return false;
+    }
     let one = [press(VK_BACK, 0), press(VK_BACK, KEYEVENTF_KEYUP)];
     for start in (0..characters).step_by(16) {
         send_slowly(&one.repeat((characters - start).min(16)));
     }
+    true
 }
 
 pub fn copy(hwnd: HWND, text: &str) {

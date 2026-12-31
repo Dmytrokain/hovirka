@@ -26,12 +26,14 @@ pub fn type_text(text: &str) {
     TYPING.store(false, Relaxed);
 }
 
-/// Presses Backspace that many times.
-pub fn backspace(characters: usize) {
-    if let Err(e) = erase(characters) {
+/// Presses Backspace that many times. False if that didn't work.
+pub fn backspace(characters: usize) -> bool {
+    let done = erase(characters);
+    if let Err(e) = &done {
         eprintln!("typing: {e}");
     }
     TYPING.store(false, Relaxed);
+    done.is_ok()
 }
 
 fn keysym(c: char) -> u32 {
@@ -45,12 +47,15 @@ fn pause(ms: u64) {
     std::thread::sleep(Duration::from_millis(ms));
 }
 
-/// With Ctrl or Alt still down, letters would act as shortcuts, and Backspace would take whole words. Not forever:
-/// a stuck key mustn't keep the words.
+/// With Ctrl or Alt still down, letters would act as shortcuts, and Backspace would take whole words. Not forever,
+/// but then nothing is typed: the words are kept as the last text.
 fn wait_for_modifiers(conn: &RustConnection, root: Window) -> Any<()> {
     let held = KeyButMask::SHIFT | KeyButMask::CONTROL | KeyButMask::MOD1 | KeyButMask::MOD4 | KeyButMask::MOD5;
     let since = Instant::now();
-    while u16::from(conn.query_pointer(root)?.reply()?.mask) & u16::from(held) != 0 && since.elapsed() < Duration::from_secs(10) {
+    while u16::from(conn.query_pointer(root)?.reply()?.mask) & u16::from(held) != 0 {
+        if since.elapsed() > Duration::from_secs(10) {
+            return Err("Ctrl, Alt, Shift or Super stays down".into());
+        }
         pause(10);
     }
     Ok(())

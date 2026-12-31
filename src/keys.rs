@@ -567,6 +567,8 @@ pub fn judge(held: &[u32]) -> Result<Choice, String> {
         "Ctrl + Z" | "Command + Z" => Some("undoes"),
         "Ctrl + S" | "Command + S" => Some("saves"),
         "Ctrl + A" => Some("selects everything"),
+        "Alt + F4" => Some("closes the window"),
+        "Alt + Tab" | "Command + Tab" => Some("switches programs"),
         "Command + Space" => Some("opens the search"),
         "Win + L" | "Super + L" => Some("locks the computer"),
         _ => None,

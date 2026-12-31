@@ -361,13 +361,14 @@ pub fn type_text(text: &str) {
 }
 
 /// Presses Backspace that many times.
-pub fn backspace(characters: usize) {
+pub fn backspace(characters: usize) -> bool {
     wait_for_modifiers();
     for _ in 0..characters {
         press(BACKSPACE, true, CGEventFlags(0));
         press(BACKSPACE, false, CGEventFlags(0));
         pause();
     }
+    true // each press says itself that no modifier is down
 }
 
 fn type_part(units: &[u16]) {

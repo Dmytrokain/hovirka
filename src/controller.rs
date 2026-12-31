@@ -182,7 +182,9 @@ fn undo() {
     if n == 0 {
         return;
     }
-    platform::backspace(n);
+    if !platform::backspace(n) {
+        return;
+    }
     let Some(original) = original else { return };
     LAST_TEXT.lock().unwrap().clone_from(&original.trim_end_matches(' ').to_string());
     if platform::focus() == focus {
