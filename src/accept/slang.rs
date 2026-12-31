@@ -43,6 +43,31 @@ fn borrowed_words_can_be_written_in_latin_letters() {
     assert!(shown(&s.slang).contains("pull request") && shown(&Chosen::NONE).contains("пул-реквест"));
 }
 
+/// A word of the slang that is also an ordinary one is left as it was heard.
+#[test]
+fn ordinary_words_are_not_replaced() {
+    let s = with(|c, _| ["en-tech", "en-business", "en-internet"].map(|id| c.switch(set(id), true)).into_iter().collect());
+    let said = "We want to buy in bulk, wait til Monday, and watch a series a week in discord.";
+    assert_eq!(typed(&s, "en", said), said);
+    assert_eq!(typed(&s, "en", "The ebitda and the soc 2 are on github."), "The EBITDA and the SOC 2 are on GitHub.");
+    assert!(slang::hints(&s, "en").contains(&"buy-in"));
+}
+
+/// Dictation stays as quick with every set on.
+#[test]
+fn all_sets_are_quick() {
+    let s = with(|c, _| slang::SETS.iter().for_each(|set| { c.switch(set, true); c.write_latin(set, true) }));
+    let text = "Глянь мій пул реквест, а потім задеплой це на стейджинг. ".repeat(20);
+    let start = std::time::Instant::now();
+    let entries = slang::entries(&s, "uk");
+    for _ in 0..10 {
+        assert!(fix(&text, &entries).contains("pull request"));
+    }
+    let each = start.elapsed() / 10;
+    println!("{} entries, {each:?} each", entries.len());
+    assert!(each.as_millis() < if cfg!(debug_assertions) { 2000 } else { 60 }, "{each:?}");
+}
+
 #[test]
 fn a_word_can_be_left_out() {
     let s = with(|c, it| {

@@ -45,6 +45,8 @@ pub struct Word {
     /// What the model writes instead of it.
     misheard: Vec<&'static str>,
     pub meaning: &'static str,
+    /// Whether it means something else too, outside of the slang. Then the model is only told to expect it.
+    ordinary: bool,
 }
 
 impl Set {
@@ -75,15 +77,19 @@ impl Set {
     fn entries(&self, chosen: &Chosen) -> Vec<String> {
         let latin = chosen.latin.iter().any(|id| id == self.id);
         let mut out = Vec::new();
-        for w in self.words().iter().filter(|w| !chosen.left_out(self, w.word)) {
+        for w in self.words().iter().filter(|w| !w.ordinary && !chosen.left_out(self, w.word)) {
             let spoken = std::iter::once(w.word).chain(w.forms.iter().copied());
             if latin && !w.latin.is_empty() {
                 out.extend(spoken.chain(w.misheard.iter().copied()).flat_map(said).map(|heard| format!("{heard} = {}", w.latin)));
             } else {
                 for form in spoken {
-                    out.push(form.to_string());
-                    // The model may leave out the hyphen.
-                    out.extend(said(form).skip(1).map(|heard| format!("{heard} = {form}")));
+                    // Words without capitals or a hyphen are right however they are heard.
+                    if form.chars().any(char::is_uppercase) {
+                        out.push(form.to_string());
+                    }
+                    if form.contains('-') {
+                        out.extend(said(form).skip(1).map(|heard| format!("{heard} = {form}")));
+                    }
                 }
                 out.extend(w.misheard.iter().map(|heard| format!("{heard} = {}", w.word)));
             }
@@ -99,17 +105,18 @@ impl Set {
     }
 }
 
-/// The word as it may be heard: itself, and with a space for its hyphen.
+/// The word as it may be heard: itself, then without its hyphen, or with the other apostrophe.
 fn said(word: &str) -> impl Iterator<Item = String> {
-    std::iter::once(word.to_string()).chain(word.contains('-').then(|| word.replace('-', " ")))
+    let other = |from: char, to: &str| word.contains(from).then(|| word.replace(from, to));
+    std::iter::once(word.to_string()).chain(other('-', " ")).chain(other('-', "")).chain(other('\'', "’"))
 }
 
 fn read(line: &'static str) -> Option<Word> {
     let list = |part: &'static str| part.split(';').map(str::trim).filter(|p| !p.is_empty()).collect();
     let mut parts = line.split('\t').map(str::trim);
     let mut next = || parts.next().unwrap_or("");
-    let (word, forms, latin, misheard, meaning) = (next(), next(), next(), next(), next());
-    (!word.is_empty()).then(|| Word { word, forms: list(forms), latin, misheard: list(misheard), meaning })
+    let (word, forms, latin, misheard, meaning, ordinary) = (next(), next(), next(), next(), next(), !next().is_empty());
+    (!word.is_empty()).then(|| Word { word, forms: list(forms), latin, misheard: list(misheard), meaning, ordinary })
 }
 
 /// What the user chose. Sets go by their ids; one that this version doesn't know is kept for another that does.
@@ -261,13 +268,13 @@ mod tests {
     #[test]
     fn every_file_can_be_read() {
         for set in &SETS {
-            assert!(set.words().len() >= 5, "{}", set.id);
+            assert!((60..=80).contains(&set.words().len()), "{}", set.id);
             for line in set.file.lines() {
-                assert_eq!(line.matches('\t').count(), 4, "{}: {line}", set.id);
+                assert_eq!(line.matches('\t').count(), 5, "{}: {line}", set.id);
             }
             let mut seen = std::collections::HashSet::new();
             for w in set.words() {
-                assert!(!w.meaning.is_empty(), "{}", w.word);
+                assert!(!w.meaning.is_empty() && (w.latin.is_empty() || !w.ordinary), "{}", w.word);
                 // Two entries for one word would fight.
                 for heard in std::iter::once(&w.word).chain(&w.forms).chain(&w.misheard) {
                     assert!(!heard.contains(['=', '|', '*']) && seen.insert(heard.to_lowercase()), "{}: {heard}", set.id);

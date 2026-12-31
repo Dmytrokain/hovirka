@@ -1,6 +1,75 @@
-kubectl				the Kubernetes command line
-repo				a repository of code
-PR				a pull request
-CI/CD				automatic building and releasing
-regex				a pattern for finding text
-localhost				this same computer
+kubectl				command-line tool for Kubernetes	
+Kubernetes				system that runs containers across many machines	
+nginx				popular web server and proxy	
+PostgreSQL				open-source relational database	
+OAuth				standard for logging in through another service	
+YAML				indentation-based configuration format	
+gRPC				fast protocol for calls between services	
+GraphQL				query language for APIs	
+Supabase				hosted Postgres backend	
+Vercel				web hosting platform	
+PyTorch				machine learning library	
+NumPy				Python library for arrays	
+Claude Code				Anthropic's coding agent	
+LLM	LLMs			large language model	
+webhook	webhooks			a call one service makes to another when something happens	
+Postgres				everyday short name for PostgreSQL	
+Redis				in-memory data store	
+Grafana				dashboards for metrics	
+Ansible				tool for automating server setup	
+CI/CD				automatic building, testing and releasing	
+stdout				a program's normal output	
+stdin				a program's input stream	
+async				not waiting for each step to finish	
+mutex	mutexes			lock that lets one thread in at a time	
+regex	regexes			pattern for matching text	
+npm				package manager for Node.js	
+Next.js				React framework	
+Node.js				runs JavaScript outside the browser	
+SQLite				database kept in a single file	
+RabbitMQ				message broker	
+ESLint				linter for JavaScript	
+LGTM				"looks good to me", an approval in review	
+monorepo	monorepos			one repository for many projects	
+footgun	footguns			feature that makes it easy to hurt yourself	
+bikeshedding	bikeshed			long arguing over trivial details	
+yak shaving				chain of side tasks before the real one	
+idempotent	idempotency			safe to repeat with the same result	
+chmod				command that changes file permissions	
+sudo				run a command as administrator	
+tmux				terminal window manager	
+Neovim				modern version of the Vim editor	
+localhost				your own machine as a server	
+GitHub				service for hosting code	
+TypeScript				JavaScript with types	
+JSON				text format for structured data	ordinary
+MySQL				relational database	
+MongoDB				document database	
+linter	linters			tool that flags mistakes in code	
+rebase	rebasing; rebased			replay commits on a new base	
+refactor	refactoring; refactored; refactors			restructure code without changing what it does	
+ChatGPT				OpenAI's chat assistant	
+vibe coding	vibe code; vibe coded; vibe coder			programming by prompting an AI and hardly reading the code	
+GitLab				service for hosting code and pipelines	
+JavaScript				programming language of the web	
+Elasticsearch				search and analytics engine	
+Dockerfile	Dockerfiles			recipe for building a container image	
+DevOps				practice joining development and operations	
+Cloudflare				network, security and hosting service	
+microservice	microservices			small independent service	
+heisenbug	heisenbugs			bug that vanishes when you look for it	
+hotfix	hotfixes			urgent repair in production	
+cron job	cron jobs; cron			task run on a schedule	
+Kanban				board method for tracking work	
+VS Code				Microsoft's code editor	
+i18n				internationalization	
+k8s				written short form of Kubernetes	
+WebAssembly				fast binary code for browsers	
+WebSocket	WebSockets			two-way connection for the web	
+Terraform				tool that describes infrastructure as code	ordinary
+Prometheus				monitoring system	ordinary
+Kafka				platform for streams of events	ordinary
+Hugging Face				hub for machine learning models	ordinary
+repo	repos			code repository	ordinary
+dogfooding	dogfood			using your own product	ordinary
+boilerplate				repeated standard code	ordinary
