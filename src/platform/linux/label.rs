@@ -78,6 +78,28 @@ impl Label {
         Ok(())
     }
 
+    /// The main screen without the desktop's panels. True if one is at its top, where the tray then is.
+    fn find_tray(&mut self) -> Any<bool> {
+        self.find()?;
+        let monitors = self.conn.randr_get_monitors(self.root, true)?.reply()?.monitors;
+        if let Some(m) = monitors.iter().find(|m| m.primary) {
+            let (x, y) = (m.x as i32, m.y as i32);
+            self.area = (x, y, (m.width as i32).min(self.size.0 - x), (m.height as i32).min(self.size.1 - y));
+        }
+        let atom = self.conn.intern_atom(false, b"_NET_WORKAREA")?.reply()?.atom;
+        let free = self.conn.get_property(false, self.root, atom, AtomEnum::CARDINAL, 0, 4)?.reply()?;
+        let free: Vec<i32> = free.value32().into_iter().flatten().map(|v| v as i32).collect();
+        let [fx, fy, fw, fh] = free[..] else { return Ok(false) };
+        let (x, y, w, h) = self.area;
+        let (left, top) = (x.max(fx), y.max(fy));
+        let (right, bottom) = ((x + w).min(fx + fw), (y + h).min(fy + fh));
+        if right - left < w / 2 || bottom - top < h / 2 {
+            return Ok(false); // it's about another screen
+        }
+        self.area = (left, top, right - left, bottom - top);
+        Ok(top > y)
+    }
+
     fn put(&self, f: &Frame) -> Any<()> {
         let conn = &self.conn;
         let (c, other) = match &self.glass {
@@ -119,6 +141,14 @@ impl Screen for Label {
             eprintln!("label: {e}");
         }
         Place { scale: self.scale, width: self.area.2 as f32, glass: self.use_glass }
+    }
+
+    fn tray(&mut self) -> (Place, bool) {
+        let top = self.find_tray().unwrap_or_else(|e| {
+            eprintln!("label: {e}");
+            false
+        });
+        (Place { scale: self.scale, width: self.area.2 as f32, glass: self.use_glass }, top)
     }
 
     fn width(&mut self, text: &str, scale: f32) -> f32 {

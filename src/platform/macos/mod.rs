@@ -56,12 +56,15 @@ pub fn run(first_run: bool) -> Result<(), String> {
         });
     }
     unsafe { bridge::tad_ui_start() };
-    if news(first_run) {
+    let news = news(first_run);
+    if news {
         unsafe { bridge::tad_ui_open_news() };
     }
     // The setup asks for what's missing, and gets the languages ready.
     if first_run || !(listening && super::all_permitted()) {
         unsafe { bridge::tad_ui_open_setup() };
+    } else if !news {
+        controller::greet();
     }
     app.run();
     Ok(())

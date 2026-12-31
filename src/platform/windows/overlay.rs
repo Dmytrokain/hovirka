@@ -52,6 +52,24 @@ impl Overlay {
         Ok(Overlay { hwnd, dc: unsafe { CreateCompatibleDC(null_mut()) }, area: unsafe { std::mem::zeroed() }, scale: 1.0, visible: false, text: Text::new() })
     }
 
+    /// Uses this screen from now on. True if the taskbar is at its top.
+    fn use_screen(&mut self, mon: HMONITOR) -> bool {
+        unsafe {
+            let mut mi: MONITORINFO = std::mem::zeroed();
+            mi.cbSize = size_of::<MONITORINFO>() as u32;
+            GetMonitorInfoW(mon, &mut mi);
+            self.area = mi.rcWork;
+            let (mut dpi, mut same) = (96, 96);
+            GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dpi, &mut same);
+            self.scale = dpi as f32 / 96.0;
+            mi.rcWork.top > mi.rcMonitor.top
+        }
+    }
+
+    fn found(&self) -> Place {
+        Place { scale: self.scale, width: (self.area.right - self.area.left) as f32, glass: true }
+    }
+
     /// Calls `f` with a new picture selected, and its pixels.
     fn with_bitmap(&self, w: usize, h: usize, f: impl FnOnce(&mut [u8])) {
         unsafe {
@@ -76,17 +94,14 @@ impl Screen for Overlay {
     const FPS: u32 = 60;
 
     fn place(&mut self) -> Place {
-        unsafe {
-            let mon = MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY);
-            let mut mi: MONITORINFO = std::mem::zeroed();
-            mi.cbSize = size_of::<MONITORINFO>() as u32;
-            GetMonitorInfoW(mon, &mut mi);
-            self.area = mi.rcWork;
-            let (mut dpi, mut same) = (96, 96);
-            GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dpi, &mut same);
-            self.scale = dpi as f32 / 96.0;
-        }
-        Place { scale: self.scale, width: (self.area.right - self.area.left) as f32, glass: true }
+        self.use_screen(unsafe { MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY) });
+        self.found()
+    }
+
+    fn tray(&mut self) -> (Place, bool) {
+        // The main screen always has this point.
+        let top = self.use_screen(unsafe { MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) });
+        (self.found(), top)
     }
 
     fn width(&mut self, text: &str, scale: f32) -> f32 {

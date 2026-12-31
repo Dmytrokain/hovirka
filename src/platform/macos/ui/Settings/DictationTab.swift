@@ -59,6 +59,10 @@ struct DictationTab: View {
                     get: { s?.autostart ?? false },
                     set: { on in core.then { _ = tad_set_autostart(on) } }
                 ))
+                Toggle("Show that it’s on when it starts", isOn: Binding(
+                    get: { s?.greet ?? true },
+                    set: { on in core.then { tad_set_greet(on) } }
+                ))
             }
             if s?.permitted != false { PermissionsSection() }
             if let n = s?.unused, n > 0 {

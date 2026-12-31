@@ -31,6 +31,8 @@ impl Window {
                     Err(e) => self.problem = Some(format!("Can't change the startup setting: {e}")),
                 }
             }
+            line(ui);
+            switch_row(ui, &mut self.s.greet, "Show that it’s on when it starts");
         });
 
         if !self.permissions.is_empty() {

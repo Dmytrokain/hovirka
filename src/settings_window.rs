@@ -509,15 +509,15 @@ mod tests {
             let mut may = s.clone();
             match tab {
                 Tab::Languages => (may.binds, may.undo_key) = (now.binds.clone(), now.undo_key),
-                Tab::Dictation => (may.hands_free, may.commands, may.fillers, may.mic, may.live) = (now.hands_free, now.commands, now.fillers, now.mic.clone(), now.live),
-                Tab::Words => (may.words, may.snippets, may.rules) = (now.words.clone(), now.snippets.clone(), now.rules.clone()),
+                Tab::Dictation => (may.hands_free, may.commands, may.fillers, may.mic, may.live, may.greet) = (now.hands_free, now.commands, now.fillers, now.mic.clone(), now.live, now.greet),
+                Tab::Words => (may.words, may.snippets, may.rules, may.slang) = (now.words.clone(), now.snippets.clone(), now.rules.clone(), now.slang.clone()),
                 Tab::Ai => (may.cloud, may.service, may.server, may.model, may.name, may.heard, may.styles) = (now.cloud, now.service, now.server.clone(), now.model.clone(), now.name.clone(), now.heard.clone(), now.styles.clone()),
                 Tab::Look => may.look = now.look.clone(),
                 Tab::Help => {}
             }
             assert_eq!(now, may, "{title}");
             // And the clicks did reach something.
-            assert!(changed || matches!(tab, Tab::Words | Tab::Help), "{title}");
+            assert!(changed || tab == Tab::Help, "{title}");
         }
     }
 

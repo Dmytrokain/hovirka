@@ -143,6 +143,8 @@ All of these are off until you switch them on in the settings, under **Dictation
 | **Leave out "um"** | Sounds of hesitation aren't typed, in the same seven languages. |
 | **Undo key** | Deletes the last dictation, then the one before it. Only while that's safe: if you have typed, clicked or changed windows since, it does nothing. |
 
+As it starts, the app shows for a moment by the tray icon that it's on, and which key to hold. The Dictation tab has a switch for that.
+
 ### Your own words
 
 In the settings, under **Words**, list names and terms the app gets wrong, one per line:
