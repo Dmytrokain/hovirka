@@ -580,7 +580,10 @@ mod tests {
             let mut may = s.clone();
             match tab {
                 Tab::Languages => (may.binds, may.undo_key) = (now.binds.clone(), now.undo_key),
-                Tab::Dictation => (may.hands_free, may.commands, may.fillers, may.mic, may.live, may.greet) = (now.hands_free, now.commands, now.fillers, now.mic.clone(), now.live, now.greet),
+                Tab::Dictation => {
+                    (may.hands_free, may.commands, may.fillers, may.mic, may.live) = (now.hands_free, now.commands, now.fillers, now.mic.clone(), now.live);
+                    (may.greet, may.moving, may.sounds, may.milestones) = (now.greet, now.moving, now.sounds, now.milestones);
+                }
                 Tab::Words => may.words = now.words.clone(),
                 Tab::Slang => may.slang = now.slang.clone(),
                 Tab::Snippets => may.snippets = now.snippets.clone(),

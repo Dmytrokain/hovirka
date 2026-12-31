@@ -27,8 +27,23 @@ impl Window {
             self.setting_row(ui, "Show live words while speaking");
             line(ui);
             self.setting_row(ui, "Start when you sign in");
-            line(ui);
-            self.setting_row(ui, "Show that it’s on when it starts");
+        });
+
+        section(ui, tr("Presence"));
+        card(ui, |ui| {
+            let rows = [
+                ("Say hello when it starts", "A short card as the app starts, to show that it’s on."),
+                ("Moving icon", "The icon by the clock moves while it listens and works."),
+                ("Sounds of dictation", "Short and quiet: as you start, when the text is typed, and if something is wrong."),
+                ("Milestones", "Now and then a card tells how much you have dictated."),
+            ];
+            for (i, (title, note)) in rows.into_iter().enumerate() {
+                if i > 0 {
+                    line(ui);
+                }
+                self.setting_row(ui, title);
+                note_below(ui, tr(note));
+            }
         });
 
         if !self.permissions.is_empty() {

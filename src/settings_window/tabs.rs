@@ -4,7 +4,7 @@ use eframe::egui::{self, Align, FontId, Frame, Key, Layout, Margin, Modifiers, R
 
 use super::*;
 use crate::look::Windows;
-use crate::platform;
+use crate::{platform, sounds};
 use crate::tr::{self, fill, tr};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -296,7 +296,19 @@ impl Window {
             "Spoken commands" => _ = switch(ui, &mut self.s.commands, name),
             "Leave out \"um\"" => _ = switch(ui, &mut self.s.fillers, name),
             "Show live words while speaking" => _ = switch(ui, &mut self.s.live, name),
-            "Show that it’s on when it starts" => _ = switch(ui, &mut self.s.greet, name),
+            "Say hello when it starts" => _ = switch(ui, &mut self.s.greet, name),
+            "Moving icon" => _ = switch(ui, &mut self.s.moving, name),
+            "Milestones" => _ = switch(ui, &mut self.s.milestones, name),
+            "Sounds of dictation" => {
+                let names = sounds::Set::ALL.map(|s| tr(s.name()));
+                if let Some(i) = segments(ui, &names, self.s.sounds as usize) {
+                    self.s.sounds = sounds::Set::ALL[i];
+                    // Once, to hear what was chosen.
+                    if self.real {
+                        sounds::play(self.s.sounds, sounds::Sound::Start);
+                    }
+                }
+            }
             "Start when you sign in" => {
                 let mut on = self.autostart;
                 if switch(ui, &mut on, name) && self.real {
