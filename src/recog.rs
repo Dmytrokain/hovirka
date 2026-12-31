@@ -158,10 +158,14 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                 text.clear();
                 peak = 0.0;
                 let s = settings::get();
+                let names = if s.cloud { ask::own_names(&s, &lang) } else { Vec::new() };
+                let cloud = s.cloud;
                 own = s.words;
                 let mut hints = words::hints(&own);
-                if s.cloud {
-                    // So that the app's name is heard when it's asked something. After the user's words, which matter more.
+                if cloud {
+                    // So that the app's name is heard when it's asked something. The user's words matter more, then the
+                    // name they gave it.
+                    hints.extend(names.iter().map(String::as_str));
                     hints.extend(ask::names(&lang));
                 }
                 match models.get(&lang).and_then(|m| Ok((m, Transcription::new(m, &lang, DEFAULT_BEAM)?))) {

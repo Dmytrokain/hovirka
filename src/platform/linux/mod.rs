@@ -59,6 +59,7 @@ fn watch(first_run: bool) -> Any<()> {
     hotkeys_changed();
     tray::start();
     std::thread::spawn(update::watch);
+    controller::show_news(first_run);
     if first_run {
         controller::open_setup();
     }

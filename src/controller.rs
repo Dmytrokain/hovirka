@@ -4,9 +4,10 @@
 //! `label` draws the words on screen;
 //! `audio` has the microphone; `recog` recognizes speech and types the text.
 
+use std::ops::Range;
 use std::process::Child;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -20,6 +21,8 @@ use crate::label::{self, Mood};
 use crate::text::{self, Typed};
 use crate::undo::Undo;
 use crate::{cloud, langs, platform, settings};
+#[cfg(not(target_os = "macos"))]
+use crate::settings_window;
 
 /// Nothing shows before this, so ordinary shortcuts don't make it flash.
 const SHOW_AFTER: Duration = Duration::from_millis(200);
@@ -30,6 +33,9 @@ const MAX_HOLD: Duration = Duration::from_secs(300);
 /// A recording with no key held may be forgotten, but has to end.
 const MAX_LOCKED: Duration = Duration::from_secs(600);
 const TICK: Duration = Duration::from_millis(250);
+/// This long without a key or a click, and a window may open by itself.
+#[cfg(not(target_os = "macos"))]
+const QUIET: Duration = Duration::from_secs(3);
 
 enum Msg {
     Key(Action, Instant),
@@ -40,8 +46,8 @@ enum Msg {
     Outcome(Outcome),
     /// Something to tell when nobody is dictating.
     Notice(String),
-    /// Claude has been asked, and the text waits for the answer.
-    Rewriting,
+    /// The service has been asked, and the text waits for the answer.
+    Rewriting(cloud::Service),
     /// That is over, with what went wrong.
     Rewritten(Option<String>),
 }
@@ -50,6 +56,8 @@ static KEYS: Mutex<Keys> = Mutex::new(Keys::new(Vec::new()));
 static MESSAGES: OnceLock<Sender<Msg>> = OnceLock::new();
 static UNDO: Mutex<Undo> = Mutex::new(Undo::new());
 static LAST_TEXT: Mutex<String> = Mutex::new(String::new());
+/// Counts the user's keys and clicks, to see when they pause.
+static INPUTS: AtomicU64 = AtomicU64::new(0);
 /// Held while keystrokes are sent: typing and deleting at the same time would garble the text.
 static SENDING: Mutex<()> = Mutex::new(());
 
@@ -130,17 +138,25 @@ fn send_text(t: &str, original: Option<&str>, focus: Option<u64>) {
     }
 }
 
-/// Has Claude rewrite what was said, and types that, or what was said if it can't. Takes seconds, and no lock is held
+/// Calls the service with its key from the system. Only the user's own server may need none.
+pub fn ask_cloud(to: &Target, said: &str, request: &str) -> Result<String, String> {
+    let key = platform::secret(to.service.key());
+    // `cloud` would refuse too, but without saying which key it means.
+    if key.as_deref().is_none_or(str::is_empty) && to.service != cloud::Service::Server {
+        return Err(format!("there is no {}, add one in the settings", to.service.key()));
+    }
+    cloud::rewrite(to, key.as_deref(), said, request)
+}
+
+/// Has the chosen service rewrite what was said, and types that, or what was said if it can't. Takes seconds, and no lock is held
 /// meanwhile: keys and undoing go on.
 fn rewrite(said: &str, request: &str, original: String, lang: &str) {
     // Where the user was when they asked.
     let (window, app) = (platform::focus(), platform::active_app());
-    send(Msg::Rewriting);
+    // Once, so that the label names the service that is called, even if the settings change meanwhile.
     let to = Target::of(&settings::get());
-    let answer = match platform::secret(to.service.key()) {
-        Some(key) => cloud::rewrite(&to, Some(&key), said, request),
-        None => Err("there is no API key, add one in the settings".into()),
-    };
+    send(Msg::Rewriting(to.service));
+    let answer = ask_cloud(&to, said, request);
     let (text, original, mut why) = match answer {
         Ok(a) => (text::last(&a, app.as_deref(), &settings::get()), Some(original), None),
         Err(e) => (original, None, Some(format!("Not rewritten: {e}"))),
@@ -179,6 +195,7 @@ fn undo() {
 
 /// The user clicked somewhere, so the last text can't be taken back anymore. Must be quick.
 pub fn clicked() {
+    INPUTS.fetch_add(1, Relaxed);
     KEYS.lock().unwrap().clicked();
     UNDO.lock().unwrap().disturbed();
 }
@@ -202,6 +219,7 @@ pub fn paused() -> bool {
 
 /// A key went down or up. Returns whether to hide that from other programs. Must be quick.
 pub fn key_event(code: u32, down: bool) -> bool {
+    INPUTS.fetch_add(1, Relaxed);
     let mut keys = KEYS.lock().unwrap();
     if paused() && keys.held().is_none() {
         if down {
@@ -308,6 +326,44 @@ pub fn close_settings() {
     }
 }
 
+/// Opens the tour or the news.
+#[cfg(not(target_os = "macos"))]
+pub fn open_help(arg: &str) {
+    if let Err(e) = settings_window::open(arg) {
+        platform::message(&e);
+    }
+}
+
+/// Shows what's new, once after an update. A new user has no news. Call it before any window is opened: they keep the
+/// settings as they found them.
+#[cfg(not(target_os = "macos"))]
+pub fn show_news(first_run: bool) {
+    let seen = || {
+        // If it can't be saved, the news only comes once more.
+        _ = settings::set(settings::Settings { seen: settings::NEWS.into(), ..settings::get() });
+    };
+    if first_run {
+        return seen();
+    }
+    if !settings::get().has_news(env!("CARGO_PKG_VERSION")) {
+        return;
+    }
+    std::thread::spawn(move || {
+        // Not while the user is typing or dictating: the window would take the keys from where they go.
+        loop {
+            let before = INPUTS.load(Relaxed);
+            std::thread::sleep(QUIET);
+            let keys = KEYS.lock().unwrap();
+            if INPUTS.load(Relaxed) == before && keys.held().is_none() && !keys.locked() {
+                break;
+            }
+        }
+        if settings_window::open("--news").is_ok() {
+            seen();
+        }
+    });
+}
+
 /// Picks up what the settings window changed, and models it downloaded.
 fn watch_settings(jobs: Sender<Job>) {
     let state = || {
@@ -359,11 +415,13 @@ struct Label {
     /// The language being heard, and since when.
     listening: Option<(String, Instant)>,
     live: String,
+    /// The parts of `live` that will be followed, not typed.
+    marks: Vec<Range<usize>>,
     visible: bool,
     show_after: Duration,
     hide_at: Option<Instant>,
-    /// A text is being rewritten.
-    rewriting: bool,
+    /// Who is rewriting a text now.
+    rewriting: Option<cloud::Service>,
     /// Why it failed, to be told once nobody is dictating.
     failed: Option<String>,
 }
@@ -390,9 +448,9 @@ impl Label {
             label::tags("", "");
             self.show(Mood::Problem, &why);
             self.hide_at = Some(Instant::now() + NOTICE_FOR);
-        } else if self.rewriting {
+        } else if let Some(service) = self.rewriting {
             label::tags("", "");
-            self.show(Mood::Working, "Rewriting…");
+            self.show(Mood::Working, service.working());
         } else {
             self.hide();
         }
@@ -403,7 +461,9 @@ impl Label {
             if self.live.is_empty() {
                 self.show(Mood::Listening, &format!("Listening · {}", langs::name(lang).unwrap_or("?")));
             } else {
-                self.show(Mood::Live, &self.live.clone());
+                self.visible = true;
+                self.hide_at = None;
+                label::show_live(&self.live, self.marks.clone());
             }
         }
     }
@@ -443,7 +503,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 platform::hotkey_pressed();
                 label.listening = None;
                 // While a text is being rewritten, this one waits its turn.
-                if !label.visible || label.live.is_empty() && label.rewriting {
+                if !label.visible || label.live.is_empty() && label.rewriting.is_some() {
                     label.rest();
                 } else if label.live.is_empty() {
                     label.show(Mood::Working, "Transcribing…");
@@ -464,20 +524,24 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                     label.hide_at = Some(Instant::now() + NOTICE_FOR);
                 }
             }
-            Ok(Msg::Rewriting) => {
-                label.rewriting = true;
+            Ok(Msg::Rewriting(service)) => {
+                label.rewriting = Some(service);
                 if label.listening.is_none() {
                     label.rest();
                 }
             }
             Ok(Msg::Rewritten(why)) => {
-                label.rewriting = false;
+                label.rewriting = None;
                 label.failed = why;
                 if label.listening.is_none() {
                     label.rest();
                 }
             }
             Ok(Msg::Outcome(Outcome::Live(t))) => {
+                // Here, once for each new text: the keys mustn't wait for it. Without a language, it isn't shown.
+                if let Some((lang, _)) = &label.listening {
+                    label.marks = text::commands_in(&t, lang, &settings::get());
+                }
                 label.live = t;
                 if label.visible {
                     label.show_listening();

@@ -9,7 +9,7 @@ use crate::keys::Bind;
 use crate::recog::{self, Job, Outcome};
 use crate::settings::Settings;
 use crate::text::{self, Typed};
-use crate::{cloud, langs, models, platform, settings, settings_window};
+use crate::{cloud, controller, langs, models, platform, settings, settings_window};
 
 pub fn run(args: &[String]) -> Result<(), String> {
     match args[0].as_str() {
@@ -55,7 +55,7 @@ fn finished(t: &str, lang: &str) -> String {
     }
 }
 
-/// What would be typed if `said` were dictated with rewriting switched on, and how long Claude took.
+/// What would be typed if `said` were dictated with rewriting switched on, and how long the service took.
 fn rewrite(lang: &str, said: &str) -> Result<(), String> {
     let s = Settings { cloud: true, ..settings::get() };
     match text::finish(said, lang, None, &s) {
@@ -64,10 +64,7 @@ fn rewrite(lang: &str, said: &str) -> Result<(), String> {
         Typed::Ask { said, request, original } => {
             let t0 = Instant::now();
             let to = cloud::Target::of(&s);
-            let answer = platform::secret(to.service.key())
-                .ok_or("there is no API key, add one in the settings".to_string())
-                .and_then(|key| cloud::rewrite(&to, Some(&key), &said, &request));
-            match answer {
+            match controller::ask_cloud(&to, &said, &request) {
                 Ok(a) => println!("[{:.2} s] {}", t0.elapsed().as_secs_f32(), text::last(&a, None, &s)),
                 Err(e) => {
                     println!("{original}");
