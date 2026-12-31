@@ -5,6 +5,7 @@
 mod ai;
 mod choose;
 mod dictation;
+mod guide;
 mod help;
 mod languages;
 mod lists;
@@ -26,6 +27,7 @@ use eframe::egui::{self, Frame, Margin, ScrollArea, Ui, pos2, vec2};
 
 use ai::{ApiKey, Listening, Trial};
 use choose::{Choosing, Note};
+use guide::Guide;
 use languages::Download;
 use panel::PANEL_WIDTH;
 use preview::Preview;
@@ -35,11 +37,14 @@ use tabs::Tab;
 pub(crate) use widgets::*;
 
 use crate::cloud::Service;
+use crate::features::Feature;
 use crate::langs;
 use crate::look::Windows;
 use crate::platform::{Access, NEWS_TITLE, Permission, SETTINGS_TITLE, TOUR_TITLE};
 use crate::settings::{self, NEWS, Settings, Slot, one_line as tidy};
+use crate::slang::SETS;
 use crate::tour_window::Show;
+use crate::tr::{self, fill, tr};
 use crate::{api_key, audio, platform, words};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -58,20 +63,26 @@ pub fn open(arg: &str) -> Result<(), String> {
     open_with(&[arg])
 }
 
-/// Opens the settings on this tab: see `Tab::ALL`. One that is open already is only shown.
+/// Opens the settings on this tab: see `Tab::ALL`; "words:uk-it" for a set of slang there. One that is open already is
+/// only shown.
 pub(crate) fn open_tab(tab: &str) -> Result<(), String> {
     open_with(&["--settings", tab])
 }
 
+/// Opens the tour on its last step, the list of everything.
+pub(crate) fn open_list() -> Result<(), String> {
+    open_with(&["--tour", "all"])
+}
+
 fn open_with(args: &[&str]) -> Result<(), String> {
-    std::env::current_exe().and_then(|e| program(e).args(args).spawn()).map(reap).map_err(|e| format!("Can't open the window: {e}"))
+    std::env::current_exe().and_then(|e| program(e).args(args).spawn()).map(reap).map_err(|e| fill("Can't open the window: {error}", &[("error", &e.to_string())]))
 }
 
 /// What the running app gives the panel, in its environment: the last text, whether dictation is paused, and whether the
 /// app can look for updates.
-pub const LAST_TEXT: &str = "HOVIRKA_LAST_TEXT";
-pub const PAUSED: &str = "HOVIRKA_PAUSED";
-pub const UPDATES: &str = "HOVIRKA_UPDATES";
+pub const LAST_TEXT: &str = "HOVIRKA_LAST_TEXT"; // not translated
+pub const PAUSED: &str = "HOVIRKA_PAUSED"; // not translated
+pub const UPDATES: &str = "HOVIRKA_UPDATES"; // not translated
 
 /// To start a program that isn't given what the panel was: the last text is no business of the browser's.
 fn program(path: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
@@ -88,24 +99,30 @@ fn reap(mut child: std::process::Child) {
 /// Opens a web page. Not `ctx.open_url`, which does nothing without eframe's "links" feature.
 pub(crate) fn browse(url: &str) -> Result<(), String> {
     let opener = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    program(opener).arg(url).spawn().map(reap).map_err(|e| format!("Can't open the browser: {e}"))
+    program(opener).arg(url).spawn().map(reap).map_err(|e| fill("Can't open the browser: {error}", &[("error", &e.to_string())]))
 }
 
 pub fn run(mode: Mode) -> Result<(), String> {
-    start(mode, Tab::default())
+    start(mode, "")
 }
 
-/// The settings, on the tab of this name.
-pub fn run_settings(tab: &str) -> Result<(), String> {
-    start(Mode::Settings, Tab::named(tab))
+/// The settings, on the tab of this name: see `open_tab`.
+pub fn run_settings(at: &str) -> Result<(), String> {
+    start(Mode::Settings, at)
 }
 
-fn start(mode: Mode, tab: Tab) -> Result<(), String> {
+/// The tour, from its start, or on its last step for "all".
+pub fn run_tour(at: &str) -> Result<(), String> {
+    start(Mode::Tour, at)
+}
+
+fn start(mode: Mode, at: &str) -> Result<(), String> {
+    let at = at.to_string();
     let title = match mode {
         Mode::Settings | Mode::Setup => SETTINGS_TITLE,
         Mode::Tour => TOUR_TITLE,
         Mode::News => NEWS_TITLE,
-        Mode::Panel => "Hovirka",
+        Mode::Panel => "Hovirka", // not translated
     };
     // One of each is enough: another process may have opened it.
     #[cfg(windows)]
@@ -125,12 +142,13 @@ fn start(mode: Mode, tab: Tab) -> Result<(), String> {
         // Like the system's own flyouts: no frame, above the others, gone when you click elsewhere.
         viewport = viewport.with_decorations(false).with_always_on_top().with_taskbar(false);
     }
-    viewport = viewport.with_title(title);
+    viewport = viewport.with_title(tr(title));
     let options = eframe::NativeOptions { viewport, centered: mode != Mode::Panel, ..Default::default() };
     eframe::run_native(SETTINGS_TITLE, options, Box::new(move |cc| {
         style(&cc.egui_ctx);
         let mut window = Window::new(mode);
-        (window.real, window.tab) = (true, tab);
+        window.real = true;
+        window.go_to(&at);
         apply_look(&cc.egui_ctx, &window.s.look);
         Ok(Box::new(window))
     }))
@@ -140,7 +158,7 @@ fn start(mode: Mode, tab: Tab) -> Result<(), String> {
 const ICON: &[u8] = include_bytes!("../res/icon.png");
 const CHECK_EVERY: Duration = Duration::from_secs(1);
 /// The news with all their rows, where the screen is high enough.
-const NEWS_HEIGHT: f32 = 919.0;
+const NEWS_HEIGHT: f32 = 795.0;
 
 pub(crate) struct Window {
     pub(crate) mode: Mode,
@@ -160,9 +178,9 @@ pub(crate) struct Window {
     search: String,
     /// The user's own words as typed, one in each line.
     words: String,
-    /// The same for the snippets and the rules.
-    snippets: String,
-    rules: String,
+    /// A snippet's phrase and text, and a program's name, as typed, until they're added.
+    new_snippet: (String, String),
+    new_app: String,
     /// When the settings file that `s` comes from was written.
     saved: Option<SystemTime>,
     autostart: bool,
@@ -199,6 +217,11 @@ pub(crate) struct Window {
     styles: Styles,
     slang: SlangPage,
     preview: Preview,
+    guide: Guide,
+    /// The panel's tip, chosen as it opens: after one is closed, the next waits until it's opened again.
+    tip: Option<Option<(Feature, &'static str)>>,
+    /// The language the window's title is in.
+    titled: tr::Ui,
 }
 
 impl Window {
@@ -218,8 +241,8 @@ impl Window {
             listening: None,
             unheard: None,
             words: s.words.join("\n"),
-            snippets: s.snippets.join("\n"),
-            rules: s.rules.join("\n"),
+            new_snippet: Default::default(),
+            new_app: String::new(),
             s,
             saved: None,
             mics: if matches!(mode, Mode::Settings | Mode::Setup) { audio::microphones() } else { Vec::new() },
@@ -249,7 +272,25 @@ impl Window {
             styles,
             slang: SlangPage::default(),
             preview: Preview::default(),
+            guide: Guide::default(),
+            tip: None,
+            titled: tr::now(),
         }
+    }
+
+    /// Where the command line asked to start: a tab, and on it a set of slang; or the end of the tour.
+    fn go_to(&mut self, at: &str) {
+        let (tab, set) = at.split_once(':').unwrap_or((at, ""));
+        self.tab = Tab::named(tab);
+        self.slang.open = SETS.iter().find(|s| s.id == set);
+        if let Some(show) = self.show.as_mut().filter(|_| self.mode == Mode::Tour && at == "all") {
+            show.show_list();
+        }
+    }
+
+    /// Whether this is a window on screen: see `real`.
+    pub(crate) fn real(&self) -> bool {
+        self.real
     }
 
     /// Takes in what was saved elsewhere meanwhile, so that saving from here doesn't undo it.
@@ -268,10 +309,8 @@ impl Window {
 
     pub(crate) fn take(&mut self, s: Settings) {
         // A box keeps what is typed, with its empty lines, unless the list really changed.
-        for (text, list) in [(&mut self.words, &s.words), (&mut self.snippets, &s.snippets), (&mut self.rules, &s.rules)] {
-            if words::lines(text) != *list {
-                *text = list.join("\n");
-            }
+        if words::lines(&self.words) != s.words {
+            self.words = s.words.join("\n");
         }
         // The same for a line being typed.
         for (text, was, new) in [(&mut self.address, &self.s.server, &s.server), (&mut self.model, &self.s.model, &s.model)] {
@@ -401,7 +440,20 @@ impl eframe::App for Window {
             }
         }
         if self.s != before {
-            self.problem = settings::set(self.s.clone()).err().map(|e| format!("Can't save the settings: {e}"));
+            self.problem = settings::set(self.s.clone()).err().map(|e| fill("Can't save the settings: {error}", &[("error", &e)]));
+        }
+        // The language may be changed here, and the title with it.
+        if self.titled != tr::now() {
+            self.titled = tr::now();
+            let title = match self.mode {
+                Mode::Settings | Mode::Setup => Some(SETTINGS_TITLE),
+                Mode::Tour => Some(TOUR_TITLE),
+                Mode::News => Some(NEWS_TITLE),
+                Mode::Panel => None,
+            };
+            if let Some(title) = title {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Title(tr(title).into()));
+            }
         }
     }
 }
@@ -501,6 +553,8 @@ mod tests {
                     if y < 48 {
                         continue;
                     }
+                    // A tile of the Help tab goes to another.
+                    w.tab = tab;
                     draw(&mut w, &ctx, click(egui::pos2(x as f32, y as f32)));
                     changed |= w.s != s;
                 }
@@ -518,6 +572,31 @@ mod tests {
             assert_eq!(now, may, "{title}");
             // And the clicks did reach something.
             assert!(changed || tab == Tab::Help, "{title}");
+        }
+    }
+
+    #[test]
+    fn the_command_line_opens_a_set_or_the_list() {
+        let (mut w, _) = window(Mode::Settings, Tab::Languages, settings::get());
+        w.go_to("words:uk-it");
+        assert_eq!((w.tab, w.slang.open.map(|s| s.id)), (Tab::Words, Some("uk-it")));
+        for at in ["words", "words:nope"] {
+            w.go_to(at);
+            assert_eq!((w.tab, w.slang.open.map(|s| s.id)), (Tab::Words, None), "{at}");
+        }
+    }
+
+    /// A tile goes to its tab in the same window.
+    #[test]
+    fn a_tile_opens_its_tab() {
+        let (mut w, ctx) = window(Mode::Settings, Tab::Help, settings::get());
+        draw(&mut w, &ctx, vec![]);
+        for (feature, tab) in [("hands-free", Tab::Dictation), ("slang", Tab::Words), ("rewrite", Tab::Ai), ("learning", Tab::Help)] {
+            w.tab = Tab::Help;
+            draw(&mut w, &ctx, vec![]);
+            let at = ctx.read_response(egui::Id::unique(("feature", feature))).unwrap().rect.center();
+            draw(&mut w, &ctx, click(at));
+            assert_eq!(w.tab, tab, "{feature}");
         }
     }
 

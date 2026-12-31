@@ -5,38 +5,40 @@ use eframe::egui::{self, Align, FontId, Layout, RichText, Sense, Ui, UiBuilder, 
 use super::*;
 use crate::settings::NEWS;
 use crate::tour_window::{CHANGES_URL, Show, centered};
+use crate::tr::{fill, tr};
 
 impl Show {
     pub(crate) fn news(&mut self, w: &mut Window, ui: &mut Ui) {
         let c = colors(ui);
-        centered(ui, &format!("New in Hovirka {NEWS}"), FontId::new(22.0, bold()), c.text, 500.0);
+        centered(ui, &fill("New in Hovirka {version}", &[("version", NEWS)]), FontId::new(22.0, bold()), c.text, 500.0);
         ui.add_space(8.0);
-        centered(ui, "End a dictation with a request, and it’s rewritten or translated. Everything here is off until you want it.", FontId::proportional(14.0), c.quiet, 340.0);
+        centered(ui, tr("Rewriting, slang and hands-free dictation. Everything here is off until you want it."), FontId::proportional(14.0), c.quiet, 360.0);
         ui.add_space(20.0);
-        let mut tab = None;
+        let (mut tab, mut all) = (None, false);
         card(ui, |ui| {
-            let mut set_up = |ui: &mut Ui, button: &str, at: &'static str| {
-                if ui.button(button).clicked() {
-                    tab = Some(at);
+            item(ui, tr("Rewrite with AI"), tr("With Claude, GPT or a server of your own."), |ui| {
+                if ui.button(tr("Set it up…")).clicked() {
+                    tab = Some("ai");
                 }
-            };
-            item(ui, "Rewrite with AI", "With Claude, GPT or a server of your own.", |ui| set_up(ui, "Set it up…", "ai"));
-            line(ui);
-            item(ui, "Hands-free", "Tap the key twice, then speak without holding it.", |ui| _ = switch(ui, &mut w.s.hands_free, "Hands-free"));
-            line(ui);
-            item(ui, "Spoken commands", "Say “new line”, “new paragraph” or “undo that”.", |ui| {
-                self.commands_chosen |= switch(ui, &mut w.s.commands, "Spoken commands");
             });
             line(ui);
-            item(ui, "Undo key", "One press takes back what was just dictated.", |ui| set_up(ui, "Choose a key…", "languages"));
+            item(ui, tr("Slang"), tr("Ready words for IT, games, friends and more."), |ui| {
+                if ui.button(tr("Choose…")).clicked() {
+                    tab = Some("words");
+                }
+            });
             line(ui);
-            item(ui, "Slang", "Ready words for IT, games, friends and more.", |ui| set_up(ui, "Choose…", "words"));
+            item(ui, tr("Hands-free"), tr("Tap the key twice, then speak without holding it."), |ui| _ = switch(ui, &mut w.s.hands_free, tr("Hands-free")));
             line(ui);
-            item(ui, "Snippets and app rules", "A phrase for a longer text; a style for each app.", |ui| set_up(ui, "Add some…", "words"));
+            item(ui, tr("Spoken commands"), tr("Say “new line”, “new paragraph” or “undo that”."), |ui| {
+                self.commands_chosen |= switch(ui, &mut w.s.commands, tr("Spoken commands"));
+            });
             line(ui);
-            item(ui, "Make it yours", "Themes, colours and keys of your own.", |ui| set_up(ui, "Choose…", "look"));
+            item(ui, tr("And more"), tr("Undo key, snippets, app rules, themes."), |ui| all = ui.button(tr("See everything")).clicked());
         });
-        if let Some(tab) = tab {
+        if let Some(tab) = tab
+            && w.real()
+        {
             w.problem = open_tab(tab).err();
         }
         if let Some(p) = &w.problem {
@@ -46,17 +48,18 @@ impl Show {
         ui.horizontal(|ui| {
             ui.set_min_height(32.0);
             ui.spacing_mut().item_spacing.x = 18.0;
-            if link(ui, "All changes").clicked() {
+            if link(ui, tr("All changes")).clicked() && w.real() {
                 w.problem = browse(CHANGES_URL).err();
             }
-            if link(ui, "Take the tour").clicked() {
-                match open("--tour") {
+            let tour = link(ui, tr("Take the tour")).clicked();
+            if (tour || all) && w.real() {
+                match if all { open_list() } else { open("--tour") } {
                     Ok(()) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
                     Err(e) => w.problem = Some(e),
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if accent_button(ui, "Got it", true).clicked() {
+                if accent_button(ui, tr("Got it"), true).clicked() {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
