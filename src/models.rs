@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 
 use crate::langs::{MODELS, Model};
 use crate::platform;
+use crate::tr::{fill, tr};
 
 fn dir() -> PathBuf {
     platform::data_dir().join("models")
@@ -51,7 +52,7 @@ pub fn download(m: &Model, mut progress: impl FnMut(u64)) -> Result<(), String> 
     // Give up when it's stuck, not when it's slow.
     curl.args(["--speed-limit", "1000", "--speed-time", "30", "--retry", "2", "--output"]).arg(&part).arg(url);
     curl.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped());
-    let mut child = curl.spawn().map_err(|e| format!("curl can't be started: {e}"))?;
+    let mut child = curl.spawn().map_err(|e| fill("curl can't be started: {error}", &[("error", &e.to_string())]))?;
     let status = loop {
         if let Some(s) = child.try_wait().map_err(text)? {
             break s;
@@ -62,13 +63,13 @@ pub fn download(m: &Model, mut progress: impl FnMut(u64)) -> Result<(), String> 
     if !status.success() {
         let mut e = String::new();
         _ = child.stderr.take().map(|mut s| s.read_to_string(&mut e));
-        return Err(e.lines().last().unwrap_or("download failed").trim_start_matches("curl: ").to_string());
+        return Err(e.lines().last().unwrap_or(tr("download failed")).trim_start_matches("curl: ").to_string());
     }
 
     let packed = fs::read(&part).map_err(text)?;
     let sum: String = Sha256::digest(&packed).iter().map(|b| format!("{b:02x}")).collect();
     if sum != m.sha256 {
-        return Err("the download is damaged, please try again".into());
+        return Err(tr("the download is damaged, please try again").into());
     }
     let mut out = File::create(&part).map_err(text)?;
     io::copy(&mut flate2::read::GzDecoder::new(&packed[..]), &mut out).and_then(|_| out.flush()).map_err(text)?;

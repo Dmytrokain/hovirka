@@ -2,349 +2,252 @@
 //! setup (`--setup`) and the small panel by the tray icon (`--panel`). macOS has native ones instead.
 //! Every change is saved at once; the running app picks it up. Models are downloaded here.
 
+mod ai;
+mod choose;
+mod dictation;
+mod guide;
+mod help;
+mod languages;
+mod lists;
+mod look_tab;
+mod news;
+mod panel;
+mod preview;
+mod setup;
+mod slang;
+mod styles;
+mod tabs;
+mod widgets;
+
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime};
 
-use eframe::egui::{self, Align, Color32, ComboBox, CornerRadius, FontData, FontFamily, FontId, Frame, Layout, Margin, PopupCloseBehavior, Pos2, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextStyle, Theme, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Frame, Margin, ScrollArea, Ui, pos2, vec2};
 
-use crate::keys::{Bind, HOTKEYS};
-use crate::langs::{self, Model};
-use crate::platform::{Access, Permission, SETTINGS_TITLE};
-use crate::settings::{self, Settings};
-use crate::{audio, models, platform, words};
+use ai::{ApiKey, Listening, Trial};
+use choose::{Choosing, Note};
+use guide::Guide;
+use languages::Download;
+use panel::PANEL_WIDTH;
+use preview::Preview;
+use slang::SlangPage;
+use styles::Styles;
+use tabs::Tab;
+pub(crate) use widgets::*;
+
+use crate::cloud::Service;
+use crate::features::Feature;
+use crate::langs;
+use crate::look::Windows;
+use crate::platform::{Access, NEWS_TITLE, Permission, SETTINGS_TITLE, TOUR_TITLE};
+use crate::settings::{self, NEWS, Settings, Slot, one_line as tidy};
+use crate::slang::SETS;
+use crate::tour_window::Show;
+use crate::tr::{self, fill, tr};
+use crate::{api_key, audio, platform, words};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
     Settings,
     Setup,
     Panel,
+    /// What the app can do, shown and to be tried.
+    Tour,
+    /// What this version brought.
+    News,
+}
+
+/// Opens another of the app's windows, from any of its processes.
+pub fn open(arg: &str) -> Result<(), String> {
+    open_with(&[arg])
+}
+
+/// Opens the settings on this tab: see `Tab::ALL`; "words:uk-it" for a set of slang there. One that is open already is
+/// only shown.
+pub(crate) fn open_tab(tab: &str) -> Result<(), String> {
+    open_with(&["--settings", tab])
+}
+
+/// Opens the tour on its last step, the list of everything.
+pub(crate) fn open_list() -> Result<(), String> {
+    open_with(&["--tour", "all"])
+}
+
+fn open_with(args: &[&str]) -> Result<(), String> {
+    std::env::current_exe().and_then(|e| program(e).args(args).spawn()).map(reap).map_err(|e| fill("Can't open the window: {error}", &[("error", &e.to_string())]))
+}
+
+/// What the running app gives the panel, in its environment: the last text, whether dictation is paused, and whether the
+/// app can look for updates.
+pub const LAST_TEXT: &str = "HOVIRKA_LAST_TEXT"; // not translated
+pub const PAUSED: &str = "HOVIRKA_PAUSED"; // not translated
+pub const UPDATES: &str = "HOVIRKA_UPDATES"; // not translated
+
+/// To start a program that isn't given what the panel was: the last text is no business of the browser's.
+fn program(path: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+    let mut c = std::process::Command::new(path);
+    c.env_remove(LAST_TEXT).env_remove(PAUSED).env_remove(UPDATES);
+    c
+}
+
+/// Waits for a started program on the side: on Linux it would otherwise stay as a zombie while this one runs.
+fn reap(mut child: std::process::Child) {
+    std::thread::spawn(move || child.wait());
+}
+
+/// Opens a web page. Not `ctx.open_url`, which does nothing without eframe's "links" feature.
+pub(crate) fn browse(url: &str) -> Result<(), String> {
+    let opener = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    program(opener).arg(url).spawn().map(reap).map_err(|e| fill("Can't open the browser: {error}", &[("error", &e.to_string())]))
 }
 
 pub fn run(mode: Mode) -> Result<(), String> {
+    start(mode, "")
+}
+
+/// The settings, on the tab of this name: see `open_tab`.
+pub fn run_settings(at: &str) -> Result<(), String> {
+    start(Mode::Settings, at)
+}
+
+/// The tour, from its start, or on its last step for "all".
+pub fn run_tour(at: &str) -> Result<(), String> {
+    start(Mode::Tour, at)
+}
+
+fn start(mode: Mode, at: &str) -> Result<(), String> {
+    let at = at.to_string();
+    let title = match mode {
+        Mode::Settings | Mode::Setup => SETTINGS_TITLE,
+        Mode::Tour => TOUR_TITLE,
+        Mode::News => NEWS_TITLE,
+        Mode::Panel => "Hovirka", // not translated
+    };
+    // One of each is enough: another process may have opened it.
+    #[cfg(windows)]
+    if mode != Mode::Panel && platform::show_window(title) {
+        return Ok(());
+    }
     let icon = eframe::icon_data::from_png_bytes(ICON).map_err(|e| e.to_string())?;
     let size = match mode {
-        Mode::Settings => [560.0, 660.0],
+        Mode::Settings => [600.0, 975.0],
         Mode::Setup => [600.0, 580.0],
         Mode::Panel => [PANEL_WIDTH, 360.0],
+        Mode::Tour => [600.0, 590.0],
+        Mode::News => [560.0, NEWS_HEIGHT],
     };
     let mut viewport = egui::ViewportBuilder::default().with_inner_size(size).with_resizable(false).with_maximize_button(false).with_icon(icon).with_app_id("hovirka");
     if mode == Mode::Panel {
         // Like the system's own flyouts: no frame, above the others, gone when you click elsewhere.
-        viewport = viewport.with_decorations(false).with_always_on_top().with_taskbar(false).with_title("Hovirka");
-    } else {
-        viewport = viewport.with_title(SETTINGS_TITLE);
+        viewport = viewport.with_decorations(false).with_always_on_top().with_taskbar(false);
     }
+    viewport = viewport.with_title(tr(title));
     let options = eframe::NativeOptions { viewport, centered: mode != Mode::Panel, ..Default::default() };
     eframe::run_native(SETTINGS_TITLE, options, Box::new(move |cc| {
         style(&cc.egui_ctx);
-        Ok(Box::new(Window::new(mode)))
+        let mut window = Window::new(mode);
+        window.real = true;
+        window.go_to(&at);
+        apply_look(&cc.egui_ctx, &window.s.look);
+        Ok(Box::new(window))
     }))
     .map_err(|e| e.to_string())
 }
 
 const ICON: &[u8] = include_bytes!("../res/icon.png");
-/// The box for the user's own words.
-const WORDS: &str = "own words";
-const PANEL_WIDTH: f32 = 340.0;
 const CHECK_EVERY: Duration = Duration::from_secs(1);
+/// The news with all their rows, where the screen is high enough.
+const NEWS_HEIGHT: f32 = 795.0;
 
-/// The system's accent blue, for whatever is switched on, chosen or in progress.
-const ACCENT: Color32 = Color32::from_rgb(0x00, 0x67, 0xC0);
-
-struct Colors {
-    page: Color32,
-    card: Color32,
-    line: Color32,
-    control: Color32,
-    hover: Color32,
-    text: Color32,
-    quiet: Color32,
-    good: Color32,
-    bad: Color32,
-    mark: Color32,
-}
-
-const DARK: Colors = Colors {
-    page: Color32::from_rgb(0x20, 0x20, 0x20),
-    card: Color32::from_rgb(0x2B, 0x2B, 0x2B),
-    line: Color32::from_rgb(0x3A, 0x3A, 0x3A),
-    control: Color32::from_rgb(0x37, 0x37, 0x37),
-    hover: Color32::from_rgb(0x45, 0x45, 0x45),
-    text: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-    quiet: Color32::from_rgb(0xC5, 0xC5, 0xC5),
-    good: Color32::from_rgb(0x6C, 0xCB, 0x5F),
-    bad: Color32::from_rgb(0xFF, 0x99, 0xA4),
-    mark: Color32::from_rgb(0x3A, 0x3A, 0x3C),
-};
-
-const LIGHT: Colors = Colors {
-    page: Color32::from_rgb(0xF3, 0xF3, 0xF3),
-    card: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-    line: Color32::from_rgb(0xE5, 0xE5, 0xE5),
-    control: Color32::from_rgb(0xFB, 0xFB, 0xFB),
-    hover: Color32::from_rgb(0xF0, 0xF0, 0xF0),
-    text: Color32::from_rgb(0x1A, 0x1A, 0x1A),
-    quiet: Color32::from_rgb(0x5D, 0x5D, 0x5D),
-    good: Color32::from_rgb(0x0F, 0x7B, 0x0F),
-    bad: Color32::from_rgb(0xC4, 0x2B, 0x1C),
-    mark: Color32::from_rgb(0x1C, 0x1C, 0x1E),
-};
-
-fn colors(ui: &Ui) -> &'static Colors {
-    if ui.visuals().dark_mode { &DARK } else { &LIGHT }
-}
-
-fn bold() -> FontFamily {
-    FontFamily::Name("bold".into())
-}
-
-/// The system's own font, and colors like the system's, for the light and the dark theme.
-fn style(ctx: &egui::Context) {
-    let mut fonts = egui::FontDefinitions::default();
-    let mut families = [(FontFamily::Proportional, platform::UI_FONTS.0), (bold(), platform::UI_FONTS.1)].map(|(family, path)| {
-        let name = path.to_string();
-        // What the font lacks comes from the built-in ones.
-        let mut list = fonts.families[&FontFamily::Proportional].clone();
-        if let Ok(data) = std::fs::read(path) {
-            fonts.font_data.insert(name.clone(), Arc::new(FontData::from_owned(data)));
-            list.insert(0, name);
-        }
-        (family, list)
-    });
-    for (family, list) in &mut families {
-        fonts.families.insert(family.clone(), std::mem::take(list));
-    }
-    ctx.set_fonts(fonts);
-
-    for (theme, c) in [(Theme::Dark, &DARK), (Theme::Light, &LIGHT)] {
-        ctx.style_mut_of(theme, |s| {
-            for (style, size) in [(TextStyle::Body, 14.0), (TextStyle::Button, 14.0), (TextStyle::Small, 12.0)] {
-                s.text_styles.insert(style, FontId::proportional(size));
-            }
-            s.text_styles.insert(TextStyle::Heading, FontId::new(14.0, bold()));
-            s.spacing.item_spacing = vec2(10.0, 8.0);
-            s.spacing.button_padding = vec2(12.0, 5.0);
-            s.spacing.interact_size.y = 32.0;
-            s.spacing.combo_height = 280.0;
-            s.interaction.selectable_labels = false;
-            let v = &mut s.visuals;
-            v.panel_fill = c.page;
-            v.window_fill = c.card;
-            v.window_stroke = Stroke::new(1.0, c.line);
-            v.menu_corner_radius = CornerRadius::same(8);
-            v.extreme_bg_color = c.control;
-            v.selection.bg_fill = ACCENT;
-            v.selection.stroke = Stroke::new(1.0, Color32::WHITE);
-            v.error_fg_color = c.bad;
-            v.override_text_color = Some(c.text);
-            let w = &mut v.widgets;
-            for (w, fill) in [(&mut w.inactive, c.control), (&mut w.hovered, c.hover), (&mut w.active, c.hover), (&mut w.open, c.hover)] {
-                w.weak_bg_fill = fill;
-                w.bg_fill = fill;
-                w.bg_stroke = Stroke::new(1.0, c.line);
-                w.fg_stroke = Stroke::new(1.5, c.text);
-                w.corner_radius = CornerRadius::same(5);
-                w.expansion = 0.0;
-            }
-            w.noninteractive.bg_stroke = Stroke::new(1.0, c.line);
-        });
-    }
-}
-
-// ---- Pieces ----
-
-/// The app's mark: a voice wave in brackets, on a dark rounded square.
-fn mark(ui: &mut Ui, size: f32) {
-    let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
-    let c = colors(ui);
-    ui.painter().rect_filled(rect, size * 0.23, c.mark);
-    glyph(ui.painter(), rect.shrink(size * 0.19), Color32::WHITE, size / 24.0 * 0.9);
-}
-
-/// The icon's lines, drawn in a 24 by 24 grid scaled to `r`.
-fn glyph(p: &egui::Painter, r: egui::Rect, color: Color32, width: f32) {
-    let at = |x: f32, y: f32| pos2(r.left() + x / 24.0 * r.width(), r.top() + y / 24.0 * r.height());
-    let stroke = Stroke::new(width.max(1.2), color);
-    for side in [[(7.0, 5.0), (5.0, 5.0), (5.0, 19.0), (7.0, 19.0)], [(17.0, 5.0), (19.0, 5.0), (19.0, 19.0), (17.0, 19.0)]] {
-        p.add(egui::Shape::line(side.iter().map(|&(x, y)| at(x, y)).collect(), stroke));
-    }
-    for i in 0..4 {
-        let x = 8.0 + i as f32 * 2.0;
-        let peak = if i % 2 == 0 { 9.2 } else { 14.8 };
-        p.add(egui::epaint::QuadraticBezierShape::from_points_stroke([at(x, 12.0), at(x + 1.0, peak), at(x + 2.0, 12.0)], false, Color32::TRANSPARENT, stroke));
-    }
-}
-
-/// A heading above a group, as in the system's settings.
-fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(6.0);
-    ui.horizontal(|ui| {
-        ui.add_space(4.0);
-        ui.label(RichText::new(title).heading());
-    });
-}
-
-/// A group of rows.
-fn card<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
-    let c = colors(ui);
-    Frame::new().fill(c.card).stroke(Stroke::new(1.0, c.line)).corner_radius(8).inner_margin(Margin::symmetric(14, 6)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.spacing_mut().item_spacing.y = 0.0;
-        contents(ui)
-    })
-    .inner
-}
-
-/// One row of a group, at least 44 points high.
-fn row(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
-    ui.allocate_ui_with_layout(vec2(ui.available_width(), 44.0), Layout::left_to_right(Align::Center), |ui| {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        ui.set_min_height(44.0);
-        contents(ui)
-    });
-}
-
-fn line(ui: &mut Ui) {
-    let c = colors(ui);
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1.0, c.line));
-}
-
-fn quiet(ui: &mut Ui, text: &str) -> Response {
-    let c = colors(ui).quiet;
-    ui.label(RichText::new(text).size(12.5).color(c))
-}
-
-fn caption(ui: &mut Ui, text: &str) {
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        ui.add_space(4.0);
-        quiet(ui, text);
-    });
-}
-
-fn accent_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
-    let b = egui::Button::new(RichText::new(text).color(Color32::WHITE)).fill(ACCENT).stroke(Stroke::NONE).min_size(vec2(0.0, 32.0));
-    ui.add_enabled(enabled, b)
-}
-
-/// Closer lines for the lists that open.
-fn compact(ui: &mut Ui) {
-    ui.spacing_mut().item_spacing.y = 2.0;
-    ui.spacing_mut().interact_size.y = 28.0;
-    ui.spacing_mut().button_padding = vec2(10.0, 4.0);
-}
-
-/// A switch like the system's. True if it was changed.
-fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
-    const SIZE: Vec2 = vec2(40.0, 20.0);
-    let c = colors(ui);
-    let (rect, r) = ui.allocate_exact_size(SIZE, Sense::click());
-    let t = ui.ctx().animate_bool_responsive(r.id, *on);
-    let p = ui.painter();
-    let fill = c.card.lerp_to_gamma(ACCENT, t);
-    p.rect_filled(rect, SIZE.y / 2.0, fill);
-    if t < 1.0 {
-        p.rect_stroke(rect, SIZE.y / 2.0, Stroke::new(1.0, c.quiet.gamma_multiply(1.0 - t)), StrokeKind::Inside);
-    }
-    let x = egui::lerp(rect.left() + SIZE.y / 2.0..=rect.right() - SIZE.y / 2.0, t);
-    let knob = if *on { Color32::WHITE } else { c.quiet };
-    p.circle_filled(pos2(x, rect.center().y), if r.hovered() { 7.0 } else { 6.0 }, knob);
-    if r.has_focus() {
-        p.rect_stroke(rect.expand(3.0), SIZE.y / 2.0 + 3.0, Stroke::new(2.0, ACCENT), StrokeKind::Outside);
-    }
-    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, *on, label));
-    if r.clicked() {
-        *on = !*on;
-    }
-    r.clicked()
-}
-
-/// A line with a label on the left and a switch on the right.
-fn switch_row(ui: &mut Ui, on: &mut bool, title: &str) -> bool {
-    let mut changed = false;
-    row(ui, |ui| {
-        ui.label(title);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| changed = switch(ui, on, title));
-    });
-    changed
-}
-
-/// A small × button.
-fn cross(ui: &mut Ui) -> Response {
-    let c = colors(ui);
-    let (rect, r) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
-    if r.hovered() || r.has_focus() {
-        ui.painter().rect_filled(rect, 5.0, c.hover);
-    }
-    let stroke = Stroke::new(1.4, if r.hovered() { c.bad } else { c.quiet });
-    let x = rect.shrink(9.5);
-    ui.painter().line_segment([x.left_top(), x.right_bottom()], stroke);
-    ui.painter().line_segment([x.right_top(), x.left_bottom()], stroke);
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Remove"));
-    r
-}
-
-fn dot(ui: &mut Ui, color: Color32) {
-    let (d, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
-    ui.painter().circle_filled(d.center(), 4.0, color);
-}
-
-/// A key cap with the key's name.
-fn keycap(ui: &mut Ui, name: &str) {
-    let c = colors(ui);
-    let galley = ui.painter().layout_no_wrap(name.to_string(), FontId::new(12.5, bold()), c.text);
-    let size = galley.size() + vec2(16.0, 8.0);
-    // The same width for every key, so the languages line up.
-    let (r, _) = ui.allocate_exact_size(vec2(size.x.max(118.0), size.y), Sense::hover());
-    ui.painter().rect(r, 5.0, c.control, Stroke::new(1.0, c.line), StrokeKind::Inside);
-    ui.painter().galley(r.center() - galley.size() / 2.0, galley, c.text);
-}
-
-// ---- Downloads ----
-
-#[derive(Default)]
-struct Download {
-    bytes: AtomicU64,
-    result: Mutex<Option<Result<(), String>>>,
-}
-
-struct Window {
-    mode: Mode,
-    s: Settings,
+pub(crate) struct Window {
+    pub(crate) mode: Mode,
+    /// In the order of `Service::ALL`, so that one's key never reaches another.
+    keys: [ApiKey; 3],
+    /// The server's address and model and the app's name as typed, until the user is done.
+    address: String,
+    model: String,
+    pub(crate) name: String,
+    trial: Option<Trial>,
+    listening: Option<Listening>,
+    /// The language whose name couldn't be heard, and why.
+    unheard: Option<(String, String)>,
+    pub(crate) s: Settings,
     mics: Vec<(String, String)>,
     langs: Vec<(&'static str, &'static str)>,
     search: String,
     /// The user's own words as typed, one in each line.
     words: String,
+    /// A snippet's phrase and text, and a program's name, as typed, until they're added.
+    new_snippet: (String, String),
+    new_app: String,
+    /// When the settings file that `s` comes from was written.
+    saved: Option<SystemTime>,
     autostart: bool,
     downloads: HashMap<&'static str, Arc<Download>>,
-    problem: Option<String>,
+    pub(crate) problem: Option<String>,
     permissions: Vec<Permission>,
     checked: Instant,
     /// The setup's step: the permissions (if the system has any), the languages, a try.
     step: usize,
     try_text: String,
-    /// The panel: the last text and whether dictation is paused, from the running app.
+    /// The panel: the last text, whether dictation is paused and whether there can be updates, from the running app.
     last: String,
     paused: bool,
+    updates: bool,
+    /// The panel: the last text as the user corrects it, and the entries that suggests.
+    corrected: String,
+    suggested: Vec<String>,
+    /// The panel's height on screen.
+    height: f32,
     frames: u32,
     was_focused: bool,
+    /// The tour's and the news' own; taken out while it draws.
+    pub(crate) show: Option<Show>,
+    /// Whether this is a window on screen, which may act on the system: start programs, listen to the keyboard, change
+    /// what starts with it or what is stored. Not one that a test draws.
+    real: bool,
+    /// The settings' tab, kept while the window is open.
+    tab: Tab,
+    /// The theme and the light or dark that the window is colored in.
+    colored: Option<(usize, Windows)>,
+    choosing: Option<Choosing>,
+    /// What there is to say about one of the keys.
+    note: Option<(Slot, Note)>,
+    styles: Styles,
+    slang: SlangPage,
+    preview: Preview,
+    guide: Guide,
+    /// The panel's tip, chosen as it opens: after one is closed, the next waits until it's opened again.
+    tip: Option<Option<(Feature, &'static str)>>,
+    /// The language the window's title is in.
+    titled: tr::Ui,
 }
 
 impl Window {
-    fn new(mode: Mode) -> Window {
+    pub(crate) fn new(mode: Mode) -> Window {
         let permissions = platform::permissions();
         let step = if permissions.iter().all(|p| p.access == Access::Granted) { 1 } else { 0 };
+        let last = std::env::var(LAST_TEXT).unwrap_or_default();
+        let s = settings::get();
+        let styles = Styles::of(&s.styles);
         Window {
             mode,
-            s: settings::get(),
-            mics: if mode == Mode::Panel { Vec::new() } else { audio::microphones() },
+            keys: Default::default(),
+            address: s.server.clone(),
+            model: s.model.clone(),
+            name: s.name.clone(),
+            trial: None,
+            listening: None,
+            unheard: None,
+            words: s.words.join("\n"),
+            new_snippet: Default::default(),
+            new_app: String::new(),
+            s,
+            saved: None,
+            mics: if matches!(mode, Mode::Settings | Mode::Setup) { audio::microphones() } else { Vec::new() },
             langs: langs::all(),
             search: String::new(),
-            words: settings::get().words.join("\n"),
             autostart: platform::autostart(),
             downloads: HashMap::new(),
             problem: None,
@@ -352,467 +255,162 @@ impl Window {
             checked: Instant::now(),
             step,
             try_text: String::new(),
-            last: std::env::var("HOVIRKA_LAST_TEXT").unwrap_or_default(),
-            paused: std::env::var_os("HOVIRKA_PAUSED").is_some(),
+            corrected: last.clone(),
+            last,
+            suggested: Vec::new(),
+            height: 0.0,
+            paused: std::env::var_os(PAUSED).is_some(),
+            updates: std::env::var_os(UPDATES).is_some(),
             frames: 0,
             was_focused: false,
+            show: matches!(mode, Mode::Tour | Mode::News).then(|| Show::new(mode)),
+            real: false,
+            tab: Tab::default(),
+            colored: None,
+            choosing: None,
+            note: None,
+            styles,
+            slang: SlangPage::default(),
+            preview: Preview::default(),
+            guide: Guide::default(),
+            tip: None,
+            titled: tr::now(),
         }
     }
 
-    fn wanted(&self) -> Vec<Option<&'static Model>> {
-        langs::models_for(&self.s.binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>())
+    /// Where the command line asked to start: a tab, and on it a set of slang; or the end of the tour.
+    fn go_to(&mut self, at: &str) {
+        let (tab, set) = at.split_once(':').unwrap_or((at, ""));
+        self.tab = Tab::named(tab);
+        self.slang.open = SETS.iter().find(|s| s.id == set);
+        if let Some(show) = self.show.as_mut().filter(|_| self.mode == Mode::Tour && at == "all") {
+            show.show_list();
+        }
     }
 
-    fn all_ready(&self) -> bool {
-        let w = self.wanted();
-        !w.is_empty() && w.iter().all(|m| m.is_some_and(|m| models::find(m).is_some()))
+    /// Whether this is a window on screen: see `real`.
+    pub(crate) fn real(&self) -> bool {
+        self.real
     }
 
-    fn start_download(&mut self, m: &'static Model, ctx: &egui::Context) {
-        let d = Arc::new(Download::default());
-        self.downloads.insert(m.name, d.clone());
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            let r = models::download(m, |n| {
-                d.bytes.store(n, Relaxed);
-                ctx.request_repaint();
-            });
-            *d.result.lock().unwrap() = Some(r);
-            ctx.request_repaint();
-        });
-    }
-
-    /// Whether the language is ready to use; downloads what's missing.
-    fn status(&mut self, ui: &mut Ui, m: &'static Model, download: bool) {
-        let c = colors(ui);
-        if models::find(m).is_some() {
-            ui.label(RichText::new("Ready").size(12.5).color(c.quiet));
-            dot(ui, c.good);
+    /// Takes in what was saved elsewhere meanwhile, so that saving from here doesn't undo it.
+    fn reread(&mut self) {
+        let saved = std::fs::metadata(settings::path()).and_then(|m| m.modified()).ok();
+        if saved.is_none() || saved == self.saved {
             return;
         }
-        let Some(d) = self.downloads.get(m.name).cloned() else {
-            if download {
-                self.start_download(m, ui.ctx());
-            } else {
-                quiet(ui, "Not downloaded");
+        let was = settings::get();
+        if !settings::load() {
+            return settings::use_for_now(was); // it couldn't be read just now
+        }
+        self.saved = saved;
+        self.take(settings::get());
+    }
+
+    pub(crate) fn take(&mut self, s: Settings) {
+        // A box keeps what is typed, with its empty lines, unless the list really changed.
+        if words::lines(&self.words) != s.words {
+            self.words = s.words.join("\n");
+        }
+        // The same for a line being typed.
+        for (text, was, new) in [(&mut self.address, &self.s.server, &s.server), (&mut self.model, &self.s.model, &s.model)] {
+            if was != new {
+                text.clone_from(new);
             }
-            return;
-        };
-        let result = d.result.lock().unwrap().clone();
-        match result {
-            Some(Err(e)) => {
-                if ui.button("Try again").on_hover_text(&e).clicked() {
-                    self.start_download(m, ui.ctx());
-                }
-                ui.label(RichText::new("Failed").size(12.5).color(c.bad)).on_hover_text(e);
-            }
-            // Deleted while the window was open.
-            Some(Ok(())) => _ = self.downloads.remove(m.name),
-            None => {
-                let part = (d.bytes.load(Relaxed) as f32 / m.bytes as f32).min(1.0);
-                quiet(ui, &format!("{:.0}%", part * 100.0));
-                let (bar, r) = ui.allocate_exact_size(vec2(64.0, 4.0), Sense::hover());
-                ui.painter().rect_filled(bar, 2.0, c.line);
-                ui.painter().rect_filled(bar.with_max_x(bar.left() + bar.width() * part), 2.0, ACCENT);
-                r.on_hover_text(format!("Downloading {} MB, once", m.bytes / 1_000_000));
-            }
+        }
+        if self.s.name != s.name {
+            self.name.clone_from(&s.name);
+            self.listening = None;
+            self.unheard = None;
+        }
+        // What is being typed in a style's boxes stays, unless the styles really changed.
+        if self.styles.entries() != s.styles {
+            self.styles = Styles::of(&s.styles);
+        }
+        // A note about a key is about the keys as they were.
+        if self.s.binds != s.binds || self.s.undo_key != s.undo_key {
+            (self.choosing, self.note) = (None, None);
+        }
+        self.s = s;
+    }
+
+    /// Takes the name the user is done typing.
+    pub(crate) fn rename(&mut self) {
+        if self.s.rename(&self.name) {
+            self.listening = None;
+            self.unheard = None;
+        }
+        self.name.clone_from(&self.s.name);
+    }
+
+    /// The window is closing, maybe with a box still being typed in.
+    fn keep_typed(&mut self) {
+        self.s.server = tidy(&self.address);
+        self.s.model = tidy(&self.model);
+        self.rename();
+        let key = self.keys[Service::Server as usize].typed.trim();
+        // Not on a thread, which would end with the window.
+        if !key.is_empty() {
+            _ = api_key::save(&self.server(), Some(key));
         }
     }
 
-    /// A list with a search box, to add a language. Returns the one clicked.
-    fn language_list(&mut self, ui: &mut Ui) -> Option<&'static str> {
-        compact(ui);
-        ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search")).request_focus();
-        let search = self.search.to_lowercase();
-        let mut clicked = None;
-        ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-            for &(code, name) in &self.langs {
-                // A language that already has a key can't be added again.
-                if self.s.binds.iter().any(|b| b.lang == code) || !name.to_lowercase().contains(&search) {
-                    continue;
-                }
-                if ui.selectable_label(false, name).clicked() {
-                    clicked = Some(code);
-                }
-            }
-        });
-        if clicked.is_some() {
-            self.search.clear();
-            ui.close();
+}
+
+impl Window {
+    /// Everything in the window, for one frame.
+    fn draw(&mut self, ui: &mut Ui) {
+        self.follow_keys(ui.ctx()); // before anything is drawn
+        let look = (self.s.look.theme, self.s.look.windows);
+        if self.colored != Some(look) {
+            apply_look(ui.ctx(), &self.s.look);
+            self.colored = Some(look);
+            ui.ctx().request_repaint();
         }
-        clicked
-    }
-
-    fn key_box(&mut self, ui: &mut Ui, row: usize) {
-        let old = self.s.binds[row].key;
-        let mut key = old;
-        ComboBox::from_id_salt(("key", row)).width(140.0).selected_text(HOTKEYS[key].name).show_ui(ui, |ui| {
-            compact(ui);
-            for (i, h) in HOTKEYS.iter().enumerate() {
-                ui.selectable_value(&mut key, i, h.name);
-            }
-        });
-        // One key can't mean two languages: they swap.
-        if key != old {
-            self.s.binds.iter_mut().filter(|b| b.key == key).for_each(|b| b.key = old);
-            self.s.binds[row].key = key;
-        }
-    }
-
-    /// The chosen languages, each with its status, its key and a way to remove it; then a way to add one.
-    fn languages(&mut self, ui: &mut Ui) {
-        let wanted = self.wanted();
-        let mut remove = None;
-        card(ui, |ui| {
-            if wanted.is_empty() {
-                row(ui, |ui| _ = quiet(ui, "No language yet. Add one to start."));
-                line(ui);
-            }
-            for (i, model) in wanted.into_iter().enumerate() {
-                row(ui, |ui| {
-                    ui.label(langs::name(&self.s.binds[i].lang).unwrap_or("?"));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if cross(ui).on_hover_text("Remove this language").clicked() {
-                            remove = Some(i);
-                        }
-                        self.key_box(ui, i);
-                        if let Some(m) = model {
-                            self.status(ui, m, true);
-                        }
-                    });
-                });
-                line(ui);
-            }
-            row(ui, |ui| self.add_button(ui));
-        });
-        if let Some(i) = remove {
-            self.s.binds.remove(i);
-        }
-    }
-
-    fn add_button(&mut self, ui: &mut Ui) {
-        let free = (0..HOTKEYS.len()).find(|k| self.s.binds.iter().all(|b| b.key != *k));
-        let c = colors(ui);
-        let text = RichText::new("+  Add a language").color(if ui.visuals().dark_mode { Color32::from_rgb(0x99, 0xEB, 0xFF) } else { ACCENT });
-        let button = ui.add_enabled(free.is_some(), egui::Button::new(text).frame(false));
-        if button.clicked() {
-            self.search.clear();
-        }
-        // Nothing is added or downloaded before a language is chosen.
-        egui::Popup::menu(&button).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-            ui.set_width(220.0);
-            if let (Some(lang), Some(key)) = (self.language_list(ui), free) {
-                self.s.binds.push(Bind { key, lang: lang.into() });
-            }
-        });
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(RichText::new("94 languages · 30 to 40 MB each").size(12.0).color(c.quiet));
-        });
-    }
-
-    fn microphone(&mut self, ui: &mut Ui) {
-        const DEFAULT: &str = "System default";
-        let name = match &self.s.mic {
-            None => DEFAULT,
-            Some(id) => self.mics.iter().find(|m| m.0 == *id).map_or("Chosen microphone (not connected)", |m| &m.1),
-        };
-        row(ui, |ui| {
-            ui.label("Microphone");
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ComboBox::from_id_salt("microphone").width(280.0).truncate().selected_text(name).show_ui(ui, |ui| {
-                    compact(ui);
-                    ui.selectable_value(&mut self.s.mic, None, DEFAULT);
-                    for (id, name) in &self.mics {
-                        ui.selectable_value(&mut self.s.mic, Some(id.clone()), name);
-                    }
-                });
-            });
-        });
-    }
-
-    fn permission_rows(&mut self, ui: &mut Ui) {
-        let c = colors(ui);
-        card(ui, |ui| {
-            for (i, p) in self.permissions.iter().enumerate() {
-                if i > 0 {
-                    line(ui);
-                }
-                row(ui, |ui| {
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 1.0;
-                        ui.add_space(5.0);
-                        ui.label(p.name);
-                        quiet(ui, p.why);
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if p.access == Access::Granted {
-                            ui.label(RichText::new("Allowed").size(12.5).color(c.quiet));
-                            dot(ui, c.good);
-                        } else if accent_button(ui, if p.access == Access::NotAsked { "Allow" } else { "Open settings" }, true).clicked() {
-                            platform::ask_permission(p.need);
-                        }
-                    });
+        match self.mode {
+            Mode::Panel => {
+                Frame::new().inner_margin(Margin::same(14)).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 8.0;
+                    self.panel(ui)
                 });
             }
-        });
-    }
-
-    // ---- The settings ----
-
-    fn settings(&mut self, ui: &mut Ui) {
-        section(ui, "Languages");
-        self.languages(ui);
-        caption(ui, "Hold the key, speak, release. The words are typed at the cursor.");
-
-        section(ui, "Your words");
-        card(ui, |ui| {
-            ui.add_space(6.0);
-            let edit = egui::TextEdit::multiline(&mut self.words).id(egui::Id::unique(WORDS)).desired_rows(3).desired_width(f32::INFINITY).hint_text("GitHub\nгітхаб = GitHub");
-            if ScrollArea::vertical().id_salt("words").max_height(120.0).show(ui, |ui| ui.add(edit)).inner.changed() {
-                self.s.words = words::lines(&self.words);
-            }
-            ui.add_space(6.0);
-        });
-        caption(ui, "Names and terms to listen for, one per line. Or how it sounds = how to write it.");
-
-        section(ui, "Options");
-        card(ui, |ui| {
-            self.microphone(ui);
-            line(ui);
-            switch_row(ui, &mut self.s.live, "Show live words while speaking");
-            line(ui);
-            let mut on = self.autostart;
-            if switch_row(ui, &mut on, "Start when you sign in") {
-                match platform::set_autostart(on) {
-                    Ok(()) => self.autostart = on,
-                    Err(e) => self.problem = Some(format!("Can't change the startup setting: {e}")),
+            Mode::Tour | Mode::News => {
+                if let Some(mut show) = self.show.take() {
+                    show.draw(self, ui);
+                    self.show = Some(show);
                 }
             }
-        });
-
-        if !self.permissions.is_empty() {
-            section(ui, "Permissions");
-            self.permission_rows(ui);
-        }
-
-        let used: Vec<&Model> = self.wanted().into_iter().flatten().collect();
-        let unused = models::unused(&used);
-        if !unused.is_empty() {
-            section(ui, "Storage");
-            card(ui, |ui| {
-                row(ui, |ui| {
-                    ui.label("Languages you no longer use");
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button(format!("Delete {} download{}", unused.len(), if unused.len() == 1 { "" } else { "s" })).clicked() {
-                            for m in unused {
-                                if let Err(e) = models::delete(m) {
-                                    self.problem = Some(format!("Can't delete a model: {e}"));
-                                }
-                            }
-                        }
-                    });
+            Mode::Setup => {
+                ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                    Frame::new().inner_margin(Margin::symmetric(24, 18)).show(ui, |ui| self.setup(ui))
                 });
-            });
-        }
-        if let Some(p) = &self.problem {
-            ui.colored_label(colors(ui).bad, p);
-        }
-        ui.add_space(10.0);
-        ui.vertical_centered(|ui| quiet(ui, "Changes are saved right away. Your voice never leaves this computer."));
-        ui.vertical_centered(|ui| quiet(ui, concat!("Hovirka ", env!("CARGO_PKG_VERSION"))));
-    }
-
-    // ---- The setup ----
-
-    fn setup(&mut self, ui: &mut Ui) {
-        let steps: Vec<&str> = if self.permissions.is_empty() { vec!["Languages", "Try it"] } else { vec!["Permissions", "Languages", "Try it"] };
-        // Without permissions to ask for, step 0 doesn't exist.
-        let first = if self.permissions.is_empty() { 1 } else { 0 };
-        self.step = self.step.max(first);
-        let shown = self.step - first;
-        let (title, subtitle) = match self.step {
-            0 => ("Two permissions, then you’re ready", "Your system asks you to allow these once. Nothing you say leaves this computer."),
-            1 => ("Choose your languages", "Each language has its own key. Hold it, speak, release."),
-            _ => ("Try it", "The words appear at the cursor, in any app."),
-        };
-        let c = colors(ui);
-        ui.vertical_centered(|ui| {
-            ui.add_space(8.0);
-            mark(ui, 60.0);
-            ui.add_space(10.0);
-            ui.label(RichText::new(title).font(FontId::new(22.0, bold())));
-            quiet(ui, subtitle);
-            ui.add_space(6.0);
-            // The steps, as pills.
-            let widths: Vec<f32> = steps.iter().map(|s| 34.0 + s.len() as f32 * 7.2).collect();
-            let total = widths.iter().sum::<f32>() + 8.0 * (steps.len() - 1) as f32;
-            ui.horizontal(|ui| {
-                ui.add_space((ui.available_width() - total) / 2.0);
-                ui.spacing_mut().item_spacing.x = 8.0;
-                for (i, s) in steps.iter().enumerate() {
-                    let on = i == shown;
-                    let (r, _) = ui.allocate_exact_size(vec2(widths[i], 24.0), Sense::hover());
-                    ui.painter().rect_filled(r, 12.0, if on { ACCENT } else { c.line });
-                    let font = if on { FontId::new(12.0, bold()) } else { FontId::proportional(12.0) };
-                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, format!("{} · {s}", i + 1), font, if on { Color32::WHITE } else { c.text });
-                }
-            });
-        });
-        ui.add_space(12.0);
-        let can_go_on = match self.step {
-            0 => {
-                self.permission_rows(ui);
-                self.permissions.iter().all(|p| p.access == Access::Granted)
             }
-            1 => {
-                self.languages(ui);
-                self.all_ready()
-            }
-            _ => {
-                let first = self.s.binds.first().map(|b| (HOTKEYS[b.key].name, langs::name(&b.lang).unwrap_or("?")));
-                if let Some((key, lang)) = first {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        ui.label("Click in the box, then hold");
-                        ui.label(RichText::new(key).family(bold()));
-                        ui.label(format!("and say something in {lang}."));
-                    });
-                }
-                ui.add_space(4.0);
-                ui.add(egui::TextEdit::multiline(&mut self.try_text).desired_rows(4).desired_width(f32::INFINITY).hint_text("Your words appear here"));
-                ui.add_space(4.0);
-                if self.try_text.trim().is_empty() {
-                    quiet(ui, "You can change keys and languages later in the settings.");
-                } else {
-                    ui.label(RichText::new("It works. Hovirka stays in the tray.").color(c.good));
-                }
-                true
-            }
-        };
-        ui.add_space(14.0);
-        ui.horizontal(|ui| {
-            if self.step > first && ui.button("Back").clicked() {
-                self.step -= 1;
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if self.step < 2 {
-                    if accent_button(ui, "Continue", can_go_on).clicked() {
-                        self.step += 1;
-                    }
-                } else if accent_button(ui, "Done", true).clicked() {
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-            });
-        });
-    }
-
-    // ---- The panel ----
-
-    fn panel(&mut self, ui: &mut Ui) {
-        let c = colors(ui);
-        let ready = self.all_ready() && self.permissions.iter().all(|p| p.access == Access::Granted);
-        ui.horizontal(|ui| {
-            mark(ui, 32.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(RichText::new("Hovirka").family(bold()));
-                let (text, color) = if !ready {
-                    ("Finish setting up to start", c.quiet)
-                } else if self.paused {
-                    ("Paused", c.quiet)
-                } else {
-                    ("Ready · hold a key to dictate", c.good)
-                };
-                ui.label(RichText::new(text).size(12.0).color(color));
-            });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let mut on = !self.paused;
-                if switch(ui, &mut on, "Dictation") {
-                    self.paused = !on;
-                    platform::tell_running(if on { platform::Tell::Resume } else { platform::Tell::Pause });
-                }
-            });
-        });
-        ui.add_space(4.0);
-        if !ready && accent_button(ui, "Finish setting up…", true).clicked() {
-            platform::tell_running(platform::Tell::Setup);
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-        }
-        let wanted = self.wanted();
-        if !wanted.is_empty() {
-            card(ui, |ui| {
-                for (i, m) in wanted.into_iter().enumerate() {
-                    if i > 0 {
-                        line(ui);
-                    }
-                    row(ui, |ui| {
-                        keycap(ui, HOTKEYS[self.s.binds[i].key].name);
-                        ui.label(langs::name(&self.s.binds[i].lang).unwrap_or("?"));
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if let Some(m) = m {
-                                self.status(ui, m, false);
-                            }
-                        });
-                    });
-                }
-            });
-        }
-        if !self.last.is_empty() {
-            ui.add_space(2.0);
-            Frame::new().fill(c.card).stroke(Stroke::new(1.0, c.line)).corner_radius(8).inner_margin(Margin::same(12)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("LAST TEXT").size(11.0).family(bold()).color(c.quiet));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.small_button("Copy").clicked() {
-                            ui.ctx().copy_text(self.last.clone());
-                        }
-                    });
-                });
-                let shown: String = self.last.chars().take(240).collect();
-                ui.label(shown);
-            });
-        }
-        ui.add_space(4.0);
-        line(ui);
-        ui.add_space(2.0);
-        for (title, tell) in [("Settings…", Some(platform::Tell::Settings)), ("Quit Hovirka", None)] {
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
-            if resp.hovered() {
-                ui.painter().rect_filled(r, 5.0, c.hover);
-            }
-            ui.painter().text(pos2(r.left() + 10.0, r.center().y), egui::Align2::LEFT_CENTER, title, FontId::proportional(14.0), c.text);
-            if resp.clicked() {
-                match tell {
-                    Some(t) => platform::tell_running(t),
-                    None => platform::quit_running(),
-                }
-                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-            }
+            Mode::Settings => self.settings(ui),
         }
     }
 
-    /// The panel sits above the tray, at the bottom right, and goes away when it loses focus.
-    fn place_panel(&mut self, ctx: &egui::Context, height: f32) {
-        let (monitor, focused) = ctx.input(|i| (i.viewport().monitor_size, i.viewport().focused));
-        if self.frames == 2 {
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(PANEL_WIDTH, height)));
-            if let Some(m) = monitor {
-                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(Pos2::new(m.x - PANEL_WIDTH - 12.0, m.y - height - 60.0)));
-            }
-            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-        }
-        match focused {
-            Some(true) => self.was_focused = true,
-            Some(false) if self.was_focused => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            _ => {}
+    /// The settings, the tour and the news are taller than a low screen, where they become as high as it allows and scroll.
+    fn fit(&self, ctx: &egui::Context) {
+        let (monitor, inner) = ctx.input(|i| (i.viewport().monitor_size, i.viewport().inner_rect));
+        let (Some(m), Some(inner)) = (monitor, inner) else { return };
+        // The title bar and the taskbar.
+        let room = m.y - 88.0;
+        // Not just once: the window is put back to its first size as it first shows.
+        if self.frames >= 2 && inner.height() > room + 1.0 {
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(inner.width(), room)));
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos2((m.x - inner.width()) / 2.0, 0.0)));
         }
     }
 }
 
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        self.reread(); // before anything can change them
         let before = self.s.clone();
+        // Seen once shown, however it was opened.
+        if self.mode == Mode::News && self.s.has_news(NEWS) {
+            self.s.seen = NEWS.into();
+        }
         self.frames += 1;
         // The user gives permissions in the system's settings, and the running app may change things.
         if self.checked.elapsed() >= CHECK_EVERY {
@@ -822,27 +420,40 @@ impl eframe::App for Window {
         ui.ctx().request_repaint_after(CHECK_EVERY);
         let page = Frame::new().fill(colors(ui).page);
         let mut height = 0.0;
-        egui::CentralPanel::default().frame(page).show(ui, |ui| match self.mode {
-            Mode::Panel => {
-                let top = ui.cursor().top();
-                Frame::new().inner_margin(Margin::same(14)).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 8.0;
-                    self.panel(ui)
-                });
-                height = ui.cursor().top() - top;
-            }
-            mode => {
-                let margin = Frame::new().inner_margin(Margin::symmetric(24, 18));
-                ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    margin.show(ui, |ui| if mode == Mode::Setup { self.setup(ui) } else { self.settings(ui) })
-                });
-            }
+        egui::CentralPanel::default().frame(page).show(ui, |ui| {
+            let top = ui.cursor().top();
+            self.draw(ui);
+            height = ui.cursor().top() - top;
         });
         if self.mode == Mode::Panel {
             self.place_panel(ui.ctx(), height);
         }
+        if matches!(self.mode, Mode::Settings | Mode::Tour | Mode::News) {
+            self.fit(ui.ctx());
+        }
+        if ui.input(|i| i.viewport().close_requested()) {
+            self.stop_choosing(); // gives the keys back
+            match self.mode {
+                Mode::Settings => self.keep_typed(),
+                Mode::Tour => self.rename(), // a name may still be in its box
+                _ => {}
+            }
+        }
         if self.s != before {
-            self.problem = settings::set(self.s.clone()).err().map(|e| format!("Can't save the settings: {e}"));
+            self.problem = settings::set(self.s.clone()).err().map(|e| fill("Can't save the settings: {error}", &[("error", &e)]));
+        }
+        // The language may be changed here, and the title with it.
+        if self.titled != tr::now() {
+            self.titled = tr::now();
+            let title = match self.mode {
+                Mode::Settings | Mode::Setup => Some(SETTINGS_TITLE),
+                Mode::Tour => Some(TOUR_TITLE),
+                Mode::News => Some(NEWS_TITLE),
+                Mode::Panel => None,
+            };
+            if let Some(title) = title {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Title(tr(title).into()));
+            }
         }
     }
 }
@@ -850,20 +461,286 @@ impl eframe::App for Window {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cloud::Service;
+    use crate::keys::{ALT, Bind, Hotkey, KEYS};
+    use crate::look::{Look, THEMES};
 
-    #[test]
-    fn typed_words_become_settings() {
+    /// A window on these settings that only draws: it can be clicked anywhere, and nothing on the system changes.
+    fn window(mode: Mode, tab: Tab, s: Settings) -> (Window, egui::Context) {
         let ctx = egui::Context::default();
         style(&ctx);
-        // The panel's mode doesn't look for microphones.
-        let mut w = Window::new(Mode::Panel);
-        let enter = |pressed| egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
-        let text = |t: &str| egui::Event::Text(t.into());
-        for events in [vec![], vec![text("Hovirka")], vec![enter(true), enter(false)], vec![enter(true), enter(false)], vec![text("гітхаб = GitHub")]] {
-            ctx.memory_mut(|m| m.request_focus(egui::Id::unique(WORDS)));
-            _ = ctx.run_ui(egui::RawInput { events, focused: true, ..Default::default() }, |ui| w.settings(ui));
+        let mut w = Window::new(mode);
+        w.take(s);
+        w.tab = tab;
+        (w, ctx)
+    }
+
+    /// The window's size; the settings as high as on a low screen.
+    const SIZE: egui::Vec2 = vec2(600.0, 680.0);
+
+    /// Draws one frame. Returns how far right anything reached, within what scrolls too.
+    fn draw(w: &mut Window, ctx: &egui::Context, events: Vec<egui::Event>) -> f32 {
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), events, focused: true, ..Default::default() };
+        // What is too wide makes its parts wider than the window.
+        let mut right = 0.0;
+        _ = ctx.run_ui(input, |ui| {
+            w.draw(ui);
+            right = ui.min_rect().right();
+        });
+        right
+    }
+
+    fn click(at: egui::Pos2) -> Vec<egui::Event> {
+        let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        vec![egui::Event::PointerMoved(at), button(true), button(false)]
+    }
+
+    /// The longest of everything that can be on a tab.
+    fn long(look: Look) -> Settings {
+        let mut langs = langs::all();
+        langs.sort_by_key(|l| std::cmp::Reverse(l.1.len()));
+        let key = |code: &str| Hotkey { with: 15, code: Hotkey::named(code).unwrap().code };
+        let endless = "Найдовше-імʼя-яке-можна-придумати".repeat(4);
+        Settings {
+            binds: vec![Bind { key: key("Numpad 0"), lang: langs[0].0.into() }, Bind { key: key("Numpad 1"), lang: langs[1].0.into() }],
+            undo_key: Some(key("Numpad 2")),
+            words: vec![endless.clone()],
+            snippets: vec![format!("{endless} = {endless}")],
+            rules: vec![endless.clone()],
+            styles: vec![format!("{endless} = {}", "дуже довго ".repeat(90)), "as a list = One point per line.".into()],
+            server: endless.clone(),
+            model: endless.clone(),
+            name: endless,
+            cloud: true,
+            service: Service::Server,
+            look,
+            ..settings::get()
         }
-        assert_eq!(w.words, "Hovirka\n\nгітхаб = GitHub"); // the empty line stays while typing
-        assert_eq!(w.s.words, ["Hovirka", "гітхаб = GitHub"]);
+    }
+
+    #[test]
+    fn every_tab_fits_in_every_look() {
+        for (theme, windows) in (0..THEMES.len()).flat_map(|t| [(t, Windows::Light), (t, Windows::Dark)]) {
+            for (tab, title, _) in Tab::ALL {
+                let (mut w, ctx) = window(Mode::Settings, tab, long(Look { theme, windows, ..Look::FIRST }));
+                w.keys[Service::Server as usize].saved = Some(true);
+                // Every kind of thing said about a key.
+                w.note = Some((Slot::Lang(0), Note::Taken(w.s.binds[1].key, Slot::Undo)));
+                for _ in 0..3 {
+                    let right = draw(&mut w, &ctx, vec![]);
+                    assert!(right <= SIZE.x + 0.5, "{title} {theme} {windows:?}: {right}");
+                }
+            }
+        }
+        for mode in [Mode::Setup, Mode::Panel] {
+            let (mut w, ctx) = window(mode, Tab::default(), long(Look::FIRST));
+            w.step = 1;
+            draw(&mut w, &ctx, vec![]);
+            assert!(mode == Mode::Panel || draw(&mut w, &ctx, vec![]) <= SIZE.x + 0.5);
+        }
+    }
+
+    /// Clicks all over each tab, and looks at what has changed.
+    #[test]
+    fn a_tab_changes_only_its_own_settings() {
+        let s = Settings { binds: vec![Bind { key: Hotkey::first(3).unwrap(), lang: "en".into() }], styles: vec!["as a list = One point per line.".into()], cloud: false, ..settings::get() };
+        for (tab, title, _) in Tab::ALL {
+            let (mut w, ctx) = window(Mode::Settings, tab, s.clone());
+            let mut changed = false;
+            for y in (0..SIZE.y as u32).step_by(13) {
+                for x in (20..SIZE.x as u32 - 10).step_by(21) {
+                    // The tabs themselves are left alone.
+                    if y < 48 {
+                        continue;
+                    }
+                    // A tile of the Help tab goes to another.
+                    w.tab = tab;
+                    draw(&mut w, &ctx, click(egui::pos2(x as f32, y as f32)));
+                    changed |= w.s != s;
+                }
+            }
+            let now = w.s.clone();
+            let mut may = s.clone();
+            match tab {
+                Tab::Languages => (may.binds, may.undo_key) = (now.binds.clone(), now.undo_key),
+                Tab::Dictation => (may.hands_free, may.commands, may.fillers, may.mic, may.live, may.greet) = (now.hands_free, now.commands, now.fillers, now.mic.clone(), now.live, now.greet),
+                Tab::Words => (may.words, may.snippets, may.rules, may.slang) = (now.words.clone(), now.snippets.clone(), now.rules.clone(), now.slang.clone()),
+                Tab::Ai => (may.cloud, may.service, may.server, may.model, may.name, may.heard, may.styles) = (now.cloud, now.service, now.server.clone(), now.model.clone(), now.name.clone(), now.heard.clone(), now.styles.clone()),
+                Tab::Look => (may.look, may.ui) = (now.look.clone(), now.ui), // and the language of the windows
+                Tab::Help => {}
+            }
+            assert_eq!(now, may, "{title}");
+            // And the clicks did reach something.
+            assert!(changed || tab == Tab::Help, "{title}");
+        }
+    }
+
+    #[test]
+    fn the_command_line_opens_a_set_or_the_list() {
+        let (mut w, _) = window(Mode::Settings, Tab::Languages, settings::get());
+        w.go_to("words:uk-it");
+        assert_eq!((w.tab, w.slang.open.map(|s| s.id)), (Tab::Words, Some("uk-it")));
+        for at in ["words", "words:nope"] {
+            w.go_to(at);
+            assert_eq!((w.tab, w.slang.open.map(|s| s.id)), (Tab::Words, None), "{at}");
+        }
+    }
+
+    /// A tile goes to its tab in the same window.
+    #[test]
+    fn a_tile_opens_its_tab() {
+        let (mut w, ctx) = window(Mode::Settings, Tab::Help, settings::get());
+        draw(&mut w, &ctx, vec![]);
+        for (feature, tab) in [("hands-free", Tab::Dictation), ("slang", Tab::Words), ("rewrite", Tab::Ai), ("learning", Tab::Help)] {
+            w.tab = Tab::Help;
+            draw(&mut w, &ctx, vec![]);
+            let at = ctx.read_response(egui::Id::unique(("feature", feature))).unwrap().rect.center();
+            draw(&mut w, &ctx, click(at));
+            assert_eq!(w.tab, tab, "{feature}");
+        }
+    }
+
+    #[test]
+    fn the_arrows_walk_the_tabs() {
+        let (mut w, ctx) = window(Mode::Settings, Tab::Languages, settings::get());
+        let key = |key| vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }];
+        draw(&mut w, &ctx, vec![]);
+        ctx.memory_mut(|m| m.request_focus(egui::Id::unique(("tab", 0))));
+        draw(&mut w, &ctx, vec![]);
+        for (press, tab) in [(egui::Key::ArrowRight, Tab::Dictation), (egui::Key::ArrowRight, Tab::Words), (egui::Key::ArrowLeft, Tab::Dictation), (egui::Key::ArrowLeft, Tab::Languages), (egui::Key::ArrowLeft, Tab::Help)] {
+            draw(&mut w, &ctx, key(press));
+            draw(&mut w, &ctx, vec![]);
+            assert_eq!(w.tab, tab, "{press:?}");
+        }
+        assert_eq!(Tab::named("look"), Tab::Look);
+        assert_eq!(Tab::named("nope"), Tab::Languages);
+    }
+
+    /// Two languages, and the keys pressed for the first one, without the system's keyboard.
+    fn choosing() -> (Window, egui::Context, impl Fn(&str, bool)) {
+        let binds = vec![Bind { key: Hotkey::first(0).unwrap(), lang: "en".into() }, Bind { key: Hotkey::first(1).unwrap(), lang: "uk".into() }];
+        let (mut w, ctx) = window(Mode::Settings, Tab::Languages, Settings { binds, undo_key: None, ..settings::get() });
+        draw(&mut w, &ctx, vec![]);
+        // The first button: found by clicking down the column the buttons are in.
+        for y in (60..200).step_by(8) {
+            draw(&mut w, &ctx, click(egui::pos2(440.0, y as f32)));
+            if w.choosing.is_some() {
+                break;
+            }
+        }
+        assert_eq!(w.choosing.as_ref().map(|c| c.slot), Some(Slot::Lang(0)));
+        let keys = w.choosing.as_ref().and_then(|c| c.spare.clone()).unwrap();
+        (w, ctx, move |name: &str, down| {
+            let code = KEYS.iter().find(|k| k.name == name).unwrap().code;
+            _ = keys.send((code, down));
+        })
+    }
+
+    #[test]
+    fn a_key_is_chosen_by_pressing_it() {
+        let (mut w, ctx, press) = choosing();
+        let held = [if cfg!(target_os = "macos") { "Left Option" } else { "Left Alt" }, "Space"];
+        press(held[0], true);
+        press(held[1], true);
+        draw(&mut w, &ctx, vec![]);
+        assert!(w.choosing.is_some()); // until one is let go
+        press(held[1], false);
+        draw(&mut w, &ctx, vec![]);
+        assert!(w.choosing.is_none());
+        assert_eq!(w.s.binds[0].key, Hotkey { with: ALT, code: Hotkey::named("Space").unwrap().code });
+    }
+
+    #[test]
+    fn a_key_that_cannot_be_used_is_explained_and_another_awaited() {
+        let (mut w, ctx, press) = choosing();
+        press("D", true);
+        press("D", false);
+        draw(&mut w, &ctx, vec![]);
+        assert!(w.choosing.is_some() && matches!(&w.note, Some((Slot::Lang(0), Note::Bad(e))) if e.starts_with("You type with D")));
+        // A click elsewhere gives up, and the complaint goes with it.
+        draw(&mut w, &ctx, click(egui::pos2(10.0, 640.0)));
+        assert!(w.choosing.is_none() && w.note.is_none());
+        assert_eq!(w.s.binds[0].key, Hotkey::first(0).unwrap());
+    }
+
+    #[test]
+    fn a_taken_key_can_be_swapped() {
+        let (mut w, ctx, press) = choosing();
+        let other = Hotkey::first(1).unwrap();
+        let button = w.choosing.as_ref().and_then(|c| c.button).unwrap();
+        press(&other.name(), true);
+        press(&other.name(), false);
+        draw(&mut w, &ctx, vec![]);
+        assert!(w.choosing.is_none());
+        assert_eq!(w.note, Some((Slot::Lang(0), Note::Taken(other, Slot::Lang(1)))));
+        assert_eq!(w.s.binds[1].key, other); // nothing moves without a click
+        // "Swap them" is at the right, under the row.
+        draw(&mut w, &ctx, click(egui::pos2(540.0, button.center().y + 38.0)));
+        assert_eq!((w.s.binds[0].key, w.s.binds[1].key), (other, Hotkey::first(0).unwrap()));
+        assert_eq!(w.note, None);
+    }
+
+    #[test]
+    fn choosing_ends_by_itself_too() {
+        // Esc, the window left, another tab, and too long a wait.
+        let (mut w, ctx, press) = choosing();
+        press(if cfg!(target_os = "macos") { "Left Control" } else { "Left Ctrl" }, true);
+        draw(&mut w, &ctx, vec![]);
+        let esc = crate::keys::Recorder::default().event(if cfg!(windows) { 0x1B } else if cfg!(target_os = "macos") { 53 } else { 9 }, true);
+        assert_eq!(esc, crate::keys::Pressed::Escaped);
+        _ = w.choosing.as_ref().unwrap().spare.as_ref().unwrap().send((if cfg!(windows) { 0x1B } else if cfg!(target_os = "macos") { 53 } else { 9 }, true));
+        draw(&mut w, &ctx, vec![]);
+        assert!(w.choosing.is_none());
+        assert_eq!(w.s.binds[0].key, Hotkey::first(0).unwrap());
+
+        let (mut w, ctx, _) = choosing();
+        w.tab = Tab::Help;
+        draw(&mut w, &ctx, vec![]);
+        draw(&mut w, &ctx, vec![]);
+        assert!(w.choosing.is_none());
+
+        let (mut w, ctx, _) = choosing();
+        w.choosing.as_mut().unwrap().since -= choose::CHOOSE_FOR;
+        draw(&mut w, &ctx, vec![]);
+        assert!(w.choosing.is_none());
+
+        if !cfg!(target_os = "linux") {
+            let (mut w, ctx, _) = choosing();
+            _ = ctx.run_ui(egui::RawInput { focused: false, ..Default::default() }, |ui| w.follow_keys(ui.ctx()));
+            assert!(w.choosing.is_none());
+        }
+    }
+
+    #[test]
+    fn reset_gives_the_first_key_back() {
+        let binds = vec![Bind { key: Hotkey::first(5).unwrap(), lang: "en".into() }];
+        let (mut w, ctx) = window(Mode::Settings, Tab::Languages, Settings { binds, undo_key: Hotkey::named("F9"), ..settings::get() });
+        // The links are left of the buttons.
+        for y in (60..400).step_by(6) {
+            for x in (300..400).step_by(10) {
+                draw(&mut w, &ctx, click(egui::pos2(x as f32, y as f32)));
+            }
+        }
+        assert_eq!((w.s.binds[0].key, w.s.undo_key), (Hotkey::first(0).unwrap(), None));
+    }
+
+
+    #[test]
+    fn a_word_added_elsewhere_stays() {
+        let mut w = Window::new(Mode::Panel);
+        w.words = "Hovirka\n".into();
+        let mut s = w.s.clone();
+        s.words = vec!["Hovirka".into()];
+        w.take(s.clone());
+        assert_eq!(w.words, "Hovirka\n"); // the line being started is kept
+        s.words.push("GitHub".into());
+        w.take(s);
+        assert_eq!(w.words, "Hovirka\nGitHub");
+    }
+
+    #[test]
+    fn the_undo_key_is_not_given_to_a_language() {
+        let s = Settings { binds: vec![Bind { key: Hotkey::first(0).unwrap(), lang: "en".into() }], undo_key: Hotkey::first(1), ..settings::get() };
+        assert_eq!(s.free_key(), Hotkey::first(2));
     }
 }

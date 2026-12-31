@@ -55,9 +55,11 @@ pub fn fix(text: &str, entries: &[String]) -> String {
     let mut before = None;
     let mut rest = text;
     while let Some(c) = rest.chars().next() {
-        let found = list.iter().find_map(|(heard, written)| {
+        // Within a word there is nothing to look for.
+        let starts = !joined(before, Some(c));
+        let found = list.iter().filter(|_| starts).find_map(|(heard, written)| {
             let n = starts_with(rest, heard)?;
-            let whole = !joined(before, Some(c)) && !joined(rest[..n].chars().next_back(), rest[n..].chars().next());
+            let whole = !joined(rest[..n].chars().next_back(), rest[n..].chars().next());
             whole.then_some((n, *written))
         });
         let n = match found {

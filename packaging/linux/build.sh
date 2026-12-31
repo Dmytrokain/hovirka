@@ -24,7 +24,7 @@ Version: $version
 Architecture: amd64
 Maintainer: Dmytrokain <33205985+Dmytrokain@users.noreply.github.com>
 Depends: curl, libasound2t64 | libasound2, libgl1, libegl1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon-x11-0, libxrandr2
-Recommends: zenity
+Recommends: zenity, libsecret-tools
 Section: utils
 Priority: optional
 Description: Offline hold-to-talk dictation
