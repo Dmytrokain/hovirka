@@ -18,8 +18,9 @@ struct Permission: Decodable, Equatable, Identifiable {
 
 struct Bind: Decodable, Equatable, Identifiable {
     let index: Int32
-    let key: Int
     let keyName: String
+    // Not the key this place gets at first.
+    let custom: Bool
     let lang: String
     let langName: String
     let status: String
@@ -28,16 +29,82 @@ struct Bind: Decodable, Equatable, Identifiable {
     let mb: Int
     var id: String { lang }
 
-    /// The key as it's printed on a Mac keyboard.
+    /// The key as it's printed on a Mac keyboard. A combination, and most keys, are their names.
     var glyph: String {
         switch keyName {
-        case "Right Option": return "⌥"
-        case "Right Command": return "⌘"
-        case "Right Control": return "⌃"
+        case "Right Option", "Left Option": return "⌥"
+        case "Right Command", "Left Command": return "⌘"
+        case "Right Control", "Left Control": return "⌃"
+        case "Right Shift", "Left Shift": return "⇧"
         default: return keyName
         }
     }
-    var side: String { keyName.hasPrefix("Right ") ? "right" : "" }
+    var side: String { glyph == keyName ? "" : keyName.hasPrefix("Right ") ? "right" : "left" }
+    /// As said in a sentence.
+    var spoken: String { glyph == keyName ? keyName : "\(glyph) \(keyName)" }
+}
+
+/// What the window says under a hotkey.
+struct KeyNoteState: Decodable, Equatable {
+    let slot: Int32
+    let text: String
+    let bad: Bool
+    let swap: Bool
+}
+
+struct Style: Decodable, Equatable {
+    let name: String
+    let how: String
+}
+
+/// The last "Try it".
+struct Trial: Decodable, Equatable {
+    let name: String
+    let how: String
+    let said: String
+    let busy: Bool
+    let answer: String
+    let error: String
+}
+
+/// How the words on screen look: `Look`. Colors are "#rrggbb".
+struct LookState: Decodable, Equatable {
+    let theme: Int
+    // The one chosen, and the one shown, which can be read on the theme.
+    let color: String
+    let accent: String
+    let button: String
+    let size: Int
+    let lines: Int
+    let solid: Bool
+    let place: Int
+    let wave: Bool
+    let tags: Bool
+    // 0 like the system, 1 light, 2 dark.
+    let windows: Int
+}
+
+struct ThemeInfo: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let back: String
+    let text: String
+    let pale: String
+    let accent: String
+    let button: String
+}
+
+struct Swatch: Decodable, Identifiable {
+    let name: String
+    let color: String
+    var id: String { color }
+}
+
+struct Looks: Decodable {
+    let themes: [ThemeInfo]
+    let swatches: [Swatch]
+    let places: [String]
+    let sizes: [Double]
 }
 
 struct AppState: Decodable, Equatable {
@@ -48,7 +115,8 @@ struct AppState: Decodable, Equatable {
     let paused: Bool
     let permissions: [Permission]
     let binds: [Bind]
-    let hotkeys: [String]
+    // Whether there is a key left for another language.
+    let canAdd: Bool
     let live: Bool
     let words: String
     let mic: String
@@ -58,10 +126,18 @@ struct AppState: Decodable, Equatable {
     let handsFree: Bool
     let commands: Bool
     let fillers: Bool
-    let undoKey: Int
+    // Empty for none.
+    let undoName: String
     let snippets: String
     let rules: String
     let cloud: Bool
+    let styles: [Style]
+    let trial: Trial?
+    // The slot whose key is being chosen, what is held so far, and what there is to say.
+    let recording: Int32?
+    let holding: String
+    let note: KeyNoteState?
+    let look: LookState
     // Nil until the Keychain has answered. The key itself is never sent here.
     let keySaved: Bool?
     let keyBusy: Bool
@@ -117,10 +193,17 @@ final class Core: ObservableObject {
     @Published private(set) var state: AppState?
     @Published private(set) var microphones: [Microphone] = []
     lazy var languages: [Language] = take(tad_languages()) ?? []
+    lazy var looks: Looks? = take(tad_looks())
     private var timer: Timer?
 
     func start() {
         refresh()
+        // The keys go back as soon as the window is left or closed.
+        for name in [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { Core.shared.stopRecording() }
+            }
+        }
         // The permissions are given in System Settings, and downloads run: look again twice a second.
         let t = Timer(timeInterval: 0.5, repeats: true) { _ in
             MainActor.assumeIsolated { Core.shared.refresh() }
@@ -134,7 +217,25 @@ final class Core: ObservableObject {
         if new != state {
             state = new
             StatusBar.shared.update()
+            appearance()
         }
+    }
+
+    /// "Light or dark" is for all the windows.
+    private func appearance() {
+        let windows = state?.look.windows ?? 0
+        let want: NSAppearance.Name? = windows == 1 ? .aqua : windows == 2 ? .darkAqua : nil
+        if NSApp.appearance?.name != want {
+            NSApp.appearance = want.flatMap { NSAppearance(named: $0) }
+        }
+    }
+
+    func stopRecording() {
+        if state?.recording != nil { then { tad_record_stop() } }
+    }
+
+    func setLook(_ name: String, _ value: String) {
+        then { name.withCString { n in value.withCString { v in tad_set_look(n, v) } } }
     }
 
     func loadMicrophones() {
@@ -203,7 +304,7 @@ final class StatusBar: NSObject {
         item.button?.target = self
         item.button?.action = #selector(toggle)
         self.item = item
-        let host = NSHostingController(rootView: PopoverView().environmentObject(Core.shared))
+        let host = NSHostingController(rootView: PopoverView().environmentObject(Core.shared).modifier(Themed()))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         popover.behavior = .transient
@@ -250,7 +351,7 @@ enum Windows {
     static func open(_ window: inout NSWindow?, title: String, plain: Bool, activate: Bool = true, make: () -> AnyView) {
         StatusBar.shared.close()
         if window == nil {
-            let host = NSHostingController(rootView: make())
+            let host = NSHostingController(rootView: make().modifier(Themed()))
             host.sizingOptions = .preferredContentSize
             let w = NSWindow(contentViewController: host)
             w.title = title
@@ -285,7 +386,8 @@ enum Windows {
         }
     }
 
-    static func openSettings() {
+    static func openSettings(tab: SettingsTab? = nil) {
+        if let tab { Tabs.shared.tab = tab }
         tad_read_key()
         open(&settings, title: "Hovirka Settings", plain: false) {
             AnyView(SettingsView().environmentObject(Core.shared))
@@ -374,7 +476,48 @@ public func uiOpenNews() {
     MainActor.assumeIsolated { Windows.openNews(activate: false) }
 }
 
+@_cdecl("tad_ui_refresh")
+public func uiRefresh() {
+    MainActor.assumeIsolated { Core.shared.refresh() }
+}
+
 // MARK: - Pieces
+
+extension Color {
+    /// From "#rrggbb".
+    init(hex: String) {
+        let n = Int(hex.dropFirst(), radix: 16) ?? 0
+        self.init(.sRGB, red: Double(n >> 16 & 255) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255, opacity: 1)
+    }
+
+    var hex: String {
+        guard let c = NSColor(self).usingColorSpace(.sRGB) else { return "" }
+        let byte = { (v: CGFloat) -> Int in min(max(Int((v * 255).rounded()), 0), 255) }
+        return String(format: "#%02x%02x%02x", byte(c.redComponent), byte(c.greenComponent), byte(c.blueComponent))
+    }
+}
+
+private struct ThemeColorKey: EnvironmentKey {
+    static let defaultValue = Color.accentColor
+}
+
+extension EnvironmentValues {
+    /// The theme's color for buttons, switches and what is chosen.
+    var themeColor: Color {
+        get { self[ThemeColorKey.self] }
+        set { self[ThemeColorKey.self] = newValue }
+    }
+}
+
+/// Paints a window with the theme.
+struct Themed: ViewModifier {
+    @ObservedObject private var core = Core.shared
+
+    func body(content: Content) -> some View {
+        let color = core.state.map { Color(hex: $0.look.button) } ?? Color.accentColor
+        content.tint(color).environment(\.themeColor, color)
+    }
+}
 
 extension Color {
     /// One color for the light theme and another for the dark one.
@@ -446,36 +589,80 @@ struct LanguageStatus: View {
     }
 }
 
+/// A hotkey as a button: click, then press the new one.
+struct KeyButton: View {
+    @EnvironmentObject var core: Core
+    @Environment(\.themeColor) private var themeColor
+    let slot: Int32
+    let name: String
+    let label: String
+
+    var body: some View {
+        let on = core.state?.recording == slot
+        let held = core.state?.holding ?? ""
+        Button {
+            core.then { tad_record(slot) }
+        } label: {
+            Text(verbatim: on ? (held.isEmpty ? "Press a key…" : held) : name)
+                .fontWeight(.semibold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(width: 150)
+        }
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(on ? themeColor : Color.clear, lineWidth: 2))
+        .accessibilityLabel("\(label): \(name). Click to change")
+    }
+}
+
+/// Why a key can't be used, or what to know about it.
+struct KeyNote: View {
+    @EnvironmentObject var core: Core
+    let slot: Int32
+
+    var body: some View {
+        if let n = core.state?.note, n.slot == slot {
+            HStack(spacing: 12) {
+                Text(verbatim: n.text).font(.callout).foregroundStyle(n.bad ? Color.red : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if n.swap {
+                    Button("Swap them") { core.then { tad_swap_keys() } }
+                }
+            }
+        }
+    }
+}
+
 /// One language: its status, its key, and a way to remove it.
 struct LanguageRow: View {
     @EnvironmentObject var core: Core
     let bind: Bind
     var body: some View {
-        HStack(spacing: 10) {
-            Text(bind.langName)
-            Spacer()
-            LanguageStatus(bind: bind)
-            Picker("Key for \(bind.langName)", selection: Binding(
-                get: { bind.key },
-                set: { key in core.then { tad_set_key(bind.index, Int32(key)) } }
-            )) {
-                ForEach(Array((core.state?.hotkeys ?? []).enumerated()).filter { $0.offset != core.state?.undoKey }, id: \.offset) { i, name in
-                    Text(name).tag(i)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Text(bind.langName)
+                Spacer()
+                LanguageStatus(bind: bind)
+                if bind.custom {
+                    Button("Reset") { core.then { tad_reset_key(bind.index) } }.buttonStyle(.link)
                 }
+                KeyButton(slot: bind.index, name: bind.keyName, label: bind.langName)
+                Button {
+                    core.then { tad_remove_language(bind.index) }
+                } label: {
+                    Image(systemName: "xmark").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .help("Remove \(bind.langName)")
+                .accessibilityLabel("Remove \(bind.langName)")
             }
-            .labelsHidden()
-            .frame(width: 160)
-            Button {
-                core.then { tad_remove_language(bind.index) }
-            } label: {
-                Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
-            }
-            .buttonStyle(.borderless)
-            .help("Remove \(bind.langName)")
-            .accessibilityLabel("Remove \(bind.langName)")
+            KeyNote(slot: bind.index)
         }
     }
 }
+
+/// How hotkeys are chosen.
+let keyHint = "Click a key, then press the one you want, or several together, such as Control + Option + Space. Esc cancels."
 
 /// A searchable list of languages not chosen yet.
 struct LanguagePicker: View {
@@ -525,12 +712,6 @@ struct PermissionButton: View {
                 .buttonStyle(.borderedProminent)
         }
     }
-}
-
-/// Whether every key already dictates or undoes.
-func noFreeKey(_ s: AppState?) -> Bool {
-    guard let s else { return false }
-    return s.binds.count + (s.undoKey >= 0 ? 1 : 0) >= s.hotkeys.count
 }
 
 /// A switch or a choice with a line or two on what it does.
@@ -661,6 +842,7 @@ struct MenuRow: View {
     let shortcut: String
     var badge = false
     let action: () -> Void
+    @Environment(\.themeColor) private var themeColor
     @State private var hover = false
 
     var body: some View {
@@ -670,7 +852,7 @@ struct MenuRow: View {
                 if badge {
                     Text("New").font(.caption2.weight(.semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(Color.accentColor))
+                        .background(Capsule().fill(themeColor))
                 }
                 Spacer()
                 Text(shortcut).foregroundStyle(hover ? .white.opacity(0.85) : .secondary)
@@ -678,7 +860,7 @@ struct MenuRow: View {
             .foregroundStyle(hover ? .white : .primary)
             .padding(.horizontal, 8)
             .frame(height: 26)
-            .background(RoundedRectangle(cornerRadius: 5).fill(hover ? Color.accentColor : .clear))
+            .background(RoundedRectangle(cornerRadius: 5).fill(hover ? themeColor : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -691,6 +873,7 @@ struct MenuRow: View {
 struct SetupView: View {
     @EnvironmentObject var core: Core
     let done: () -> Void
+    @Environment(\.themeColor) private var themeColor
     @State private var step = 0
     @State private var started = false
     @State private var why = false
@@ -717,7 +900,7 @@ struct SetupView: View {
                         .font(.caption.weight(i == step ? .semibold : .regular))
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .foregroundStyle(i == step ? Color.white : Color.primary)
-                        .background(Capsule().fill(i == step ? Color.accentColor : Color.primary.opacity(0.08)))
+                        .background(Capsule().fill(i == step ? themeColor : Color.primary.opacity(0.08)))
                 }
             }
             .accessibilityElement(children: .combine)
@@ -772,11 +955,11 @@ struct SetupView: View {
             ForEach(s?.permissions ?? []) { p in
                 HStack(spacing: 14) {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(p.granted ? Color.green.opacity(0.15) : Color.accentColor.opacity(0.14))
+                        .fill(p.granted ? Color.green.opacity(0.15) : themeColor.opacity(0.14))
                         .frame(width: 36, height: 36)
                         .overlay(Image(systemName: p.granted ? "checkmark" : (p.need == 0 ? "accessibility" : "mic"))
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(p.granted ? Color.green : Color.accentColor))
+                            .foregroundStyle(p.granted ? Color.green : themeColor))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).fontWeight(.semibold)
                         Text(p.why).font(.callout).foregroundStyle(.secondary)
@@ -786,7 +969,7 @@ struct SetupView: View {
                 }
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.granted ? Color.primary.opacity(0.08) : Color.accentColor, lineWidth: p.granted ? 1 : 1.5))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.granted ? Color.primary.opacity(0.08) : themeColor, lineWidth: p.granted ? 1 : 1.5))
             }
             if why {
                 Text("Accessibility lets the app notice when you hold a dictation key, and type the words as if on the keyboard. It doesn’t read the screen. The microphone is open only while you hold a key, and what it hears is recognized on this Mac.")
@@ -810,16 +993,18 @@ struct SetupView: View {
                 }
             }
             Button("Add Language…") { adding = true }
-                .disabled(noFreeKey(s))
+                .disabled(s?.canAdd == false)
+            Text(verbatim: keyHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        .sheet(isPresented: $adding) { LanguagePicker().environmentObject(core) }
+        .sheet(isPresented: $adding) { LanguagePicker().environmentObject(core).modifier(Themed()) }
+        .onDisappear { core.stopRecording() }
     }
 
     @ViewBuilder func tryIt(_ s: AppState?) -> some View {
         let first = s?.binds.first
         VStack(alignment: .leading, spacing: 10) {
             if let first {
-                (Text("Click in the box, then hold ") + Text("\(first.glyph) \(first.keyName)").fontWeight(.semibold) + Text(" and say something in \(first.langName)."))
+                (Text("Click in the box, then hold ") + Text(verbatim: first.spoken).fontWeight(.semibold) + Text(" and say something in \(first.langName)."))
                     .fixedSize(horizontal: false, vertical: true)
             }
             TextEditor(text: $tryText)
@@ -839,14 +1024,12 @@ struct SetupView: View {
 
 // MARK: - Settings
 
-/// The switches for how dictation works, and the undo key.
+/// The switches for how dictation works.
 struct DictationSection: View {
     @EnvironmentObject var core: Core
 
     var body: some View {
         let s = core.state
-        // A key that dictates can't undo.
-        let taken = Set(s?.binds.map(\.key) ?? [])
         Section("Dictation") {
             Explained(note: "Tap a language’s key twice quickly, then speak without holding it. Press it once more to finish.") {
                 Toggle("Hands-free", isOn: Binding(
@@ -865,17 +1048,6 @@ struct DictationSection: View {
                     get: { s?.fillers ?? false },
                     set: { on in core.then { tad_set_fillers(on) } }
                 ))
-            }
-            Explained(note: "Press it to delete what was just dictated, if you haven’t typed or clicked since. Option, Command or Control acts when let go by itself.") {
-                Picker("Undo key", selection: Binding(
-                    get: { s?.undoKey ?? -1 },
-                    set: { key in core.then { tad_set_undo_key(Int32(key)) } }
-                )) {
-                    Text("None").tag(-1)
-                    ForEach(Array((s?.hotkeys ?? []).enumerated()).filter { !taken.contains($0.offset) }, id: \.offset) { i, name in
-                        Text(name).tag(i)
-                    }
-                }
             }
         }
     }
@@ -918,6 +1090,8 @@ struct SavedField: View {
             // A click elsewhere in the window doesn't end the typing on a Mac, and neither does closing it.
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in draft.commit(save) }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in draft.commit(save) }
+            // Nor does going to another tab.
+            .onDisappear { draft.commit(save) }
             .onAppear { draft.take(value) }
             .onChange(of: value) { new in draft.take(new) }
     }
@@ -951,6 +1125,8 @@ func sentence(_ text: String) -> String {
 struct RewritingSection: View {
     @EnvironmentObject var core: Core
     @State private var key = ""
+    // Whether a new key is being typed in place of the saved one.
+    @State private var changing = false
     @State private var address = Draft()
     @State private var model = Draft()
     @State private var name = Draft()
@@ -987,10 +1163,13 @@ struct RewritingSection: View {
             Text(verbatim: footer(s, service)).font(.caption).foregroundStyle(.secondary)
         }
         // A key typed for one service must not go to another.
-        .onChange(of: service) { _ in key = "" }
+        .onChange(of: service) { _ in (key, changing) = ("", false) }
         // Kept while it isn't saved, so that it can be tried again.
         .onChange(of: s?.keySaved) { saved in
             if saved == true { key = "" }
+        }
+        .onChange(of: s?.keyBusy) { busy in
+            if busy == false && core.state?.keyError.isEmpty == true && changing { (key, changing) = ("", false) }
         }
     }
 
@@ -1007,10 +1186,10 @@ struct RewritingSection: View {
         HStack {
             Text("API key")
             Spacer()
-            if s?.keySaved == true {
+            if s?.keySaved == true && !changing {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.ready)
                 Text("Saved").foregroundStyle(.secondary)
-                Button("Remove") { core.then { tad_remove_key(Int32(service)) } }
+                Button("Change…") { changing = true }
             } else {
                 SecureField("API key", text: $key, prompt: Text(verbatim: service == 2 ? "Only if the server asks for one" : "sk-..."))
                     .labelsHidden()
@@ -1022,6 +1201,13 @@ struct RewritingSection: View {
                     Button("Save") { saveKey(service) }
                         .buttonStyle(.borderedProminent)
                         .disabled(empty)
+                }
+                if changing {
+                    Button("Remove") {
+                        changing = false
+                        core.then { tad_remove_key(Int32(service)) }
+                    }
+                    Button("Cancel") { (key, changing) = ("", false) }
                 }
             }
         }
@@ -1159,9 +1345,167 @@ struct HelpSection: View {
     }
 }
 
-struct SettingsView: View {
+enum SettingsTab: CaseIterable {
+    case languages, dictation, words, ai, look, help
+
+    var title: String {
+        switch self {
+        case .languages: return "Languages"
+        case .dictation: return "Dictation"
+        case .words: return "Words"
+        case .ai: return "AI"
+        case .look: return "Look"
+        case .help: return "Help"
+        }
+    }
+}
+
+/// The tab of the settings, which "What's new" and the tour can choose.
+@MainActor
+final class Tabs: ObservableObject {
+    static let shared = Tabs()
+    @Published var tab = SettingsTab.languages
+}
+
+struct TabBar: View {
+    @ObservedObject var tabs: Tabs
+    @Environment(\.themeColor) private var themeColor
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(SettingsTab.allCases, id: \.self) { t in
+                let on = tabs.tab == t
+                Button {
+                    tabs.tab = t
+                } label: {
+                    Text(t.title).fontWeight(on ? .semibold : .regular).foregroundStyle(on ? Color.primary : Color.secondary)
+                        .padding(.bottom, 7)
+                        .overlay(alignment: .bottom) { Rectangle().fill(on ? themeColor : Color.clear).frame(height: 2) }
+                        .padding(.horizontal, 8)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+    }
+}
+
+/// The permissions, which are in Dictation, and on every tab while one is missing.
+struct PermissionsSection: View {
+    @EnvironmentObject var core: Core
+
+    var body: some View {
+        Section("Permissions") {
+            ForEach(core.state?.permissions ?? []) { p in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(p.name)
+                        Text(p.why).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    PermissionButton(p: p)
+                }
+            }
+        }
+    }
+}
+
+struct LanguagesTab: View {
     @EnvironmentObject var core: Core
     @State private var adding = false
+
+    var body: some View {
+        let s = core.state
+        Form {
+            if s?.permitted == false { PermissionsSection() }
+            Section {
+                ForEach(s?.binds ?? []) { b in LanguageRow(bind: b) }
+                Button("Add Language…") { adding = true }
+                    .disabled(s?.canAdd == false)
+            } header: {
+                Text("Languages and their keys")
+            } footer: {
+                Text(verbatim: keyHint).font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                undoRow(s?.undoName ?? "")
+            } header: {
+                Text("Undo key")
+            } footer: {
+                Text("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $adding) { LanguagePicker().environmentObject(core).modifier(Themed()) }
+        .onDisappear { core.stopRecording() }
+    }
+
+    func undoRow(_ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Text("Takes back what was just dictated")
+                Spacer()
+                if !name.isEmpty {
+                    Button("None") { core.then { tad_reset_key(-1) } }.buttonStyle(.link)
+                }
+                KeyButton(slot: -1, name: name.isEmpty ? "None" : name, label: "Undo key")
+            }
+            KeyNote(slot: -1)
+        }
+        .help("Press it to delete what was just dictated, if you haven’t typed or clicked since. Option, Command or Control acts when let go by itself.")
+    }
+}
+
+struct DictationTab: View {
+    @EnvironmentObject var core: Core
+
+    var body: some View {
+        let s = core.state
+        Form {
+            if s?.permitted == false { PermissionsSection() }
+            DictationSection()
+            Section("Options") {
+                Picker("Microphone", selection: Binding(
+                    get: { s?.mic ?? "" },
+                    set: { id in core.then { id.withCString { tad_set_mic($0) } } }
+                )) {
+                    Text("System Default").tag("")
+                    ForEach(core.microphones) { m in Text(m.name).tag(m.id) }
+                    if let id = s?.mic, !id.isEmpty, !core.microphones.contains(where: { $0.id == id }) {
+                        Text("Chosen microphone (not connected)").tag(id)
+                    }
+                }
+                Toggle("Show live words while speaking", isOn: Binding(
+                    get: { s?.live ?? true },
+                    set: { on in core.then { tad_set_live(on) } }
+                ))
+                Toggle("Open at login", isOn: Binding(
+                    get: { s?.autostart ?? false },
+                    set: { on in core.then { _ = tad_set_autostart(on) } }
+                ))
+            }
+            if s?.permitted != false { PermissionsSection() }
+            if let n = s?.unused, n > 0 {
+                Section("Storage") {
+                    HStack {
+                        Text("Languages you no longer use")
+                        Spacer()
+                        Button("Delete \(n) Download\(n == 1 ? "" : "s")") { core.then { tad_delete_unused() } }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { core.loadMicrophones() }
+    }
+}
+
+struct WordsTab: View {
+    @EnvironmentObject var core: Core
     // As typed: the app leaves out empty lines, which would be in the way while typing.
     @State private var words = ""
     @State private var snippets = ""
@@ -1170,18 +1514,7 @@ struct SettingsView: View {
     var body: some View {
         let s = core.state
         Form {
-            Section {
-                ForEach(s?.binds ?? []) { b in LanguageRow(bind: b) }
-                Button("Add Language…") { adding = true }
-                    .disabled(noFreeKey(s))
-            } header: {
-                Text("Languages")
-            } footer: {
-                Text("Hold the key, speak, release. The words are typed at the cursor.").font(.caption).foregroundStyle(.secondary)
-            }
-
-            DictationSection()
-
+            if s?.permitted == false { PermissionsSection() }
             Section {
                 TextEditor(text: $words)
                     .font(.body)
@@ -1216,55 +1549,537 @@ struct SettingsView: View {
             } footer: {
                 Text(verbatim: "How to type in one program, by its name, like: Telegram = no-period, lowercase. The rules are no-period (no full stop at the end), lowercase (no capital at the start) and no-breaks (spaces instead of line breaks).").font(.caption).foregroundStyle(.secondary)
             }
+        }
+        .formStyle(.grouped)
+        .onAppear {
+            words = core.state?.words ?? ""
+            snippets = core.state?.snippets ?? ""
+            rules = core.state?.rules ?? ""
+        }
+    }
+}
 
+// MARK: - Own styles
+
+/// A style as it's being written.
+struct StyleDraft: Identifiable {
+    let id: Int
+    var name: String
+    var how: String
+
+    /// As they are saved: one line each, and no "=" in a name, which parts it from the rest.
+    var savedName: String { oneLine(name.replacingOccurrences(of: "=", with: " ")) }
+    var savedHow: String { oneLine(how) }
+
+    private func oneLine(_ text: String) -> String {
+        text.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+}
+
+struct StylesSections: View {
+    @EnvironmentObject var core: Core
+    @Environment(\.themeColor) private var themeColor
+    @State private var drafts: [StyleDraft] = []
+    @State private var chosen: Int?
+    @State private var last = 0
+    @State private var loaded = false
+
+    var body: some View {
+        Section {
+            ForEach(drafts) { d in row(d) }
+            Button("+ Add a style", action: add).buttonStyle(.link)
+        } header: {
+            Text("Your styles")
+        } footer: {
+            if chosen == nil { hint }
+        }
+        .onAppear(perform: load)
+        if let d = drafts.first(where: { $0.id == chosen }) {
+            editor(d)
+        }
+    }
+
+    var hint: some View {
+        Text("Say the name of a style after “Hovirka”. Works in every language: name it the way you’d say it.").font(.caption).foregroundStyle(.secondary)
+    }
+
+    func row(_ d: StyleDraft) -> some View {
+        Button {
+            chosen = d.id
+        } label: {
+            HStack(spacing: 12) {
+                Text(verbatim: d.name.isEmpty ? "New style" : d.name).fontWeight(.semibold)
+                    .foregroundStyle(d.id == chosen ? themeColor : Color.primary)
+                    .lineLimit(1)
+                Spacer()
+                Text(verbatim: d.how).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(d.id == chosen ? .isSelected : [])
+    }
+
+    func editor(_ d: StyleDraft) -> some View {
+        // An answer about another style, or about this one before it was changed, isn't shown.
+        var trial = core.state?.trial
+        if trial?.name != d.savedName || trial?.how != d.savedHow { trial = nil }
+        let answered = trial?.busy == false ? trial : nil
+        let busy = trial?.busy == true
+        // Nothing to complain of before anything is typed.
+        let untouched = d.name.isEmpty && d.how.isEmpty
+        let problem = untouched ? "" : styleError(d)
+        return Section {
+            HStack {
+                Text("When I say").frame(width: 90, alignment: .leading)
+                TextField("When I say", text: field(\.name))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+            }
+            HStack(alignment: .top) {
+                Text("Write it").frame(width: 90, alignment: .leading)
+                TextEditor(text: field(\.how))
+                    .font(.body)
+                    .frame(height: 56)
+                    .accessibilityLabel("Write it")
+            }
+            if !problem.isEmpty {
+                Text(verbatim: problem).font(.caption).foregroundStyle(.red)
+            }
+            HStack {
+                Button("Remove", action: remove).buttonStyle(.link)
+                Spacer()
+                if busy { ProgressView().controlSize(.small) }
+                Button("Try it") {
+                    let (name, how) = (d.savedName, d.savedHow)
+                    core.then { name.withCString { n in how.withCString { h in tad_try_style(n, h) } } }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(untouched || !problem.isEmpty || busy)
+            }
+            if let answered { result(answered) }
+        } footer: {
+            hint
+        }
+    }
+
+    /// The sample, what was asked, and the answer or why there is none.
+    func result(_ t: Trial) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            (Text(verbatim: t.said + " ").foregroundColor(StageColor.text) + Text(verbatim: "Hovirka, " + t.name).foregroundColor(StageColor.wave))
+                .fontWeight(.semibold)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: t.error.isEmpty ? t.answer : t.error)
+                .foregroundStyle(t.error.isEmpty ? StageColor.ink : Color.red)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8).fill(StageColor.text))
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 9).fill(StageColor.night))
+    }
+
+    func styleError(_ d: StyleDraft) -> String {
+        let text = d.name.withCString { n in d.how.withCString { h in tad_style_error(n, h) } }
+        guard let text else { return "" }
+        defer { tad_free(text) }
+        return String(cString: text)
+    }
+
+    /// A binding to the chosen style, which saves what is typed.
+    func field(_ path: WritableKeyPath<StyleDraft, String>) -> Binding<String> {
+        Binding(
+            get: { drafts.first(where: { $0.id == chosen })?[keyPath: path] ?? "" },
+            set: { value in
+                guard let i = drafts.firstIndex(where: { $0.id == chosen }) else { return }
+                drafts[i][keyPath: path] = value
+                save()
+            }
+        )
+    }
+
+    /// Once: a section's `onAppear` can run again for a new row, and what is being written isn't all saved.
+    func load() {
+        if loaded || core.state == nil { return }
+        loaded = true
+        drafts = (core.state?.styles ?? []).enumerated().map { StyleDraft(id: $0.offset, name: $0.element.name, how: $0.element.how) }
+        last = drafts.count
+        chosen = nil
+    }
+
+    func add() {
+        last += 1
+        drafts.append(StyleDraft(id: last, name: "", how: ""))
+        chosen = last
+    }
+
+    func remove() {
+        drafts.removeAll { $0.id == chosen }
+        chosen = nil
+        save()
+    }
+
+    func save() {
+        let lines = drafts.filter { !$0.savedName.isEmpty || !$0.savedHow.isEmpty }.map { "\($0.savedName) = \($0.savedHow)" }
+        let text = lines.joined(separator: "\n")
+        core.then { text.withCString { tad_set_styles($0) } }
+    }
+}
+
+struct AITab: View {
+    @EnvironmentObject var core: Core
+
+    var body: some View {
+        Form {
+            if core.state?.permitted == false { PermissionsSection() }
             RewritingSection()
+            StylesSections()
+        }
+        .formStyle(.grouped)
+    }
+}
 
-            Section("Options") {
-                Picker("Microphone", selection: Binding(
-                    get: { s?.mic ?? "" },
-                    set: { id in core.then { id.withCString { tad_set_mic($0) } } }
-                )) {
-                    Text("System Default").tag("")
-                    ForEach(core.microphones) { m in Text(m.name).tag(m.id) }
-                    if let id = s?.mic, !id.isEmpty, !core.microphones.contains(where: { $0.id == id }) {
-                        Text("Chosen microphone (not connected)").tag(id)
-                    }
+// MARK: - Look
+
+/// A choice among a few, painted with the theme.
+struct Segments: View {
+    @Environment(\.themeColor) private var themeColor
+    let label: String
+    let options: [String]
+    let chosen: Int
+    let pick: (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(options.enumerated()), id: \.offset) { i, name in
+                let on = i == chosen
+                Button {
+                    pick(i)
+                } label: {
+                    Text(name)
+                        .fontWeight(on ? .semibold : .regular)
+                        .foregroundStyle(on ? Color.white : Color.primary)
+                        .padding(.horizontal, 12)
+                        .frame(height: 22)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(on ? themeColor : Color.clear))
+                        .contentShape(Rectangle())
                 }
-                Toggle("Show live words while speaking", isOn: Binding(
-                    get: { s?.live ?? true },
-                    set: { on in core.then { tad_set_live(on) } }
-                ))
-                Toggle("Open at login", isOn: Binding(
-                    get: { s?.autostart ?? false },
-                    set: { on in core.then { _ = tad_set_autostart(on) } }
-                ))
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.08)))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+}
 
-            Section("Permissions") {
-                ForEach(s?.permissions ?? []) { p in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name)
-                            Text(p.why).font(.caption).foregroundStyle(.secondary)
+/// A line of a card: a name, and its control.
+struct LookRow<Control: View>: View {
+    let title: String
+    @ViewBuilder var control: Control
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title)
+            Spacer()
+            control
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 40)
+    }
+}
+
+/// The words on screen, on a light and a dark background, as `label` draws them.
+struct LookPreview: View {
+    let look: LookState
+    let theme: ThemeInfo
+    let sizes: [Double]
+    let lang: String
+    let keyName: String
+
+    var body: some View {
+        let top = look.place < 3
+        let side = look.place % 3
+        let horizontal: HorizontalAlignment = side == 0 ? .leading : side == 2 ? .trailing : .center
+        let place = Alignment(horizontal: horizontal, vertical: top ? .top : .bottom)
+        ZStack(alignment: place) {
+            HStack(spacing: 0) {
+                Color(hex: "#eceef2")
+                Color(hex: "#30353e")
+            }
+            words(look.solid ? horizontal : .center)
+        }
+        .frame(height: 216)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.12)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Preview of the words on screen")
+    }
+
+    var size: CGFloat {
+        CGFloat((sizes.indices.contains(look.size) ? sizes[look.size] : 1) * 17)
+    }
+
+    func words(_ alignment: HorizontalAlignment) -> some View {
+        let back = Color(hex: theme.back)
+        let top = look.place < 3
+        let box = VStack(alignment: alignment, spacing: 3) {
+            if look.lines > 2 {
+                older("We can confirm the launch date").opacity(0.75)
+                older("once legal signs off, and")
+            } else if look.lines > 1 {
+                older("We can confirm the launch date once legal signs off, and")
+            }
+            newest
+            if look.wave || look.tags { foot }
+        }
+        return Group {
+            if look.solid {
+                box
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(back.opacity(0.97)))
+                    .padding(14)
+            } else {
+                box
+                    .padding(.horizontal, 40)
+                    .padding(.top, top ? 18 : 44)
+                    .padding(.bottom, top ? 44 : 18)
+                    .background(cloud(back, top: top))
+            }
+        }
+    }
+
+    /// A soft half of an ellipse, from the edge of the screen.
+    func cloud(_ back: Color, top: Bool) -> some View {
+        GeometryReader { g in
+            EllipticalGradient(stops: [
+                .init(color: back.opacity(0.97), location: 0),
+                .init(color: back.opacity(0.95), location: 0.62),
+                .init(color: back.opacity(0), location: 1),
+            ], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+                .frame(width: g.size.width, height: g.size.height * 2)
+                .offset(y: top ? -g.size.height : 0)
+        }
+    }
+
+    func older(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.system(size: size * 0.8, weight: .medium))
+            .foregroundStyle(Color(hex: theme.pale))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+    }
+
+    var newest: some View {
+        let plain = Text(verbatim: "I’ll send the notes to everyone, ").foregroundColor(Color(hex: theme.text))
+        let command = Text(verbatim: "new line,").foregroundColor(Color(hex: look.accent))
+        let unsure = Text(verbatim: " see").foregroundColor(Color(hex: theme.pale))
+        return (plain + command + unsure)
+            .font(.system(size: size, weight: .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+    }
+
+    var foot: some View {
+        let accent = Color(hex: look.accent)
+        return HStack(spacing: 10) {
+            if look.tags { Text(verbatim: lang) }
+            if look.wave {
+                Wave(loud: 0.7, time: 0.3)
+                    .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .frame(width: 150, height: 20)
+            }
+            if look.tags { Text(verbatim: keyName).lineLimit(1) }
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(Color(hex: theme.pale))
+    }
+}
+
+struct LookTab: View {
+    @EnvironmentObject var core: Core
+    @Environment(\.themeColor) private var themeColor
+
+    var body: some View {
+        ScrollView {
+            if let s = core.state, let looks = core.looks, looks.themes.indices.contains(s.look.theme) {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !s.permitted {
+                        Card {
+                            ForEach(s.permissions) { p in
+                                LookRow(title: p.name) { PermissionButton(p: p) }
+                            }
                         }
-                        Spacer()
-                        PermissionButton(p: p)
                     }
-                }
-            }
-
-            if let n = s?.unused, n > 0 {
-                Section("Storage") {
+                    LookPreview(look: s.look, theme: looks.themes[s.look.theme], sizes: looks.sizes, lang: lang(s), keyName: stageKey(s))
+                    Text("Theme").font(.headline)
+                    themes(s.look, looks)
+                    Text("Words on screen").font(.headline)
+                    onScreen(s.look, looks)
+                    Text("Windows").font(.headline)
+                    Card {
+                        LookRow(title: "Light or dark") {
+                            Segments(label: "Light or dark", options: ["Like the system", "Light", "Dark"], chosen: s.look.windows) { i in
+                                core.setLook("windows", ["", "light", "dark"][i])
+                            }
+                        }
+                    }
                     HStack {
-                        Text("Languages you no longer use")
+                        Text("The theme colours the buttons here too.").font(.callout).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Delete \(n) Download\(n == 1 ? "" : "s")") { core.then { tad_delete_unused() } }
+                        Button("Back to the original look") { core.then { tad_reset_look() } }.buttonStyle(.link)
+                    }
+                }
+                .padding(20)
+            }
+        }
+    }
+
+    /// The first language, as it's shown beside the wave.
+    func lang(_ s: AppState) -> String {
+        String((s.binds.first?.lang ?? "en").prefix { $0 != "-" }).uppercased()
+    }
+
+    func themes(_ look: LookState, _ looks: Looks) -> some View {
+        HStack(spacing: 8) {
+            ForEach(Array(looks.themes.enumerated()), id: \.element.id) { i, t in
+                themeCard(t, on: i == look.theme)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    func themeCard(_ t: ThemeInfo, on: Bool) -> some View {
+        Button {
+            core.setLook("theme", t.id)
+        } label: {
+            VStack(spacing: 5) {
+                VStack(spacing: 5) {
+                    Text("Aa").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color(hex: t.text))
+                    RoundedRectangle(cornerRadius: 2).fill(Color(hex: t.accent)).frame(width: 32, height: 3)
+                }
+                .frame(width: 86, height: 52)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color(hex: t.back)))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.15)))
+                Text(t.name).font(.caption.weight(on ? .semibold : .regular))
+            }
+            .padding(4)
+            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(on ? themeColor : Color.clear, lineWidth: 2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    func onScreen(_ look: LookState, _ looks: Looks) -> some View {
+        Card {
+            // In two parts, as a view builder takes at most ten views.
+            sizes(look, looks)
+            LookRow(title: "Place") {
+                Text(verbatim: looks.places.indices.contains(look.place) ? looks.places[look.place] : "").font(.callout).foregroundStyle(.secondary)
+                places(look, looks)
+            }
+            Divider().padding(.leading, 14)
+            SwitchRow(title: "Wave that moves with your voice", isOn: Binding(
+                get: { look.wave },
+                set: { on in core.setLook("wave", on ? "1" : "0") }
+            ))
+            .padding(.horizontal, 2)
+            Divider().padding(.leading, 14)
+            SwitchRow(title: "Language and key beside it", isOn: Binding(
+                get: { look.tags },
+                set: { on in core.setLook("tags", on ? "1" : "0") }
+            ))
+            .padding(.horizontal, 2)
+        }
+    }
+
+    @ViewBuilder func sizes(_ look: LookState, _ looks: Looks) -> some View {
+        LookRow(title: "Colour") { colours(look, looks) }
+        Divider().padding(.leading, 14)
+        LookRow(title: "Size") {
+            Segments(label: "Size", options: ["S", "M", "L", "XL"], chosen: look.size) { i in core.setLook("size", "\(i)") }
+        }
+        Divider().padding(.leading, 14)
+        LookRow(title: "Lines") {
+            Segments(label: "Lines", options: ["1", "2", "3"], chosen: look.lines - 1) { i in core.setLook("lines", "\(i + 1)") }
+        }
+        Divider().padding(.leading, 14)
+        LookRow(title: "Background") {
+            Segments(label: "Background", options: ["Soft", "Solid"], chosen: look.solid ? 1 : 0) { i in core.setLook("solid", "\(i)") }
+        }
+        Divider().padding(.leading, 14)
+    }
+
+    func colours(_ look: LookState, _ looks: Looks) -> some View {
+        HStack(spacing: 10) {
+            ForEach(looks.swatches) { c in
+                let on = look.color == c.color
+                Button {
+                    core.setLook("color", c.color)
+                } label: {
+                    Circle().fill(Color(hex: c.color))
+                        .frame(width: 22, height: 22)
+                        .padding(3)
+                        .overlay(Circle().strokeBorder(on ? themeColor : Color.clear, lineWidth: 2))
+                }
+                .buttonStyle(.plain)
+                .help(c.name)
+                .accessibilityLabel(c.name)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+            ColorPicker("Own colour", selection: Binding(
+                get: { Color(hex: look.color) },
+                set: { c in
+                    let hex = c.hex
+                    if hex != core.state?.look.color { core.setLook("color", hex) }
+                }
+            ), supportsOpacity: false)
+            .labelsHidden()
+        }
+    }
+
+    func places(_ look: LookState, _ looks: Looks) -> some View {
+        VStack(spacing: 3) {
+            ForEach(0..<2, id: \.self) { row in
+                HStack(spacing: 3) {
+                    ForEach(0..<3, id: \.self) { column in
+                        placeButton(row * 3 + column, look, looks)
                     }
                 }
             }
+        }
+    }
 
+    func placeButton(_ i: Int, _ look: LookState, _ looks: Looks) -> some View {
+        let name = looks.places.indices.contains(i) ? looks.places[i] : ""
+        return Button {
+            core.setLook("place", name)
+        } label: {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(i == look.place ? themeColor : Color.primary.opacity(0.25))
+                .frame(width: 22, height: 14)
+        }
+        .buttonStyle(.plain)
+        .help(name)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(i == look.place ? .isSelected : [])
+    }
+}
+
+struct HelpTab: View {
+    @EnvironmentObject var core: Core
+
+    var body: some View {
+        Form {
+            if core.state?.permitted == false { PermissionsSection() }
             HelpSection()
-
             Section {
                 VStack(spacing: 4) {
                     Text("Changes are saved right away. Your voice never leaves this Mac.")
@@ -1277,15 +2092,30 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520)
-        .frame(minHeight: 560)
-        .onAppear {
-            core.loadMicrophones()
-            words = core.state?.words ?? ""
-            snippets = core.state?.snippets ?? ""
-            rules = core.state?.rules ?? ""
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject private var tabs = Tabs.shared
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TabBar(tabs: tabs)
+            Divider()
+            Group {
+                switch tabs.tab {
+                case .languages: LanguagesTab()
+                case .dictation: DictationTab()
+                case .words: WordsTab()
+                case .ai: AITab()
+                case .look: LookTab()
+                case .help: HelpTab()
+                }
+            }
+            .frame(maxHeight: .infinity)
         }
-        .sheet(isPresented: $adding) { LanguagePicker().environmentObject(core) }
+        // As tall as the Look tab likes, on a screen that has the room.
+        .frame(width: 560, height: min(760, (NSScreen.main?.visibleFrame.height ?? 800) - 60))
     }
 }
 
@@ -1591,6 +2421,7 @@ struct TourView: View {
     @EnvironmentObject var core: Core
     @ObservedObject private var player = StagePlayer.tour
     let close: () -> Void
+    @Environment(\.themeColor) private var themeColor
     @State private var phrase = ""
     @State private var full = ""
     // What "Add" added last, so that it isn't added twice.
@@ -1756,7 +2587,7 @@ struct TourView: View {
                 HStack {
                     ServicePicker()
                     Spacer()
-                    Button("Set it up…") { Windows.openSettings() }
+                    Button("Set it up…") { Windows.openSettings(tab: .ai) }
                 }
                 HStack {
                     Text("Call it")
@@ -1776,7 +2607,7 @@ struct TourView: View {
         ZStack {
             HStack(spacing: 7) {
                 ForEach(0..<5, id: \.self) { i in
-                    Capsule().fill(i == step ? Color.accentColor : Color.primary.opacity(0.2)).frame(width: i == step ? 16 : 7, height: 7)
+                    Capsule().fill(i == step ? themeColor : Color.primary.opacity(0.2)).frame(width: i == step ? 16 : 7, height: 7)
                 }
             }
             .accessibilityElement()
@@ -1814,7 +2645,7 @@ struct NewsView: View {
                     Chip(id: 4, label: "Undo"), Chip(id: 6, label: "Snippet"),
                 ])
             }
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
                 VStack(spacing: 8) {
                     Text(verbatim: "New in Hovirka \(s?.news ?? "")").font(.system(size: 20, weight: .bold))
                     Text("End a dictation with a request, and it’s rewritten or translated. Everything here is off until you want it.")
@@ -1823,21 +2654,26 @@ struct NewsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Card {
-                    row("Rewrite with AI", "With Claude, GPT or a server of your own.", "Set it up…")
+                    // A view builder takes at most ten views.
+                    Group {
+                        row("Rewrite with AI", "With Claude, GPT or a server of your own.", "Set it up…", .ai)
+                        Divider().padding(.leading, 12)
+                        SwitchRow(title: "Hands-free", note: "Tap the key twice, then speak without holding it.", isOn: Binding(
+                            get: { s?.handsFree ?? false },
+                            set: { on in core.then { tad_set_hands_free(on) } }
+                        ))
+                        Divider().padding(.leading, 12)
+                        SwitchRow(title: "Spoken commands", note: "Say “new line”, “new paragraph” or “undo that”.", isOn: Binding(
+                            get: { s?.commands ?? false },
+                            set: { on in core.then { tad_set_commands(on) } }
+                        ))
+                    }
                     Divider().padding(.leading, 12)
-                    SwitchRow(title: "Hands-free", note: "Tap the key twice, then speak without holding it.", isOn: Binding(
-                        get: { s?.handsFree ?? false },
-                        set: { on in core.then { tad_set_hands_free(on) } }
-                    ))
+                    row("Undo key", "One press takes back what was just dictated.", "Choose a key…", .languages)
                     Divider().padding(.leading, 12)
-                    SwitchRow(title: "Spoken commands", note: "Say “new line”, “new paragraph” or “undo that”.", isOn: Binding(
-                        get: { s?.commands ?? false },
-                        set: { on in core.then { tad_set_commands(on) } }
-                    ))
+                    row("Snippets and app rules", "A phrase for a longer text; a style for each app.", "Add some…", .words)
                     Divider().padding(.leading, 12)
-                    row("Undo key", "One press takes back what was just dictated.", "Choose a key…")
-                    Divider().padding(.leading, 12)
-                    row("Snippets and app rules", "A phrase for a longer text; a style for each app.", "Add some…")
+                    row("Make it yours", "Themes, colours and keys of your own.", "Choose…", .look)
                 }
                 HStack(spacing: 14) {
                     Button("All changes") { browse("https://github.com/Dmytrokain/hovirka/releases") }.buttonStyle(.link)
@@ -1859,14 +2695,14 @@ struct NewsView: View {
     }
 
     /// Something that is set up in the settings.
-    func row(_ title: String, _ note: String, _ button: String) -> some View {
+    func row(_ title: String, _ note: String, _ button: String, _ tab: SettingsTab) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).fontWeight(.semibold)
                 Text(note).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
-            Button(button) { Windows.openSettings() }
+            Button(button) { Windows.openSettings(tab: tab) }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

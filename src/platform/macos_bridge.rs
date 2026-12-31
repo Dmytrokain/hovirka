@@ -7,13 +7,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use super::{Access, Need};
+use super::{Access, Need, Recording};
 use crate::cloud::{Service, Target};
 use crate::demo::{Demo, Options, Stage};
-use crate::keys::{Bind, Hotkey};
+use crate::keys::{Bind, Hotkey, Pressed, Recorder, judge};
 use crate::langs::{self, Model};
-use crate::settings::{self, NEWS, Settings};
-use crate::text::ask;
+use crate::look::{self, Look, Rgb};
+use crate::settings::{self, NEWS, Settings, Slot};
+use crate::text::{self, Typed, ask};
 use crate::{audio, cloud, controller, hear, models, words};
 
 unsafe extern "C" {
@@ -21,6 +22,8 @@ unsafe extern "C" {
     pub fn tad_ui_open_settings();
     pub fn tad_ui_open_setup();
     pub fn tad_ui_open_news();
+    /// Reads the state again at once, not at the next half second.
+    fn tad_ui_refresh();
 }
 
 /// A JSON string.
@@ -178,6 +181,316 @@ fn keep_heard() {
     }
 }
 
+// ---- Choosing a hotkey ----
+
+/// What the window says under a hotkey.
+struct Note {
+    slot: Slot,
+    text: String,
+    /// It's a refusal, not a piece of advice.
+    bad: bool,
+    /// The hotkey that someone else has, which the two can swap.
+    swap: Option<Hotkey>,
+}
+
+struct Choosing {
+    /// The hotkey being chosen, what keeps the keys coming here, and since when.
+    now: Option<(Slot, Recording, Instant)>,
+    keys: Option<Recorder>,
+    /// What is held so far.
+    holding: String,
+    /// What the keys came to, until the state is next asked for: the event tap must return fast.
+    done: Option<Pressed>,
+    note: Option<Note>,
+}
+
+static CHOOSING: Mutex<Choosing> = Mutex::new(Choosing { now: None, keys: None, holding: String::new(), done: None, note: None });
+
+impl Choosing {
+    /// Gives the keys back.
+    fn end(&mut self) {
+        (self.now, self.keys, self.done) = (None, None, None);
+        self.holding.clear();
+    }
+}
+
+/// Caps Lock and Fn: macOS doesn't tell when they are let go, so they can't be held to dictate.
+const CAPS_LOCK: u32 = 57;
+const FN: u32 = 63;
+
+/// Called in the event tap for every key while one is being chosen.
+fn pressed(code: u32, down: bool) {
+    {
+        let mut c = CHOOSING.lock().unwrap();
+        if c.done.is_some() {
+            return;
+        }
+        let pressed = if down && (code == CAPS_LOCK || code == FN) {
+            // As a key that Hovirka doesn't know, so that it says so.
+            Pressed::Done(vec![FN])
+        } else {
+            c.keys.get_or_insert_default().event(code, down)
+        };
+        match pressed {
+            Pressed::Nothing => return,
+            Pressed::Holding(held) => c.holding = held,
+            over => c.done = Some(over),
+        }
+    }
+    super::on_main(|_| unsafe { tad_ui_refresh() });
+}
+
+/// Takes what was pressed, on the main thread.
+fn keep_chosen() {
+    let (slot, hotkey, tip) = {
+        let mut c = CHOOSING.lock().unwrap();
+        let Some(&(slot, _, since)) = c.now.as_ref() else { return };
+        // The recording has ended by itself.
+        if since.elapsed() >= crate::platform::RECORD_FOR {
+            c.end();
+            c.note = None;
+            return;
+        }
+        let Some(done) = c.done.take() else { return };
+        let Pressed::Done(held) = done else {
+            c.end();
+            c.note = None;
+            return;
+        };
+        match judge(&held) {
+            // Still listening, so that another one can be pressed right away.
+            Err(why) => {
+                c.holding.clear();
+                c.note = Some(Note { slot, text: why, bad: true, swap: None });
+                return;
+            }
+            Ok(choice) => {
+                c.end();
+                (slot, choice.hotkey, choice.note)
+            }
+        }
+    };
+    offer(slot, hotkey, tip);
+}
+
+/// Gives the hotkey to this one, or if another has it, asks whether to swap.
+fn offer(slot: Slot, hotkey: Hotkey, tip: Option<String>) {
+    let s = settings::get();
+    let note = match s.user_of(hotkey, slot) {
+        Some(other) => {
+            let who = match other {
+                Slot::Lang(i) => s.binds.get(i).and_then(|b| langs::name(&b.lang)).unwrap_or("Another language"),
+                Slot::Undo => "The undo key",
+            };
+            Some(Note { slot, text: format!("{who} uses {} already.", hotkey.name()), bad: true, swap: Some(hotkey) })
+        }
+        None => {
+            change(|s| s.give(slot, hotkey));
+            tip.map(|text| Note { slot, text, bad: false, swap: None })
+        }
+    };
+    CHOOSING.lock().unwrap().note = note;
+}
+
+/// The window's number for a hotkey: a language's place, or -1 for undoing.
+fn slot(i: i32) -> Slot {
+    usize::try_from(i).map_or(Slot::Undo, Slot::Lang)
+}
+
+fn number(slot: Slot) -> i64 {
+    match slot {
+        Slot::Lang(i) => i as i64,
+        Slot::Undo => -1,
+    }
+}
+
+/// Starts choosing a hotkey: every key comes here until one is chosen, Esc, or `tad_record_stop`.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_record(i: i32) {
+    {
+        let mut c = CHOOSING.lock().unwrap();
+        c.end();
+        c.note = None;
+    }
+    let recording = super::record(pressed);
+    let mut c = CHOOSING.lock().unwrap();
+    match recording {
+        Ok(r) => c.now = Some((slot(i), r, Instant::now())),
+        Err(e) => c.note = Some(Note { slot: slot(i), text: e, bad: true, swap: None }),
+    }
+}
+
+/// The window was closed, or the user went elsewhere.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_record_stop() {
+    let mut c = CHOOSING.lock().unwrap();
+    if c.now.is_some() {
+        c.end();
+        c.note = None;
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_swap_keys() {
+    let note = CHOOSING.lock().unwrap().note.take();
+    if let Some(Note { slot, swap: Some(hotkey), .. }) = note {
+        change(|s| s.give(slot, hotkey));
+    }
+}
+
+/// Back to the key a language in that place gets at first; for undoing, to none.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_reset_key(i: i32) {
+    {
+        let mut c = CHOOSING.lock().unwrap();
+        c.end();
+        c.note = None;
+    }
+    match slot(i) {
+        Slot::Undo => change(|s| s.undo_key = None),
+        Slot::Lang(n) => {
+            if let Some(first) = Hotkey::first(n) {
+                offer(Slot::Lang(n), first, None);
+            }
+        }
+    }
+}
+
+// ---- Trying a style ----
+
+/// What the styles are tried on.
+const SAMPLE: &str = "Can’t make it tomorrow, let’s do Friday.";
+
+struct Trial {
+    /// The style that was tried, as the window sent it, and who was asked.
+    name: String,
+    how: String,
+    to: Target,
+    result: Option<Result<String, String>>,
+    /// So that a late answer to an earlier try is dropped.
+    round: u64,
+}
+
+static TRIAL: Mutex<Option<Trial>> = Mutex::new(None);
+static ROUNDS: AtomicU64 = AtomicU64::new(0);
+
+/// Rewrites the sample as if the style had been asked for aloud. Takes seconds.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_try_style(name: *const c_char, how: *const c_char) {
+    let (name, how) = (arg(name), arg(how));
+    let mut s = settings::get();
+    let to = Target::of(&s);
+    let on = s.cloud;
+    // Only the sample and this style: nothing of the user's is added to what is sent.
+    (s.cloud, s.commands, s.fillers) = (true, false, false);
+    s.words.clear();
+    s.styles = vec![format!("{name} = {how}")];
+    let asked = match text::finish(&format!("{SAMPLE} Hovirka, {name}"), "en", None, &s) {
+        _ if !on => Err("Switch on Rewrite with AI first.".to_string()),
+        Typed::Ask { said, request, .. } => Ok((said, request)),
+        _ => Err("This name can’t be asked for. Choose another one.".to_string()),
+    };
+    let round = ROUNDS.fetch_add(1, Relaxed) + 1;
+    let result = asked.as_ref().err().map(|e| Err(e.clone()));
+    *TRIAL.lock().unwrap() = Some(Trial { name, how, to: to.clone(), result, round });
+    let Ok((said, request)) = asked else { return };
+    std::thread::spawn(move || {
+        let r = controller::ask_cloud(&to, &said, &request).map_err(|e| sentence(&e));
+        if let Some(t) = TRIAL.lock().unwrap().as_mut().filter(|t| t.round == round) {
+            t.result = Some(r);
+        }
+        super::on_main(|_| unsafe { tad_ui_refresh() });
+    });
+}
+
+/// The app's messages are written to follow other words.
+fn sentence(text: &str) -> String {
+    let mut c = text.chars();
+    c.next().map_or_else(String::new, |first| first.to_uppercase().chain(c).collect())
+}
+
+/// What is wrong with a style; empty if nothing is.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_style_error(name: *const c_char, how: *const c_char) -> *mut c_char {
+    give(ask::style_error(&arg(name), &arg(how)).unwrap_or("").to_string())
+}
+
+/// The user's styles, "name = how" in each line.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_styles(text: *const c_char) {
+    let text = arg(text);
+    change(|s| s.styles = words::lines(&text));
+}
+
+// ---- The look ----
+
+/// The colors offered besides a theme's own and one of the user's.
+const SWATCHES: [(&str, Rgb); 6] = [
+    ("Sky", [90, 200, 250]),
+    ("Green", [111, 220, 154]),
+    ("Orange", [255, 176, 102]),
+    ("Pink", [255, 143, 168]),
+    ("Violet", [196, 165, 255]),
+    ("Yellow", [255, 214, 10]),
+];
+
+fn hex([r, g, b]: Rgb) -> String {
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+/// What the Look tab offers, which doesn't change.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_looks() -> *mut c_char {
+    let themes: Vec<String> = look::THEMES
+        .iter()
+        .map(|t| {
+            format!(
+                "{{\"id\":{},\"name\":{},\"back\":{},\"text\":{},\"pale\":{},\"accent\":{},\"button\":{}}}",
+                js(t.id), js(t.name), js(&hex(t.back)), js(&hex(t.text)), js(&hex(t.pale)), js(&hex(t.accent)), js(&hex(t.button))
+            )
+        })
+        .collect();
+    let swatches: Vec<String> = SWATCHES.iter().map(|(name, c)| format!("{{\"name\":{},\"color\":{}}}", js(name), js(&hex(*c)))).collect();
+    let places: Vec<String> = look::PLACES.iter().map(|p| js(p)).collect();
+    let sizes: Vec<String> = look::SIZES.iter().map(|z| z.to_string()).collect();
+    give(format!("{{\"themes\":[{}],\"swatches\":[{}],\"places\":[{}],\"sizes\":[{}]}}", themes.join(","), swatches.join(","), places.join(","), sizes.join(",")))
+}
+
+fn look_state(l: &Look) -> String {
+    format!(
+        "{{\"theme\":{},\"color\":{},\"accent\":{},\"button\":{},\"size\":{},\"lines\":{},\"solid\":{},\"place\":{},\"wave\":{},\"tags\":{},\"windows\":{}}}",
+        l.theme,
+        js(&hex(l.color.unwrap_or(l.theme().accent))),
+        js(&hex(l.accent())),
+        js(&hex(l.theme().button)),
+        l.size,
+        l.lines,
+        l.solid,
+        l.place,
+        l.wave,
+        l.tags,
+        l.windows as i32
+    )
+}
+
+/// One setting of the look, named and written as in the settings file.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_look(name: *const c_char, value: *const c_char) {
+    let (name, value) = (arg(name), arg(value));
+    change(|s| {
+        s.look.read(&name, &value);
+        // A theme comes with its own color.
+        if name == "theme" {
+            s.look.color = None;
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_reset_look() {
+    change(|s| s.look = Look::FIRST);
+}
+
 /// Whether this run is the first after an update, until the user has looked at the news.
 static FRESH: AtomicBool = AtomicBool::new(false);
 
@@ -201,6 +514,7 @@ fn access(a: Access) -> &'static str {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_state() -> *mut c_char {
     keep_heard();
+    keep_chosen();
     let s = settings::get();
     let permissions = super::permissions();
     let permitted = permissions.iter().all(|p| p.access == Access::Granted);
@@ -223,9 +537,9 @@ pub extern "C" fn tad_state() -> *mut c_char {
                 None => ("failed", 0.0, "Unknown language".into()),
             };
             format!(
-                "{{\"index\":{i},\"key\":{},\"keyName\":{},\"lang\":{},\"langName\":{},\"status\":\"{st}\",\"progress\":{progress:.3},\"error\":{},\"mb\":{}}}",
-                place(b.key),
+                "{{\"index\":{i},\"keyName\":{},\"custom\":{},\"lang\":{},\"langName\":{},\"status\":\"{st}\",\"progress\":{progress:.3},\"error\":{},\"mb\":{}}}",
                 js(&b.key.name()),
+                Hotkey::first(i).is_some_and(|first| first != b.key),
                 js(&b.lang),
                 js(langs::name(&b.lang).unwrap_or("?")),
                 js(&error),
@@ -235,17 +549,16 @@ pub extern "C" fn tad_state() -> *mut c_char {
         .collect();
     let all_ready = s.binds.len() == wanted.len() && wanted.iter().all(|m| m.is_some_and(|m| models::find(m).is_some()));
     let used: Vec<&Model> = wanted.iter().flatten().copied().collect();
-    let hotkeys: Vec<String> = Hotkey::firsts().map(|h| js(&h.name())).collect();
     let more = state_of_new(&s);
     let keys = KEY.lock().unwrap();
     let key = &keys[s.service as usize];
     give(format!(
-        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"hotkeys\":[{}],\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"lastText\":{},\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoKey\":{},\"snippets\":{},\"rules\":{},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
+        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"lastText\":{},\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},\"snippets\":{},\"rules\":{},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
         listening && permitted && all_ready && !s.binds.is_empty(),
         controller::paused(),
         perms.join(","),
         binds.join(","),
-        hotkeys.join(","),
+        s.free_key().is_some(),
         s.live,
         js(&s.words.join("\n")),
         js(s.mic.as_deref().unwrap_or("")),
@@ -255,7 +568,7 @@ pub extern "C" fn tad_state() -> *mut c_char {
         s.hands_free,
         s.commands,
         s.fillers,
-        s.undo_key.map_or(-1, place),
+        js(&s.undo_key.map_or_else(String::new, |k| k.name())),
         js(&s.snippets.join("\n")),
         js(&s.rules.join("\n")),
         s.cloud,
@@ -291,8 +604,36 @@ fn state_of_new(s: &Settings) -> String {
             format!("{{\"lang\":{},\"langName\":{},\"heard\":{},\"problem\":{}}}", js(&b.lang), js(langs::name(&b.lang).unwrap_or("?")), js(heard), js(problem))
         })
         .collect();
+    let styles: Vec<String> = s
+        .styles
+        .iter()
+        .map(|e| {
+            let (name, how) = e.split_once('=').unwrap_or((e, ""));
+            format!("{{\"name\":{},\"how\":{}}}", js(name.trim()), js(how.trim()))
+        })
+        .collect();
+    let trial = TRIAL.lock().unwrap().as_ref().filter(|t| t.to == to).map_or("null".to_string(), |t| {
+        let (answer, error) = match &t.result {
+            Some(Ok(a)) => (a.as_str(), ""),
+            Some(Err(e)) => ("", e.as_str()),
+            None => ("", ""),
+        };
+        format!(
+            "{{\"name\":{},\"how\":{},\"said\":{},\"busy\":{},\"answer\":{},\"error\":{}}}",
+            js(&t.name), js(&t.how), js(SAMPLE), t.result.is_none(), js(answer), js(error)
+        )
+    });
+    let (recording, holding, note) = {
+        let c = CHOOSING.lock().unwrap();
+        let note = c.note.as_ref().map_or("null".to_string(), |n| {
+            format!("{{\"slot\":{},\"text\":{},\"bad\":{},\"swap\":{}}}", number(n.slot), js(&n.text), n.bad, n.swap.is_some())
+        });
+        (c.now.as_ref().map_or("null".to_string(), |n| number(n.0).to_string()), js(&c.holding), note)
+    };
+    let look = look_state(&s.look);
     format!(
-        "\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{},\"fresh\":{},\"added\":{}",
+        "\"styles\":[{}],\"trial\":{trial},\"recording\":{recording},\"holding\":{holding},\"note\":{note},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{},\"fresh\":{},\"added\":{}",
+        styles.join(","),
         s.service as usize,
         js(&s.server),
         js(&s.model),
@@ -331,25 +672,6 @@ fn change(f: impl FnOnce(&mut Settings)) {
     }
 }
 
-/// Its place among the keys offered, or -1.
-fn place(key: Hotkey) -> i64 {
-    Hotkey::firsts().position(|h| h == key).map_or(-1, |i| i as i64)
-}
-
-/// One key can't mean two languages: they swap.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_set_key(index: i32, key: i32) {
-    let (index, Some(key)) = (index as usize, usize::try_from(key).ok().and_then(Hotkey::first)) else { return };
-    change(|s| {
-        if index >= s.binds.len() || s.undo_key == Some(key) {
-            return;
-        }
-        let old = s.binds[index].key;
-        s.binds.iter_mut().filter(|b| b.key == key).for_each(|b| b.key = old);
-        s.binds[index].key = key;
-    });
-}
-
 /// Adds a language with the first free key.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_add_language(code: *const c_char) {
@@ -364,6 +686,12 @@ pub extern "C" fn tad_add_language(code: *const c_char) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_remove_language(index: i32) {
+    // The places of the others change, so what was said about a key no longer fits.
+    {
+        let mut c = CHOOSING.lock().unwrap();
+        c.end();
+        c.note = None;
+    }
     change(|s| {
         if (index as usize) < s.binds.len() {
             s.binds.remove(index as usize);
@@ -541,17 +869,6 @@ pub extern "C" fn tad_add_snippet(phrase: *const c_char, text: *const c_char) ->
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_news_seen() {
     FRESH.store(false, Relaxed);
-}
-
-/// -1 for none. A key that dictates can't be it.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_set_undo_key(key: i32) {
-    let key = usize::try_from(key).ok().and_then(Hotkey::first);
-    change(|s| {
-        if key.is_none_or(|k| s.binds.iter().all(|b| b.key != k)) {
-            s.undo_key = key;
-        }
-    });
 }
 
 #[unsafe(no_mangle)]
