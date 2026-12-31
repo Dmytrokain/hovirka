@@ -585,6 +585,8 @@ pub fn judge(held: &[u32]) -> Result<Choice, String> {
 mod tests {
     use super::*;
 
+    const RIGHT_CTRL: &str = if cfg!(target_os = "macos") { "Right Control" } else { "Right Ctrl" };
+
     const OTHER: u32 = 0xFFFF;
 
     fn keys(names: &[(&str, &str)]) -> Keys {
@@ -715,7 +717,7 @@ mod tests {
 
     #[test]
     fn a_locked_combination_keeps_its_key_hidden() {
-        let (ctrl, f9) = (code(FIRST[0]), code("F9"));
+        let (ctrl, f9) = (code(RIGHT_CTRL), code("F9"));
         let mut k = keys(&[("F9", "de")]);
         k.binds[0].key.with = CTRL;
         k.hands_free = true;
@@ -738,8 +740,8 @@ mod tests {
 
     #[test]
     fn an_undo_combination_may_grow_out_of_a_dictation_key() {
-        let (ctrl, f9) = (code(FIRST[0]), code("F9"));
-        let mut k = keys(&[(FIRST[0], "en")]);
+        let (ctrl, f9) = (code(RIGHT_CTRL), code("F9"));
+        let mut k = keys(&[(RIGHT_CTRL, "en")]);
         k.undo_key = Some(Hotkey { with: CTRL, code: Some(f9) });
         assert_eq!(k.event(ctrl, true).0, start("en"));
         assert_eq!(k.event(f9, true), (Action::Undo, true));

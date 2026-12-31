@@ -600,10 +600,12 @@ mod tests {
 
     #[test]
     fn the_key_is_held_by_space_and_by_itself() {
-        let s = Settings { binds: vec![Bind { key: Hotkey::first(0).unwrap(), lang: "en".into() }], ..settings::get() };
+        // Macs have a tour of their own, and other names for the modifiers.
+        let (name, real) = if cfg!(target_os = "macos") { ("F9", egui::Key::F9) } else { ("Right Ctrl", egui::Key::ControlRight) };
+        let s = Settings { binds: vec![Bind { key: Hotkey::named(name).unwrap(), lang: "en".into() }], ..settings::get() };
         let mut d = window(Mode::Tour, s);
         d.draw(0.0, vec![]);
-        for held in [egui::Key::Space, egui::Key::ControlRight] {
+        for held in [egui::Key::Space, real] {
             d.draw(0.1, vec![key(held, true)]);
             d.draw(0.5, vec![]);
             assert_eq!(d.view().hint, "Let go to type it", "{held:?}");
