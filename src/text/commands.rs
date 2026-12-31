@@ -116,6 +116,12 @@ pub fn apply(text: &str, lang: &str) -> String {
     out
 }
 
+/// The single words that take back the last dictation, for the recognizer to expect. Longer phrases are heard well
+/// enough, and expecting them made "undo that" into "I'll undo that".
+pub fn undo_words(lang: &str) -> Vec<&'static str> {
+    phrases(lang).into_iter().flat_map(|p| p.undo).copied().filter(|u| !u.contains(' ')).collect()
+}
+
 /// Whether the whole dictation says to take back the last one.
 pub fn is_undo(text: &str, lang: &str) -> bool {
     let said = plain(text.trim_matches(|c: char| mark(c) || c.is_whitespace() || matches!(c, '¿' | '¡')));
@@ -125,6 +131,12 @@ pub fn is_undo(text: &str, lang: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_single_words_are_expected() {
+        assert_eq!(undo_words("uk"), ["скасуй", "скасувати"]);
+        assert_eq!(undo_words("en").len() + undo_words("xx").len(), 0);
+    }
 
     #[test]
     fn several_in_a_row() {

@@ -104,7 +104,7 @@ Download the file for your system from the [latest release](../../releases/lates
 > [!NOTE]
 > The programs aren't signed yet, so the system warns the first time. On **Windows** choose **More info → Run anyway**. On **macOS**, if it refuses to open, allow it in **System Settings → Privacy & Security**.
 
-On first start you choose your languages. Each one is downloaded once, 30 to 40 MB.
+On first start you choose your languages, and can check that the microphone hears you. Each language is downloaded once, 30 to 40 MB.
 
 <p align="center"><img src="docs/setup.png" width="440" alt="First-run setup: two permissions, then languages, then a try"></p>
 
@@ -123,7 +123,8 @@ On first start you choose your languages. Each one is downloaded once, 30 to 40 
 
 - **While you speak** the words show at the bottom of the screen. The newest line is the larger one, and its last word stays dim while it may still change. What the app will follow instead of typing, such as "new line", is in another color. The wave moves with your voice, so you can see the microphone hears you. What gets typed is a second, more accurate pass.
 - **Pressing another key** while holding cancels, so shortcuts and AltGr characters keep working.
-- **The menu bar or tray icon** has the languages, the last text, a switch to pause, and the settings. Until you've found your way around, it also shows a tip now and then.
+- **The menu bar or tray icon** moves while the app listens and works. A click opens the languages with their keys, the microphone, the last three texts to copy, a switch to pause, and the settings. On Linux it's a menu with fewer of these. The texts are kept in memory only, until you quit. Until you've found your way around, it also shows a tip now and then.
+- **In the settings**, the box above the menu finds any setting by a word, and simple switches work right in the results.
 - **To see what else it can do**, open the settings, under **Help**: a list of every feature, where a click takes you to its settings, and a short **tour** that plays the main ones and lets you try them.
 
 <table>
@@ -144,35 +145,46 @@ All of these are off until you switch them on in the settings, under **Dictation
 | **Leave out "um"** | Sounds of hesitation aren't typed, in the same seven languages. |
 | **Undo key** | Deletes the last dictation, then the one before it. Only while that's safe: if you have typed, clicked or changed windows since, it does nothing. |
 
-As it starts, the app shows for a moment by the tray icon that it's on, and which key to hold. The Dictation tab has a switch for that.
+### Signs that it's there
+
+Under **Dictation**, in **Presence**, each with a switch of its own:
+
+| | What it does |
+|---|---|
+| **Say hello** | A short card by the icon as the app starts, with the key to hold. |
+| **Moving icon** | The icon shows when it listens, recognizes, or asks the AI. It stays still if the system's animations are off. |
+| **Sounds** | Short and quiet: as you start, when the text is typed, and if something is wrong. Drops, gentle, wood, or off. |
+| **Milestones** | Now and then a card tells how many words you have dictated. |
+
+A check mark shows on the label once the text is typed, an orange spark while the AI works, and problems are red.
 
 ### Your own words
 
-In the settings, under **Words**, list names and terms the app gets wrong, one per line:
+In the settings, under **Words**, add names and terms the app gets wrong:
 
-| You write | What it does |
+| You add | What it does |
 |---|---|
 | `Mahayana` | The app listens for this word, and always spells it your way. |
-| `гітхаб = GitHub` | Whenever it hears the left side, it types the right side. Also good for abbreviations. |
+| `GitHub`, which sounds like `гітхаб` | Whenever it hears `гітхаб`, it types `GitHub`. Also good for abbreviations. |
 
-Listening for a word is a hint, not a guarantee. If it still comes out wrong, see what the app types instead, and put that on the left of an `=`. Other forms of a word, such as plurals or Ukrainian cases, need lines of their own. On Windows you can also correct the last text in the tray panel: it offers to remember the word, and its Ukrainian cases. The app listens for about 60 words, the last ones in the list first; the spelling works for all of them.
+Listening for a word is a hint, not a guarantee. If it still comes out wrong, see what the app types instead, and add that as how it sounds. Other forms of a word, such as plurals or Ukrainian cases, are added on their own. On Windows and macOS you can also press **Fix a word** under the last text in the panel: it offers to remember the word, and its Ukrainian cases. A list can be pasted, with one entry in each line, also as `гітхаб = GitHub`. The app listens for about 60 words, the last ones in the list first; the spelling works for all of them.
 
 ### Slang
 
-Ready lists of words, under **Words** too: IT, games, youth and internet, and military for Ukrainian; tech, games, internet and business for English. All are off until you switch one on, and each works only while its language is dictated.
+Ready lists of words, under **Slang**: IT, games, youth and internet, and military for Ukrainian; tech, games, internet and business for English. All are off until you switch one on, and each works only while its language is dictated.
 
 Open a set to see its words, leave some out, or add your own, which work while the set is on. In the Ukrainian IT and games sets you choose how borrowed words are written: `пул-реквест` or `pull request`. If a word is also in your own list, your list wins. The words of the sets share the 60 that the app listens for, after yours, so one or two sets at a time work best.
 
 ### Snippets and app rules
 
-In the same place, each in a row of its own:
+Under **Snippets** and **Apps**, each in a row of its own:
 
 | | You add | What it does |
 |---|---|---|
 | **Snippets** | "my signature" → "Best regards, Olena" | Say the phrase, and the longer text is typed. It can have several lines. |
 | **App rules** | `telegram`, and what to change there | How to type in one program: without the last full stop, without the first capital, or on one line. |
 
-A program goes by the name of its `.exe` on Windows, its app name on macOS, and its window class on Linux, such as `TelegramDesktop`.
+You choose a program from those that are open, or type its name: it goes by the name of its `.exe` on Windows, its app name on macOS, and its window class on Linux, such as `TelegramDesktop`.
 
 ### Rewriting with AI
 
@@ -246,7 +258,7 @@ The app never takes newer models by itself. They are copies of tinyasr's files, 
 |---|---|
 | [tinyasr](https://github.com/dkaraush/tinyasr) by dkaraush (Apache 2.0) | All speech recognition: the engine, unmodified in `vendor/tinyasr`, and the models. Zipformer-type networks with 4-bit weights that run on the CPU. |
 | [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) | Finding where there is speech. Part of the program (2 MB). |
-| [cpal](https://github.com/RustAudio/cpal) | The microphone on every system |
+| [cpal](https://github.com/RustAudio/cpal) | The microphone, and the sounds, on every system |
 | SwiftUI | The menu bar panel, setup and settings on macOS |
 | [egui / eframe](https://github.com/emilk/egui) | The same windows on Windows and Linux |
 | windows-sys, objc2, x11rb, ksni, cosmic-text | Calling each system, and drawing the label's text |
@@ -255,7 +267,7 @@ The app never takes newer models by itself. They are copies of tinyasr's files, 
 
 tinyasr is a library: it turns audio into words, and has no desktop program. **Added here:** hold-to-talk keys, microphone capture and resampling, running both passes together, typing into other programs, the live label, the menu bar and tray, settings, model downloads and updates, and the installers.
 
-Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence before your speech, because otherwise it sometimes lost the first word when people spoke at once. And a doubled full stop after Japanese or Chinese sentences is removed.
+A few small corrections are made to what tinyasr returns. It gets 0.3 s of silence before your speech, because otherwise it sometimes lost the first word when people spoke at once, and 0.5 s after it, because otherwise it lost a short phrase whose key was let go at once. And a doubled full stop after Japanese or Chinese sentences is removed.
 
 </details>
 
@@ -267,6 +279,8 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 | `src/controller.rs`, `src/controller/` | What happens when, the same on every system: typing and undoing, what the label shows, opening the windows |
 | `src/keys.rs` | Hold-to-talk and hands-free logic, and the available hotkeys |
 | `src/audio.rs` | Microphone and resampling |
+| `src/meter.rs` | The check of the microphone: how loud, and whether you're heard |
+| `src/sounds.rs`, `src/icon.rs`, `src/presence.rs` | The sounds, the moving icon, the greetings and the cards |
 | `src/label.rs`, `src/label/` | Drawing and animating the label, the same on every system |
 | `src/look.rs` | The themes, and how the label looks |
 | `src/recog.rs` | Loading models, the live pass and the final pass |
@@ -281,9 +295,9 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 | `src/demo.rs`, `src/tour_window.rs` | What the tour plays, the same on every system; its window on Windows and Linux |
 | `src/features.rs` | The list of what the app can do, and the tips |
 | `src/tr.rs`, `res/ui/` | The language of the windows and messages, and the Ukrainian texts |
-| `src/accept/` | Tests that say what version 1.1 must do |
+| `src/accept/` | Tests that say what the app must do, as agreed for each version |
 | `src/settings.rs` | The settings file |
-| `src/settings_window.rs`, `src/settings_window/` | The windows on Windows and Linux, a file for each tab |
+| `src/settings_window.rs`, `src/settings_window/` | The windows on Windows and Linux, a file for each section |
 | `src/platform/` | Everything that differs between systems; `macos/ui/` is the SwiftUI part, and `macos/bridge/` what it asks of the app |
 | `src/cli.rs` | Checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
 
@@ -324,7 +338,8 @@ Keys, microphone, recognition and the label each have their own thread, so none 
 
 ## Privacy
 
-- The microphone is open **only while you dictate**, or for three seconds after you click "Say it" in the settings. Audio is never saved.
+- The microphone is open **only while you dictate**, while you check it with **Test** in the settings or the first setup (20 seconds at most), or for three seconds after you click "Say it". Audio is never saved.
+- The last three texts are kept in memory only. For the milestones the app saves **how many** words you dictated, not which ones.
 - To notice the hotkeys the app sees key presses, but **doesn't store them**.
 - By itself the app only connects to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of the app. Nothing about you or what you say is sent there.
 - If you switch on [rewriting](#rewriting-with-ai), the **text** of a dictation that ends with a request goes to the service you chose: **Anthropic**, **OpenAI** or your own server. Your voice doesn't, and neither do your other dictations. How long it's kept: [Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), [OpenAI](https://developers.openai.com/api/docs/guides/your-data).

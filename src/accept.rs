@@ -1,4 +1,4 @@
-//! What version 1.1 must do, one file for each feature.
+//! What the app must do, one file for each feature.
 
 mod ask;
 mod cloud;
@@ -9,17 +9,24 @@ mod fillers;
 mod hands_free;
 mod hear;
 mod hotkeys;
+mod icon;
 mod learn;
 mod look;
 mod marks;
+mod meter;
 mod named;
+mod presence;
+mod recent;
 mod rewritten;
 mod rows;
 mod rules;
+mod search;
 mod secret;
 mod service;
+mod signs;
 mod slang;
 mod snippets;
+mod sounds;
 mod styles;
 mod tour;
 mod tr;

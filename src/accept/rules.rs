@@ -43,3 +43,14 @@ fn names_a_program() {
     assert_eq!(crate::platform::app_of(std::process::id()), Some(us));
     assert_eq!(crate::platform::app_of(0), None);
 }
+
+/// Which programs are open depends on the computer, but the list is always fit to be shown.
+#[test]
+fn open_programs_can_be_listed() {
+    let all = crate::platform::open_apps();
+    let mut sorted = all.clone();
+    sorted.sort_by_key(|a| a.to_lowercase());
+    sorted.dedup_by_key(|a| a.to_lowercase());
+    assert_eq!(all, sorted);
+    assert!(all.iter().all(|a| !a.trim().is_empty() && !a.to_lowercase().starts_with("hovirka")), "{all:?}");
+}

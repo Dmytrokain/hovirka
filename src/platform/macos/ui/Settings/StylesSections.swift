@@ -27,15 +27,16 @@ struct StylesSections: View {
     @State private var loaded = false
 
     var body: some View {
-        Section {
-            ForEach(drafts) { d in row(d) }
-            Button(tr("+ Add a style"), action: add).buttonStyle(.link)
-        } header: {
-            Text(verbatim: tr("Your styles"))
-        } footer: {
-            if chosen == nil { hint }
+        Block(title: tr("Your styles")) {
+            ForEach(drafts) { d in
+                row(d).cardRow()
+                Line()
+            }
+            Button(tr("+  Add a style"), action: add).buttonStyle(.link).cardRow()
         }
+        .found("Your styles")
         .onAppear(perform: load)
+        if chosen == nil { hint }
         if let d = drafts.first(where: { $0.id == chosen }) {
             editor(d)
         }
@@ -71,36 +72,40 @@ struct StylesSections: View {
         // Nothing to complain of before anything is typed.
         let untouched = d.name.isEmpty && d.how.isEmpty
         let problem = untouched ? "" : styleError(d)
-        return Section {
-            HStack {
-                Text(verbatim: tr("When I say")).frame(width: 90, alignment: .leading)
-                TextField(tr("When I say"), text: field(\.name))
-                    .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
-            }
-            HStack(alignment: .top) {
-                Text(verbatim: tr("Write it")).frame(width: 90, alignment: .leading)
-                TextEditor(text: field(\.how))
-                    .font(.body)
-                    .frame(height: 56)
-                    .accessibilityLabel(tr("Write it"))
-            }
-            if !problem.isEmpty {
-                Text(verbatim: problem).font(.caption).foregroundStyle(.red)
-            }
-            HStack {
-                Button(tr("Remove"), action: remove).buttonStyle(.link)
-                Spacer()
-                if busy { ProgressView().controlSize(.small) }
-                Button(tr("Try it")) {
-                    let (name, how) = (d.savedName, d.savedHow)
-                    core.then { name.withCString { n in how.withCString { h in tad_try_style(n, h) } } }
+        return VStack(alignment: .leading, spacing: 6) {
+            Card {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(verbatim: tr("When I say")).frame(width: 90, alignment: .leading)
+                        TextField(tr("When I say"), text: field(\.name))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                    }
+                    HStack(alignment: .top) {
+                        Text(verbatim: tr("Write it")).frame(width: 90, alignment: .leading)
+                        TextEditor(text: field(\.how))
+                            .font(.body)
+                            .frame(height: 56)
+                            .accessibilityLabel(tr("Write it"))
+                    }
+                    if !problem.isEmpty {
+                        Text(verbatim: problem).font(.caption).foregroundStyle(.red)
+                    }
+                    HStack {
+                        Button(tr("Remove"), action: remove).buttonStyle(.link)
+                        Spacer()
+                        if busy { ProgressView().controlSize(.small) }
+                        Button(tr("Try it")) {
+                            let (name, how) = (d.savedName, d.savedHow)
+                            core.then { name.withCString { n in how.withCString { h in tad_try_style(n, h) } } }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(untouched || !problem.isEmpty || busy)
+                    }
+                    if let answered { result(answered) }
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(untouched || !problem.isEmpty || busy)
+                .padding(12)
             }
-            if let answered { result(answered) }
-        } footer: {
             hint
         }
     }

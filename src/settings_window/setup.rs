@@ -1,9 +1,10 @@
-//! The first run: the permissions, the languages, and a try.
+//! The first run: the permissions, the languages, the microphone, and a try.
 
 use eframe::egui::{self, Align, Color32, FontId, Layout, RichText, Sense, Ui, vec2};
 
 use super::*;
 use crate::langs;
+use crate::meter::Heard;
 use crate::platform::Access;
 use crate::tr::{fill, tr};
 
@@ -11,7 +12,10 @@ impl Window {
     // ---- The setup ----
 
     pub(super) fn setup(&mut self, ui: &mut Ui) {
-        let steps: Vec<&str> = if self.permissions.is_empty() { vec![tr("Languages"), tr("Try it")] } else { vec![tr("Permissions"), tr("Languages"), tr("Try it")] };
+        let mut steps = vec![tr("Permissions"), tr("Languages"), tr("Microphone"), tr("Try it")];
+        if self.permissions.is_empty() {
+            steps.remove(0);
+        }
         // Without permissions to ask for, step 0 doesn't exist.
         let first = if self.permissions.is_empty() { 1 } else { 0 };
         self.step = self.step.max(first);
@@ -19,6 +23,12 @@ impl Window {
         let (title, subtitle) = match self.step {
             0 => (tr("Two permissions, then you’re ready"), tr("Your system asks you to allow these once. Your voice never leaves this computer.")),
             1 => (tr("Choose your languages"), tr("Each language has its own key. Hold it, speak, release.")),
+            // What the check says is the title.
+            2 => match self.mic.heard {
+                Some(Heard::Well) => (tr("You’re heard well"), tr("You can go on.")),
+                Some(Heard::Nothing) => (tr("You can’t be heard"), tr("Say something, or choose another microphone.")),
+                _ => (tr("Check the microphone"), tr("Press “Test” and say a few words.")),
+            },
             _ => (tr("Try it"), tr("The words appear at the cursor, in any app.")),
         };
         let c = colors(ui);
@@ -57,8 +67,18 @@ impl Window {
                 self.languages(ui);
                 self.all_ready()
             }
+            2 => {
+                self.mic_wave(ui);
+                ui.add_space(8.0);
+                card(ui, |ui| {
+                    self.mic_row(ui);
+                    line(ui);
+                    self.mic_check(ui);
+                });
+                true
+            }
             _ => {
-                let first = self.s.binds.first().map(|b| (b.key.name(), tr(langs::name(&b.lang).unwrap_or("?"))));
+                let first = self.s.binds.first().map(|b| (b.key.shown(), tr(langs::name(&b.lang).unwrap_or("?"))));
                 if let Some((key, lang)) = first {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
@@ -89,9 +109,15 @@ impl Window {
                 self.step -= 1;
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if self.step < 2 {
-                    if accent_button(ui, tr("Continue"), can_go_on).clicked() {
+                if self.step < 3 {
+                    let mut on = accent_button(ui, tr("Continue"), can_go_on).clicked();
+                    // Nobody is held back by a microphone.
+                    if self.step == 2 {
+                        on |= ui.add(egui::Button::new(RichText::new(tr("Skip")).color(accent_text(ui))).frame(false)).clicked();
+                    }
+                    if on {
                         self.step += 1;
+                        ui.ctx().request_repaint();
                     }
                 } else {
                     if accent_button(ui, tr("See what else it can do"), true).clicked() {

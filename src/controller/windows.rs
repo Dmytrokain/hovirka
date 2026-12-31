@@ -9,11 +9,17 @@ use std::{sync::atomic::Ordering::Relaxed, time::Duration};
 #[cfg(not(target_os = "macos"))]
 use super::{INPUTS, KEYS};
 #[cfg(windows)]
-use super::{last_text, paused};
+use super::paused;
+use super::flow::{Card, Rank};
+use super::{Msg, counts, send};
+#[cfg(windows)]
+use super::recent;
 #[cfg(not(target_os = "macos"))]
 use crate::settings_window;
-use crate::tr::{fill, tr};
-use crate::{platform, settings};
+#[cfg(not(target_os = "macos"))]
+use crate::tr::fill;
+use crate::tr::tr;
+use crate::{clock, platform, presence, settings};
 
 /// This long without a key or a click, and a window may open by itself.
 #[cfg(not(target_os = "macos"))]
@@ -69,7 +75,7 @@ pub fn toggle_panel() {
         Ok(e) => std::process::Command::new(e),
         Err(e) => return platform::message(&fill("Can't open the panel: {error}", &[("error", &e.to_string())])),
     };
-    c.arg("--panel").env(settings_window::LAST_TEXT, last_text());
+    c.arg("--panel").env(settings_window::LAST_TEXT, crate::recent::pack(&recent()));
     if paused() {
         c.env(settings_window::PAUSED, "1");
     }
@@ -94,8 +100,9 @@ pub fn close_settings() {
 pub fn greet() {
     let s = settings::get();
     if s.greet {
-        let note = s.binds.first().map_or_else(String::new, |b| fill("Hold {key} to speak", &[("key", &b.key.name())]));
-        crate::label::hello(tr("Hovirka is on"), &note);
+        let title = presence::greeting(&clock::now(), counts::started_before());
+        let note = presence::note(title, &s.binds.first().map_or_else(String::new, |b| b.key.shown()));
+        send(Msg::Card(Card { rank: Rank::Greeting, title: tr(title).into(), note }));
     }
 }
 

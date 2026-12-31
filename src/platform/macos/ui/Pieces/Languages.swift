@@ -33,15 +33,16 @@ struct LanguageStatus: View {
 struct LanguageRow: View {
     @EnvironmentObject var core: Core
     let bind: Bind
+    // Says nothing of a language that is ready.
+    var quiet = false
+    @State private var hover = false
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 Text(verbatim: bind.langName)
                 Spacer()
-                LanguageStatus(bind: bind)
-                if bind.custom {
-                    Button(tr("Reset")) { core.then { tad_reset_key(bind.index) } }.buttonStyle(.link)
-                }
+                if !quiet || bind.status != "ready" { LanguageStatus(bind: bind) }
+                ResetLink(shown: hover || core.state?.recording == bind.index, changed: bind.custom) { core.then { tad_reset_key(bind.index) } }
                 KeyButton(slot: bind.index, name: bind.keyName, label: bind.langName)
                 Button {
                     core.then { tad_remove_language(bind.index) }
@@ -54,6 +55,8 @@ struct LanguageRow: View {
             }
             KeyNote(slot: bind.index)
         }
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
     }
 }
 

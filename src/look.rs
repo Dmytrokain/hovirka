@@ -12,6 +12,12 @@ pub const SWATCHES: [(&str, Rgb); 6] = [
     ("Yellow", [0xFF, 0xD6, 0x0A]),
 ];
 
+/// The colors of `ai` and `problem`, before they are made readable on a theme.
+const AI: Rgb = [255, 143, 69];
+const PROBLEM: Rgb = [255, 107, 107];
+/// The words of a problem on a dark background, lighter than its line.
+const PROBLEM_WORDS: Rgb = [255, 143, 143];
+
 pub struct Theme {
     pub id: &'static str,
     pub name: &'static str,
@@ -101,6 +107,23 @@ impl Look {
     /// The color for the wave and the commands: the user's, or as near to it as can be read on the theme's background.
     pub fn accent(&self) -> Rgb {
         readable(self.color.unwrap_or(self.theme().accent), self.theme().back)
+    }
+
+    /// For the spark while a service rewrites: orange.
+    pub fn ai(&self) -> Rgb {
+        readable(AI, self.theme().back)
+    }
+
+    /// For problems: red.
+    pub fn problem(&self) -> Rgb {
+        readable(PROBLEM, self.theme().back)
+    }
+
+    /// For the words that tell of a problem.
+    pub fn problem_words(&self) -> Rgb {
+        let back = self.theme().back;
+        // On a light background they're as dark as the line: the lighter red, darkened, would only be dull.
+        if contrast([255; 3], back) > contrast([0; 3], back) { readable(PROBLEM_WORDS, back) } else { self.problem() }
     }
 
     /// As lines of the settings file.
