@@ -45,13 +45,13 @@ fn swatch(ui: &mut Ui, name: &str, rgb: Rgb, on: bool) -> bool {
 /// The screen's six places, to choose where the words are.
 fn places(ui: &mut Ui, chosen: usize) -> Option<usize> {
     let c = colors(ui);
-    let (all, _) = ui.allocate_exact_size(vec2(84.0, 42.0), Sense::hover());
+    let (all, screen) = ui.allocate_exact_size(vec2(84.0, 42.0), Sense::hover());
     ui.painter().rect_filled(all, CornerRadius::same(6), c.control);
     let mut clicked = None;
     for (i, name) in PLACES.iter().enumerate() {
         let min = all.min + vec2(5.0 + (i % 3) as f32 * 26.0, 5.0 + (i / 3) as f32 * 18.0);
         let r = Rect::from_min_size(min, vec2(22.0, 14.0));
-        let resp = ui.interact(r, ui.scope_id().with(("place", i)), Sense::click());
+        let resp = ui.interact(r, screen.id.with(("place", i)), Sense::click());
         let fill = if i == chosen { accent(ui) } else { c.quiet.gamma_multiply(if resp.hovered() { 0.7 } else { 0.4 }) };
         ui.painter().rect_filled(r, 3.0, fill);
         if resp.has_focus() {

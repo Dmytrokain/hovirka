@@ -372,14 +372,15 @@ pub(crate) fn segments(ui: &mut Ui, names: &[&str], chosen: usize) -> Option<usi
     let c = colors(ui);
     let texts: Vec<_> = names.iter().map(|n| ui.painter().layout_no_wrap(n.to_string(), FontId::proportional(13.0), Color32::PLACEHOLDER)).collect();
     let width = texts.iter().map(|t| t.size().x + 26.0).sum::<f32>();
-    let (all, _) = ui.allocate_exact_size(vec2(width + 4.0, 32.0), Sense::hover());
+    // The parts are named after this row's own id: rows beside each other share the scope's.
+    let (all, row) = ui.allocate_exact_size(vec2(width + 4.0, 32.0), Sense::hover());
     ui.painter().rect(all, 6.0, c.control, Stroke::new(1.0, c.line), StrokeKind::Inside);
     let mut left = all.left() + 2.0;
     let mut clicked = None;
     for (i, text) in texts.into_iter().enumerate() {
         let part = egui::Rect::from_min_size(pos2(left, all.top() + 2.0), vec2(text.size().x + 26.0, 28.0));
         left = part.right();
-        let r = ui.interact(part, ui.scope_id().with(("segment", i)), Sense::click());
+        let r = ui.interact(part, row.id.with(("segment", i)), Sense::click());
         let on = i == chosen;
         if on || r.hovered() {
             ui.painter().rect_filled(part, 4.0, if on { accent(ui) } else { c.hover });

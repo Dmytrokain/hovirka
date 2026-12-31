@@ -603,6 +603,33 @@ mod tests {
         assert!(w.found.as_ref().is_some_and(|f| f.scrolled));
     }
 
+    /// A click on a part of one row changes that row's setting, and no other.
+    #[test]
+    fn each_choice_of_the_look_changes_only_its_own_setting() {
+        let all = |s: &Settings| [s.look.size, s.look.lines, s.look.solid as usize, s.look.windows as usize, s.ui.map_or(0, |u| u as usize + 1)];
+        let first = || {
+            let mut s = Settings { ui: None, ..long() };
+            (s.look.size, s.look.lines, s.look.solid, s.look.windows) = (0, 3, false, Windows::Dark);
+            window(Mode::Panel, s)
+        };
+        // The text to click, which of the settings it's for, and what that becomes.
+        let clicks = [("M", 0), ("L", 0), ("XL", 0), ("1", 1), ("2", 1), ("Суцільне", 2), ("Світлі", 3), ("English", 4), ("Українська", 4)];
+        for (name, setting) in clicks {
+            let (mut w, ctx) = first();
+            let before = all(&w.s);
+            let shown = texts(&mut w, &ctx, Window::look_tab);
+            let at = shown.iter().find(|t| t.1 == name).unwrap_or_else(|| panic!("{name}: {:?}", shown.iter().map(|t| &t.1).collect::<Vec<_>>())).0.center();
+            let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+            for events in [vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![button(false)], vec![]] {
+                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), events, focused: true, ..Default::default() };
+                _ = ctx.run_ui(input, |ui| _ = Frame::new().inner_margin(Margin::symmetric(24, 6)).show(ui, |ui| w.look_tab(ui)));
+            }
+            let after = all(&w.s);
+            let changed: Vec<usize> = (0..after.len()).filter(|&i| after[i] != before[i]).collect();
+            assert_eq!(changed, [setting], "{name}: {before:?} became {after:?}");
+        }
+    }
+
     #[test]
     fn a_language_is_found_by_either_name() {
         let (mut w, ctx) = window(Mode::Panel, Settings { binds: Vec::new(), ..long() });
