@@ -11,7 +11,6 @@ fn marked<'a>(t: &'a str, lang: &str, s: &Settings) -> Vec<&'a str> {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn marks_a_request_once_it_is_one() {
     let s = on();
     assert!(marked("Звіт завтра. Говірка", "uk", &s).is_empty());
@@ -23,7 +22,6 @@ fn marks_a_request_once_it_is_one() {
 
 /// Blue promises that it won't be typed.
 #[test]
-#[ignore = "1.1"]
 fn marks_nothing_that_will_be_typed() {
     for t in ["Мені подобається. Говірка – гарна програма.", "Послухай. Говірка зробила мені текст.", "Говірка, зроби дружнім.", "Куплю новий рядок меблів", ""] {
         assert!(marked(t, "uk", &on()).is_empty(), "{t}");
@@ -35,7 +33,6 @@ fn marks_nothing_that_will_be_typed() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn marks_spoken_commands() {
     assert_eq!(marked("Молоко, новий рядок, хліб", "uk", &on()), ["новий рядок"]);
     assert_eq!(marked("Undo that.", "en", &on()), ["Undo that."]);
@@ -44,7 +41,6 @@ fn marks_spoken_commands() {
 
 /// The label cuts the text into lines, and a request may go on in the next one.
 #[test]
-#[ignore = "1.1"]
 fn a_mark_goes_on_in_the_next_line() {
     let marks = [2..5, 8..20];
     assert_eq!(within(&marks, 0..10), [2..5, 8..10]);

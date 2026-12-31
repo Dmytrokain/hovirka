@@ -1,5 +1,4 @@
 //! Learning how the name the user gave the app is recognized: they say it once in each language.
-#![allow(dead_code)]
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};

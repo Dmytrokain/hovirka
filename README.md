@@ -85,7 +85,7 @@ These are the word error rates [published by tinyasr's author](https://github.co
 <details>
 <summary><b>When something else suits you better</b></summary>
 
-- You want **every** text rewritten, without asking or paying for an API key. This app types what you said, and [rewrites it only on request](#rewriting-with-claude). Some cloud services always do.
+- You want **every** text rewritten, without asking or paying for an API key. This app types what you said, and [rewrites it only on request](#rewriting-with-ai). Some cloud services always do.
 - You **mix languages** in one sentence. Here each dictation is in one language.
 - You need the **highest accuracy at any price**, for example to transcribe noisy recordings. Large models on a graphics card or in the cloud may do better.
 
@@ -119,9 +119,9 @@ On first start you choose your languages. Each one is downloaded once, 30 to 40 
 
 <p align="center"><img src="docs/label.png" width="640" alt="Two lines of dictated text on a soft navy cloud, with a cyan wave and the language and key beside it"></p>
 
-- **While you speak** the words show at the bottom of the screen. The newest line is the larger one, and its last word stays dim while it may still change. The wave moves with your voice, so you can see the microphone hears you. What gets typed is a second, more accurate pass.
+- **While you speak** the words show at the bottom of the screen. The newest line is the larger one, and its last word stays dim while it may still change. What the app will follow instead of typing, such as "new line", turns blue. The wave moves with your voice, so you can see the microphone hears you. What gets typed is a second, more accurate pass.
 - **Pressing another key** while holding cancels, so shortcuts and AltGr characters keep working.
-- **The menu bar or tray icon** has the languages, the last text, a switch to pause, and the settings.
+- **The menu bar or tray icon** has the languages, the last text, a switch to pause, the settings, and a **tour** that plays every feature and lets you try it.
 
 <table>
 <tr>
@@ -163,9 +163,17 @@ Also in the settings, one per line:
 
 A program goes by the name of its `.exe` on Windows, its app name on macOS, and its window class on Linux, such as `TelegramDesktop`.
 
-### Rewriting with Claude
+### Rewriting with AI
 
-Off until you switch it on under **Rewriting** and save an API key of your own from [platform.claude.com](https://platform.claude.com). Then end a dictation with a request:
+Off until you switch it on under **Rewriting** and choose who rewrites:
+
+| | What it needs | Where the text goes |
+|---|---|---|
+| **Claude** | Your API key from [platform.claude.com](https://platform.claude.com) | Anthropic |
+| **GPT** | Your API key from [platform.openai.com](https://platform.openai.com) | OpenAI |
+| **Other server** | The address and the model of a server that understands OpenAI's format, such as [Ollama](https://ollama.com). A key only if it asks for one | That server. With one on your own computer, the text stays there |
+
+Then end a dictation with a request:
 
 | You say | What is typed, for example |
 |---|---|
@@ -173,10 +181,12 @@ Off until you switch it on under **Rewriting** and save an API key of your own f
 | «Звіт буде завтра. **Говірка, переклади англійською.**» | The report will be ready tomorrow. |
 
 - You can ask for a tone, a shorter text, corrections or a translation, in the same seven languages as the spoken commands.
-- **Only that dictation's text is sent**, to Anthropic, and you pay them for it. The app looks for the request on your computer, and only at the end of what you say. Snippets are left out of what is sent.
+- **You can call the app something else**, such as Jarvis: write it under **Its name**, and say it once in each of your languages, so that the app learns how it's heard. Choose a name that doesn't come up in ordinary talk. "Hovirka" keeps working.
+- **Only that dictation's text is sent**, and with Claude or GPT you pay them for it. The app looks for the request on your computer, and only at the end of what you say. Snippets are left out of what is sent.
 - The undo key brings back what you said; pressed again, it deletes that too.
 - If there is no answer, what you said is typed, and the app tells you why. If you switch windows meanwhile, nothing is typed there: the text is kept as the last text.
-- The key is kept by the system: in the Credential Manager, the Keychain, or on Linux the Secret Service, which needs `secret-tool` (the package `libsecret-tools` or `libsecret`).
+- A server on the internet needs an `https://` address. Plain `http://` works only on your computer and in your own network.
+- The keys are kept by the system, a separate one for each service: in the Credential Manager, the Keychain, or on Linux the Secret Service, which needs `secret-tool` (the package `libsecret-tools` or `libsecret`).
 
 **It keeps itself up to date.** Once a day the app asks GitHub whether there is a new version of it: macOS and Windows ask before installing it, and on Linux you get a message with the address. Updates are signed, so the app installs only ones made here. Newer speech models come only with a new version of the app, which then downloads them and checks their SHA-256; a short note on screen tells you when that happened.
 
@@ -243,6 +253,9 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 | `src/words.rs` | Your own words: hints for the model, and their spelling |
 | `src/text.rs`, `src/text/` | What happens to the text before it's typed: hesitation, spoken commands, snippets, app rules |
 | `src/undo.rs`, `src/learn.rs` | Taking back the last text; learning words from corrections |
+| `src/cloud.rs` | Rewriting with Claude, GPT or a server of your own: the only place that sends what you said |
+| `src/hear.rs` | Learning how the name you gave the app is heard |
+| `src/demo.rs`, `src/tour_window.rs` | What the tour plays, the same on every system; its window on Windows and Linux |
 | `src/accept/` | Tests that say what version 1.1 must do |
 | `src/settings.rs`, `src/settings_window.rs` | The settings file, and its window on Windows and Linux |
 | `src/platform/` | Everything that differs between systems; `macos_ui/` is the SwiftUI part |
@@ -285,10 +298,10 @@ Keys, microphone, recognition and the label each have their own thread, so none 
 
 ## Privacy
 
-- The microphone is open **only while you hold a key**, and audio is never saved.
+- The microphone is open **only while you dictate**, or for three seconds after you click "Say it" in the settings. Audio is never saved.
 - To notice the hotkeys the app sees key presses, but **doesn't store them**.
 - By itself the app only connects to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of the app. Nothing about you or what you say is sent there.
-- If you switch on [rewriting](#rewriting-with-claude), the **text** of a dictation that ends with a request goes to **Anthropic** with your API key. Your voice doesn't, and neither do your other dictations. [How long Anthropic keeps it](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
+- If you switch on [rewriting](#rewriting-with-ai), the **text** of a dictation that ends with a request goes to the service you chose: **Anthropic**, **OpenAI** or your own server. Your voice doesn't, and neither do your other dictations. How long it's kept: [Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), [OpenAI](https://developers.openai.com/api/docs/guides/your-data).
 
 ## If nothing is typed
 

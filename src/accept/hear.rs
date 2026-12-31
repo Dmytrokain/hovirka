@@ -1,7 +1,6 @@
 use crate::hear::{name, remember};
 
 #[test]
-#[ignore = "1.1"]
 fn takes_the_name_from_what_was_said() {
     assert_eq!(name("Джарвіс."), Some("Джарвіс".into()));
     assert_eq!(name("  Hey, Jarvis! "), Some("Hey Jarvis".into()));
@@ -12,7 +11,6 @@ fn takes_the_name_from_what_was_said() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn keeps_one_for_each_language() {
     let mut heard = vec!["en=Jarvis".to_string(), "uk=Джарвіз".into()];
     remember(&mut heard, "uk", "Джарвіс");

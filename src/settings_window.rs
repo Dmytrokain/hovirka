@@ -13,7 +13,7 @@ use eframe::egui::{self, Align, Color32, ComboBox, CornerRadius, FontData, FontF
 use crate::cloud::{self, Service, Target};
 use crate::keys::{Bind, HOTKEYS};
 use crate::langs::{self, Model};
-use crate::platform::{Access, Permission, SETTINGS_TITLE};
+use crate::platform::{Access, NEWS_TITLE, Permission, SETTINGS_TITLE, TOUR_TITLE};
 use crate::settings::{self, NEWS, Settings};
 use crate::text::ask;
 use crate::tour_window::Show;
@@ -49,6 +49,17 @@ pub(crate) fn browse(url: &str) -> Result<(), String> {
 const HELP_URL: &str = "https://t.me/jstginger";
 
 pub fn run(mode: Mode) -> Result<(), String> {
+    let title = match mode {
+        Mode::Settings | Mode::Setup => SETTINGS_TITLE,
+        Mode::Tour => TOUR_TITLE,
+        Mode::News => NEWS_TITLE,
+        Mode::Panel => "Hovirka",
+    };
+    // One of each is enough: another process may have opened it.
+    #[cfg(windows)]
+    if mode != Mode::Panel && platform::show_window(title) {
+        return Ok(());
+    }
     let icon = eframe::icon_data::from_png_bytes(ICON).map_err(|e| e.to_string())?;
     let size = match mode {
         Mode::Settings => [560.0, 660.0],
@@ -60,13 +71,9 @@ pub fn run(mode: Mode) -> Result<(), String> {
     let mut viewport = egui::ViewportBuilder::default().with_inner_size(size).with_resizable(false).with_maximize_button(false).with_icon(icon).with_app_id("hovirka");
     if mode == Mode::Panel {
         // Like the system's own flyouts: no frame, above the others, gone when you click elsewhere.
-        viewport = viewport.with_decorations(false).with_always_on_top().with_taskbar(false).with_title("Hovirka");
-    } else if matches!(mode, Mode::Tour | Mode::News) {
-        // Not the settings' title, by which Windows looks for that window.
-        viewport = viewport.with_title("Hovirka");
-    } else {
-        viewport = viewport.with_title(SETTINGS_TITLE);
+        viewport = viewport.with_decorations(false).with_always_on_top().with_taskbar(false);
     }
+    viewport = viewport.with_title(title);
     let options = eframe::NativeOptions { viewport, centered: mode != Mode::Panel, ..Default::default() };
     eframe::run_native(SETTINGS_TITLE, options, Box::new(move |cc| {
         style(&cc.egui_ctx);

@@ -22,7 +22,6 @@ fn said(v: &View, look: Look) -> String {
 
 /// Whoever only looks sees it all, and then it's quiet: no endless movement, nothing to draw.
 #[test]
-#[ignore = "1.1"]
 fn plays_by_itself_and_rests() {
     let mut s = Stage::new(&[Demo::Line, Demo::Um, Demo::Undo], false, at(0));
     let all = watch(&mut s, &options(), 0, 90_000);
@@ -38,7 +37,6 @@ fn plays_by_itself_and_rests() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn the_user_can_hold_the_key() {
     let (mut s, o) = (Stage::new(&[Demo::Hold], false, at(0)), options());
     s.view(&o, at(100));
@@ -53,7 +51,6 @@ fn the_user_can_hold_the_key() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn two_taps_and_one_press() {
     let (mut s, o) = (Stage::new(&[Demo::Free], false, at(0)), options());
     let tap = |s: &mut Stage, t: u64| {
@@ -72,7 +69,6 @@ fn two_taps_and_one_press() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn commands_are_blue_and_followed() {
     let mut s = Stage::new(&[Demo::Line, Demo::Undo], false, at(0));
     s.play(Demo::Line, at(0));
@@ -91,7 +87,6 @@ fn commands_are_blue_and_followed() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn plays_with_the_users_own_words() {
     let o = Options { name: "Jarvis".into(), service: Service::Gpt, say: "мій номер".into(), types: "+380 44".into(), ..options() };
     let mut s = Stage::new(&[Demo::Friendlier, Demo::Own], false, at(0));
@@ -110,7 +105,6 @@ fn plays_with_the_users_own_words() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn without_animations_shows_how_it_ends() {
     let mut s = Stage::new(&[Demo::Hold], true, at(0));
     let v = s.view(&options(), at(0));

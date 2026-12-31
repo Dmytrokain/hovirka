@@ -40,7 +40,6 @@ impl Service {
     }
 
     /// What the label shows meanwhile.
-    #[allow(dead_code)]
     pub const fn working(self) -> &'static str {
         match self {
             Service::Claude => "Rewriting with Claude…",
@@ -85,7 +84,6 @@ impl Target {
     }
 
     /// Whether the text never leaves this computer.
-    #[allow(dead_code)]
     pub fn stays_here(&self) -> bool {
         self.place() == Place::Here
     }
@@ -352,7 +350,6 @@ pub fn config(to: &Target, key: Option<&str>, body: &str) -> Result<String, Stri
 }
 
 /// Whether the server answers and takes the key and the model. Nothing the user said is sent.
-#[allow(dead_code)]
 pub fn test(to: &Target, key: Option<&str>) -> Result<(), String> {
     // The same way as a real call, so that what passes here works there.
     rewrite(to, key, "this are a short test", "fix the grammar").map(drop)
@@ -489,8 +486,9 @@ mod tests {
 
     #[test]
     fn a_silent_server_on_this_computer_is_not_the_internets_fault() {
+        // The port is kept, or another test could get it. Nobody listens to it on this address.
         let (l, to) = listener();
-        drop(l);
+        let to = Target { address: format!("127.0.0.2:{}/v1", l.local_addr().unwrap().port()), ..to };
         let e = rewrite(&to, None, "a", "b").unwrap_err();
         assert!(e.contains("server") && !e.contains("internet"), "{e}");
     }

@@ -100,3 +100,6 @@ pub fn all_permitted() -> bool {
 
 pub const APP: &str = "Hovirka";
 pub const SETTINGS_TITLE: &str = "Hovirka Settings";
+/// Titles of their own, by which Windows finds these windows. Not just the name, which a folder's window may have too.
+pub const TOUR_TITLE: &str = "Hovirka Tour";
+pub const NEWS_TITLE: &str = "New in Hovirka";

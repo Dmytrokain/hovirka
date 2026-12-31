@@ -1,6 +1,5 @@
 //! The stage of the welcome tour and of "What's new": it plays what a feature does, and the user can try it. Only what
 //! happens when is here, the same on every system; each system's window draws the `View`. Nothing is really heard.
-#![allow(dead_code)]
 
 use std::time::Duration;
 

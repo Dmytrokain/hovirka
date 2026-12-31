@@ -77,7 +77,6 @@ pub fn last(text: &str, app: Option<&str>, s: &Settings) -> String {
 }
 
 /// The parts of the text so far that will be followed, not typed: for the label. Only what `finish` would really do.
-#[allow(dead_code)]
 pub fn commands_in(text: &str, lang: &str, s: &Settings) -> Vec<Range<usize>> {
     let t = heard(text, lang, s);
     let breaks = |part: &str| if s.commands { commands::breaks(part, lang) } else { Vec::new() };

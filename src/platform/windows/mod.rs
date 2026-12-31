@@ -21,7 +21,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows_sys::Win32::UI::Input::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-use super::{APP, SETTINGS_TITLE};
+use super::{APP, NEWS_TITLE, SETTINGS_TITLE, TOUR_TITLE};
 use crate::controller;
 use tray::Choice;
 pub use typing::{backspace, mask_alt as hotkey_pressed, type_text};
@@ -157,9 +157,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 }
             }
             WM_DESTROY => {
-                let settings = settings_window();
-                if !settings.is_null() {
-                    PostMessageW(settings, WM_CLOSE, 0, 0);
+                for hwnd in [SETTINGS_TITLE, TOUR_TITLE, NEWS_TITLE].map(window) {
+                    if !hwnd.is_null() {
+                        PostMessageW(hwnd, WM_CLOSE, 0, 0);
+                    }
                 }
                 PostQuitMessage(0)
             }
@@ -208,8 +209,8 @@ fn running() -> HWND {
     unsafe { FindWindowW(w(CLASS).as_ptr(), null()) }
 }
 
-fn settings_window() -> HWND {
-    unsafe { FindWindowW(null(), w(SETTINGS_TITLE).as_ptr()) }
+fn window(title: &str) -> HWND {
+    unsafe { FindWindowW(null(), w(title).as_ptr()) }
 }
 
 /// Asks the window's program to close, and waits until it's gone.
@@ -233,7 +234,10 @@ fn close(hwnd: HWND) {
 pub fn hotkeys_changed() {}
 
 pub fn quit_running() {
-    close(settings_window());
+    // Any of them would keep the program's file in use, which an update replaces.
+    for title in [SETTINGS_TITLE, TOUR_TITLE, NEWS_TITLE] {
+        close(window(title));
+    }
     close(running());
 }
 
@@ -257,13 +261,22 @@ pub fn tell_running(t: super::Tell) {
 }
 
 pub fn show_settings_window() {
+    show_window(SETTINGS_TITLE);
+}
+
+/// Brings the window with this title to the front. False if there is none.
+pub fn show_window(title: &str) -> bool {
     unsafe {
-        let hwnd = settings_window();
+        let hwnd = window(title);
+        if hwnd.is_null() {
+            return false;
+        }
         if IsIconic(hwnd) != 0 {
             ShowWindow(hwnd, SW_RESTORE);
         }
         SetForegroundWindow(hwnd);
     }
+    true
 }
 
 pub fn is_down(code: u32) -> Option<bool> {

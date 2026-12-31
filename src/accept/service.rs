@@ -11,7 +11,6 @@ fn server(address: &str) -> Target {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn asks_gpt_in_its_own_format() {
     let t = to(Service::Gpt, "", "");
     let b: Value = serde_json::from_str(&body(&t, "Котра \"година\"?", "зроби дружнім")).unwrap();
@@ -26,7 +25,6 @@ fn asks_gpt_in_its_own_format() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn asks_the_users_own_server() {
     let t = server("http://localhost:11434/v1");
     let b: Value = serde_json::from_str(&body(&t, "a", "b")).unwrap();
@@ -40,7 +38,6 @@ fn asks_the_users_own_server() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn understands_the_address_as_typed() {
     for (typed, url) in [
         ("http://localhost:11434/v1", "http://localhost:11434/v1/chat/completions"),
@@ -58,7 +55,6 @@ fn understands_the_address_as_typed() {
 
 /// Text and key would go through the internet for everyone to read, or to another place than it seems.
 #[test]
-#[ignore = "1.1"]
 fn refuses_an_unsafe_address() {
     for a in [
         "",
@@ -84,7 +80,6 @@ fn refuses_an_unsafe_address() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn knows_what_stays_on_this_computer() {
     for a in ["http://localhost:11434/v1", "127.0.0.1:8080/v1", "http://[::1]/v1", "LOCALHOST/v1"] {
         assert!(server(a).stays_here(), "{a}");
@@ -100,7 +95,6 @@ fn chat(finish: &str, message: Value) -> String {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn takes_the_text_from_their_answer() {
     for s in [Service::Gpt, Service::Server] {
         assert_eq!(answer(s, 200, &chat("stop", json!({"role": "assistant", "content": "\nПривіт!\r\nЯк ти?  ", "refusal": null}))), Ok("Привіт!\nЯк ти?".into()));
@@ -115,7 +109,6 @@ fn takes_the_text_from_their_answer() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn says_who_failed_and_why() {
     let error = |code: &str| json!({"error": {"message": "x", "type": "insufficient_quota", "code": code}}).to_string();
     for code in ["credit_balance_exhausted", "insufficient_quota", "organization_spend_limit_exceeded", "project_spend_limit_exceeded", "api_key_spend_limit_exceeded", "organization_usage_limit_exceeded"] {

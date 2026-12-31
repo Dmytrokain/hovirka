@@ -94,7 +94,6 @@ pub fn show(mood: Mood, text: &str) {
 
 /// The words so far, with the parts that will be followed, not typed, in blue. `marks` are bytes of `text`, in order:
 /// see `text::commands_in`.
-#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub fn show_live(text: &str, marks: Vec<Range<usize>>) {
     _ = LABEL.get().map(|l| l.send(Some((Mood::Live, text.into(), marks))));
 }

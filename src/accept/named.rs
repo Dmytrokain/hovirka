@@ -14,7 +14,6 @@ fn asks(t: &str, lang: &str, s: &Settings) -> Option<(String, String)> {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn answers_to_the_users_name() {
     let s = named("Jarvis", &["uk=Джарвіс"]);
     let said = |a: &str, b: &str| Some((a.to_string(), b.to_string()));
@@ -25,7 +24,6 @@ fn answers_to_the_users_name() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn a_name_may_have_two_words() {
     let s = named("Hey Max", &["en=Hey Max", "uk=Гей Макс"]);
     assert!(asks("It's late. Hey Max, make it shorter.", "en", &s).is_some());
@@ -35,7 +33,6 @@ fn a_name_may_have_two_words() {
 
 /// The name of a real person may be the app's name too.
 #[test]
-#[ignore = "1.1"]
 fn talking_about_someone_asks_nothing() {
     let s = named("Макс", &["uk=Макс"]);
     for t in ["Послухай. Макс зробив мені каву.", "Послухай. Макс, до речі, приїхав.", "Це Макс.", "Макс, зроби коротше."] {
@@ -45,7 +42,6 @@ fn talking_about_someone_asks_nothing() {
 
 /// Otherwise "a", or nothing at all, would be a name.
 #[test]
-#[ignore = "1.1"]
 fn no_name_that_is_too_short() {
     for n in ["", "  ", "я", "ok", "!!!", "= ,"] {
         let s = named(n, &[&format!("uk={n}"), "en="]);
