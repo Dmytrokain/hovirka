@@ -12,6 +12,10 @@ pub const SWATCHES: [(&str, Rgb); 6] = [
     ("Yellow", [0xFF, 0xD6, 0x0A]),
 ];
 
+/// The colors of `ai` and `problem`, before they are made readable on a theme.
+const AI: Rgb = [255, 143, 69];
+const PROBLEM: Rgb = [255, 107, 107];
+
 pub struct Theme {
     pub id: &'static str,
     pub name: &'static str,
@@ -104,15 +108,13 @@ impl Look {
     }
 
     /// For the spark while a service rewrites: orange.
-    #[allow(dead_code)]
     pub fn ai(&self) -> Rgb {
-        todo!()
+        readable(AI, self.theme().back)
     }
 
     /// For problems: red.
-    #[allow(dead_code)]
     pub fn problem(&self) -> Rgb {
-        todo!()
+        readable(PROBLEM, self.theme().back)
     }
 
     /// As lines of the settings file.
