@@ -7,6 +7,9 @@ import TADCore
 struct SlangSet: Decodable, Equatable, Identifiable {
     let id: String
     let name: String
+    let lang: String
+    // What the stage plays for it.
+    let demo: Int
     let langName: String
     let on: Bool
     let few: String

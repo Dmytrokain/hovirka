@@ -75,6 +75,11 @@ struct PopoverView: View {
                 }
             }
 
+            // Not while the setting up isn't finished.
+            if let tip = s?.tip, tip.id == core.tip, s?.permitted == true, s?.languagesReady == true, s?.binds.isEmpty == false {
+                tipCard(tip)
+            }
+
             VStack(spacing: 0) {
                 Divider().padding(.horizontal, -14).padding(.bottom, 6)
                 MenuRow(title: "Settings…", shortcut: "⌘,") { Windows.openSettings() }
@@ -86,6 +91,41 @@ struct PopoverView: View {
         }
         .padding(14)
         .frame(width: 320)
+    }
+
+    /// One thing the user doesn't use yet.
+    func tipCard(_ tip: AppTip) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(verbatim: tr("DID YOU KNOW")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                    Spacer()
+                    Button {
+                        closeTip(tip)
+                    } label: {
+                        Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tr("Close this tip"))
+                }
+                Text(verbatim: tr(tip.text)).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 16) {
+                    Button(tr("Try it")) {
+                        closeTip(tip)
+                        Windows.openSettings(tab: tip.tab.flatMap { SettingsTab(name: $0) })
+                    }
+                    .buttonStyle(.link)
+                    Button(tr("All it can do")) { Windows.openTour(step: 5) }
+                        .buttonStyle(.link)
+                }
+            }
+            .padding(12)
+        }
+    }
+
+    func closeTip(_ tip: AppTip) {
+        core.tip = nil
+        core.then { tip.id.withCString { tad_close_tip($0) } }
     }
 
     func status(_ s: AppState?) -> String {

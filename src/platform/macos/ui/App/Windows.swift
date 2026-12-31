@@ -50,8 +50,12 @@ enum Windows {
         }
     }
 
-    static func openSettings(tab: SettingsTab? = nil) {
-        if let tab { Tabs.shared.tab = tab }
+    /// `slang` opens that set on the Words tab.
+    static func openSettings(tab: SettingsTab? = nil, slang: String? = nil) {
+        if let tab {
+            Tabs.shared.tab = tab
+            Tabs.shared.slang = slang
+        }
         tad_read_key()
         open(&settings, title: "Hovirka Settings", plain: false) {
             AnyView(SettingsView().environmentObject(Core.shared))
@@ -64,9 +68,15 @@ enum Windows {
         }
     }
 
-    static func openTour() {
+    static func openTour(step: Int? = nil) {
         // From the start, unless it's only brought to the front.
-        if tour?.isVisible != true && tour?.isMiniaturized != true { StagePlayer.tour.go(0, fresh: true) }
+        if tour?.isVisible != true && tour?.isMiniaturized != true {
+            StagePlayer.tour.go(step ?? 0, fresh: true)
+        } else if let step {
+            StagePlayer.tour.go(step)
+        }
+        // So that the list knows whether rewriting needs a key.
+        tad_read_key()
         open(&tour, title: "Hovirka", plain: false) {
             AnyView(TourView(close: { Windows.tour?.close() }).environmentObject(Core.shared))
         }
@@ -75,7 +85,7 @@ enum Windows {
     }
 
     static func openNews(activate: Bool = true) {
-        if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(5, fresh: true) }
+        if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(7, fresh: true) }
         open(&news, title: "Hovirka", plain: false, activate: activate) {
             AnyView(NewsView(close: { Windows.news?.close() }).environmentObject(Core.shared))
         }

@@ -2,6 +2,7 @@
 
 use std::ffi::c_char;
 
+use super::stage::SLANG;
 use super::{arg, change, give, js};
 use crate::settings::{self, Settings};
 use crate::slang::{Chosen, SETS, Set};
@@ -18,9 +19,11 @@ pub(super) fn state(s: &Settings) -> String {
         seen.push(&b.lang);
         for set in SETS.iter().filter(|set| set.lang == b.lang) {
             sets.push(format!(
-                "{{\"id\":{},\"name\":{},\"langName\":{},\"on\":{},\"few\":{},\"own\":{},\"missing\":{}}}",
+                "{{\"id\":{},\"name\":{},\"lang\":{},\"demo\":{},\"langName\":{},\"on\":{},\"few\":{},\"own\":{},\"missing\":{}}}",
                 js(set.id),
                 js(set.name),
+                js(set.lang),
+                SLANG + SETS.iter().position(|o| o.id == set.id).unwrap_or(0),
                 js(langs::name(set.lang).unwrap_or("?")),
                 s.slang.is_on(set),
                 js(&set.few(&s.slang)),
@@ -30,6 +33,11 @@ pub(super) fn state(s: &Settings) -> String {
         }
     }
     format!("\"slang\":[{}]", sets.join(","))
+}
+
+/// The first of the user's languages that has sets.
+pub(super) fn first_lang(s: &Settings) -> Option<&str> {
+    s.binds.iter().map(|b| b.lang.as_str()).find(|l| SETS.iter().any(|set| set.lang == *l))
 }
 
 fn with(id: *const c_char, f: impl FnOnce(&mut Chosen, &Set)) {

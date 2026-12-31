@@ -80,6 +80,7 @@ final class StatusBar: NSObject {
             popover.performClose(nil)
         } else {
             Core.shared.refresh()
+            Core.shared.tip = Core.shared.state?.tip?.id
             NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()

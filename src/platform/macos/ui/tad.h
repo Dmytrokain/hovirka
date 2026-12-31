@@ -6,14 +6,15 @@ char *tad_state(void);
 char *tad_languages(void);
 char *tad_microphones(void);
 void tad_free(char *text);
+// A text of the windows in the language of now.
+char *tad_tr(const char *text);
+void tad_close_tip(const char *id);
 
 void tad_add_language(const char *code);
 void tad_remove_language(int32_t index);
 void tad_set_mic(const char *id);
 void tad_set_live(bool on);
 void tad_set_words(const char *text);
-void tad_set_snippets(const char *text);
-void tad_set_rules(const char *text);
 void tad_set_hands_free(bool on);
 void tad_set_commands(bool on);
 void tad_set_fillers(bool on);
@@ -29,7 +30,6 @@ void tad_set_model(const char *model);
 void tad_test(const char *key);
 void tad_set_name(const char *name);
 void tad_say_name(const char *lang);
-bool tad_add_snippet(const char *phrase, const char *text);
 bool tad_set_autostart(bool on);
 void tad_set_paused(bool on);
 void tad_retry(int32_t index);
@@ -42,6 +42,13 @@ void tad_record(int32_t slot);
 void tad_record_stop(void);
 void tad_swap_keys(void);
 void tad_reset_key(int32_t slot);
+
+// The rows of the Words tab. Rules are 0 no full stop, 1 no capital, 2 in one line.
+bool tad_add_snippet(const char *phrase, const char *text);
+void tad_remove_snippet(const char *entry);
+bool tad_add_rule(const char *app);
+void tad_switch_rule(const char *app, int32_t rule, bool on);
+void tad_remove_rule(const char *app);
 
 // The user's own styles, "name = how" in each line.
 void tad_set_styles(const char *text);
