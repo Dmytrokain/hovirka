@@ -28,7 +28,7 @@ fn main() -> eframe::Result {
     let viewport = egui::ViewportBuilder::default().with_inner_size([1180.0, 800.0]).with_min_inner_size([820.0, 560.0]).with_title("Hovirka · агенти");
     eframe::run_native("harness-viewer", eframe::NativeOptions { viewport, centered: true, ..Default::default() }, Box::new(|cc| {
         style(&cc.egui_ctx);
-        Ok(Box::new(Viewer { dir, data: Data::default(), read: None, chosen: 0 }))
+        Ok(Box::new(Viewer { dir, data: Data::default(), read: None, chosen: None, followed: None }))
     }))
 }
 
@@ -51,6 +51,8 @@ fn style(ctx: &egui::Context) {
     ctx.style_mut_of(egui::Theme::Dark, |s| {
         s.interaction.selectable_labels = false;
         s.visuals.panel_fill = PAGE;
+        // Always visible, so that it's seen that there is more.
+        s.spacing.scroll = egui::style::ScrollStyle::solid();
         s.visuals.override_text_color = Some(TEXT);
     });
 }
@@ -127,7 +129,8 @@ fn read(dir: &Path) -> Data {
             phase: text(&s, "phase"),
             activity: text(&s, "activity"),
             problem: text(&s, "problem"),
-            running: s["running"].as_bool().unwrap_or(false),
+            // A finished task may still say so.
+            running: s["running"].as_bool().unwrap_or(false) && matches!(s["phase"].as_str(), Some("working" | "checking")),
             updated: s["updated"].as_f64().unwrap_or(0.0),
             tools: s["tools"].as_u64().unwrap_or(0),
             checks: s["checks"].as_u64().unwrap_or(0),
@@ -164,7 +167,10 @@ struct Viewer {
     dir: PathBuf,
     data: Data,
     read: Option<Instant>,
-    chosen: usize,
+    /// The task clicked on. Until then, the one being worked on is shown.
+    chosen: Option<usize>,
+    /// The task last scrolled to.
+    followed: Option<usize>,
 }
 
 /// One line that ends in "…" if it doesn't fit.
@@ -210,12 +216,19 @@ fn arrow(ui: &Ui, from: Pos2, to: Pos2, color: Color32, moving: bool) {
 }
 
 impl Viewer {
+    /// The task whose details are shown: the one clicked on, or else one that's running, or the first that isn't done.
+    fn shown(&self) -> usize {
+        let t = &self.data.tasks;
+        let current = || t.iter().position(|t| t.running).or_else(|| t.iter().position(|t| t.phase != "merged"));
+        self.chosen.or_else(current).unwrap_or(t.len().saturating_sub(1))
+    }
+
     fn agents(&mut self, ui: &mut Ui) {
         const TOP: f32 = 92.0;
         const GAP: f32 = 36.0;
         const HEIGHT: f32 = 128.0;
         const SPACE: f32 = 14.0;
-        let d = &self.data;
+        let (d, shown) = (&self.data, self.shown());
         let waves: Vec<u64> = {
             let mut w: Vec<u64> = d.tasks.iter().map(|t| t.wave).collect();
             w.sort();
@@ -238,7 +251,7 @@ impl Viewer {
             bar(ui, total, GREEN);
         });
 
-        let mut clicked = None;
+        let (mut clicked, mut follow) = (None, None);
         let mut from = head.center_bottom();
         for (row, wave) in waves.iter().enumerate() {
             let tasks: Vec<(usize, &Task)> = d.tasks.iter().enumerate().filter(|(_, t)| t.wave == *wave).collect();
@@ -253,7 +266,12 @@ impl Viewer {
                 if hit.clicked() {
                     clicked = Some(*i);
                 }
-                let border = if *i == self.chosen { Stroke::new(2.0, color) } else { Stroke::new(1.0, LINE) };
+                let border = if *i == shown { Stroke::new(2.0, color) } else { Stroke::new(1.0, LINE) };
+                // Follows the work until the user looks at something.
+                if self.chosen.is_none() && self.followed != Some(*i) && *i == shown {
+                    ui.scroll_to_rect(r, Some(Align::Center));
+                    follow = Some(*i);
+                }
                 boxed(ui, r, border, |ui| {
                     line(ui, RichText::new(&t.title).family(bold()).size(15.0));
                     ui.horizontal(|ui| {
@@ -277,12 +295,15 @@ impl Viewer {
             from = pos2(area.center().x, top + HEIGHT);
         }
         if let Some(i) = clicked {
-            self.chosen = i;
+            self.chosen = Some(i);
+        }
+        if follow.is_some() {
+            self.followed = follow;
         }
     }
 
     fn details(&self, ui: &mut Ui) {
-        let Some(t) = self.data.tasks.get(self.chosen) else { return };
+        let Some(t) = self.data.tasks.get(self.shown()) else { return };
         ui.label(RichText::new(&t.title).family(bold()).size(15.0));
         ScrollArea::vertical().id_salt("criteria").auto_shrink(false).show(ui, |ui| {
             for (what, passed) in &t.criteria {
@@ -354,7 +375,9 @@ impl eframe::App for Viewer {
                 }
             });
             ui.add_space(10.0);
-            self.agents(ui);
+            // The waves scroll, and what is below them stays in view.
+            let height = (ui.available_height() - 16.0) * 0.6;
+            ScrollArea::vertical().id_salt("agents").max_height(height).auto_shrink(false).show(ui, |ui| self.agents(ui));
             ui.add_space(16.0);
             let r = ui.available_rect_before_wrap();
             let half = (r.width() - 14.0) / 2.0;

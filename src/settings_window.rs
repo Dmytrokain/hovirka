@@ -11,7 +11,7 @@ use std::time::{Duration, Instant, SystemTime};
 use eframe::egui::{self, Align, Color32, ComboBox, CornerRadius, FontData, FontFamily, FontId, Frame, Layout, Margin, PopupCloseBehavior, Pos2, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextStyle, Theme, Ui, Vec2, pos2, vec2};
 
 use crate::cloud::{self, Service, Target};
-use crate::keys::{Bind, HOTKEYS};
+use crate::keys::{Bind, Hotkey};
 use crate::langs::{self, Model};
 use crate::platform::{Access, NEWS_TITLE, Permission, SETTINGS_TITLE, TOUR_TITLE};
 use crate::settings::{self, NEWS, Settings};
@@ -413,11 +413,6 @@ fn list_box(ui: &mut Ui, id: &str, text: &mut String, hint: &str) -> bool {
     })
 }
 
-/// The first key that neither a language nor undoing has.
-fn free_key(s: &Settings) -> Option<usize> {
-    (0..HOTKEYS.len()).find(|&k| s.undo_key != Some(k) && s.binds.iter().all(|b| b.key != k))
-}
-
 // ---- Downloads ----
 
 #[derive(Default)]
@@ -710,11 +705,11 @@ impl Window {
     fn key_box(&mut self, ui: &mut Ui, row: usize) {
         let old = self.s.binds[row].key;
         let mut key = old;
-        ComboBox::from_id_salt(("key", row)).width(140.0).selected_text(HOTKEYS[key].name).show_ui(ui, |ui| {
+        ComboBox::from_id_salt(("key", row)).width(140.0).selected_text(key.name()).show_ui(ui, |ui| {
             compact(ui);
-            for (i, h) in HOTKEYS.iter().enumerate() {
+            for h in Hotkey::firsts() {
                 // The undo key can't also dictate.
-                ui.add_enabled_ui(self.s.undo_key != Some(i), |ui| ui.selectable_value(&mut key, i, h.name));
+                ui.add_enabled_ui(self.s.undo_key != Some(h), |ui| ui.selectable_value(&mut key, h, h.name()));
             }
         });
         // One key can't mean two languages: they swap.
@@ -756,7 +751,7 @@ impl Window {
     }
 
     fn add_button(&mut self, ui: &mut Ui) {
-        let free = free_key(&self.s);
+        let free = self.s.free_key();
         let c = colors(ui);
         let text = RichText::new("+  Add a language").color(accent_text(ui));
         let button = ui.add_enabled(free.is_some(), egui::Button::new(text).frame(false));
@@ -797,16 +792,16 @@ impl Window {
 
     fn undo_box(&mut self, ui: &mut Ui) {
         const NONE: &str = "None";
-        let name = self.s.undo_key.map_or(NONE, |k| HOTKEYS[k].name);
+        let name = self.s.undo_key.map_or(NONE.into(), |k| k.name());
         row(ui, |ui| {
             ui.label("Undo key");
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ComboBox::from_id_salt("undo key").width(140.0).selected_text(name).show_ui(ui, |ui| {
                     compact(ui);
                     ui.selectable_value(&mut self.s.undo_key, None, NONE);
-                    for (i, h) in HOTKEYS.iter().enumerate() {
-                        let taken = self.s.binds.iter().any(|b| b.key == i);
-                        ui.add_enabled_ui(!taken, |ui| ui.selectable_value(&mut self.s.undo_key, Some(i), h.name));
+                    for h in Hotkey::firsts() {
+                        let taken = self.s.binds.iter().any(|b| b.key == h);
+                        ui.add_enabled_ui(!taken, |ui| ui.selectable_value(&mut self.s.undo_key, Some(h), h.name()));
                     }
                 });
             });
@@ -1281,7 +1276,7 @@ impl Window {
                 self.all_ready()
             }
             _ => {
-                let first = self.s.binds.first().map(|b| (HOTKEYS[b.key].name, langs::name(&b.lang).unwrap_or("?")));
+                let first = self.s.binds.first().map(|b| (b.key.name(), langs::name(&b.lang).unwrap_or("?")));
                 if let Some((key, lang)) = first {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
@@ -1371,7 +1366,7 @@ impl Window {
                         line(ui);
                     }
                     row(ui, |ui| {
-                        keycap(ui, HOTKEYS[self.s.binds[i].key].name);
+                        keycap(ui, &self.s.binds[i].key.name());
                         ui.label(langs::name(&self.s.binds[i].lang).unwrap_or("?"));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if let Some(m) = m {
@@ -1748,7 +1743,7 @@ mod tests {
 
     #[test]
     fn the_undo_key_is_not_given_to_a_language() {
-        let s = Settings { binds: vec![Bind { key: 0, lang: "en".into() }], undo_key: Some(1), ..settings::get() };
-        assert_eq!(free_key(&s), Some(2));
+        let s = Settings { binds: vec![Bind { key: Hotkey::first(0).unwrap(), lang: "en".into() }], undo_key: Hotkey::first(1), ..settings::get() };
+        assert_eq!(s.free_key(), Hotkey::first(2));
     }
 }

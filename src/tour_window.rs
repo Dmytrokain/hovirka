@@ -7,7 +7,7 @@ use eframe::egui::{self, Align, Color32, FontId, Frame, Layout, Margin, PointerB
 
 use crate::cloud::{Service, Target};
 use crate::demo::{Demo, Look, Options, Stage, View};
-use crate::keys::HOTKEYS;
+use crate::keys::Hotkey;
 use crate::settings::NEWS;
 use crate::settings_window::{ACCENT, Mode, Window, accent_button, bold, browse, card, colors, field, keycap, line, open, row, segments, switch, switch_row};
 use crate::{langs, words};
@@ -162,7 +162,7 @@ impl Show {
             (self.by_key, self.by_mouse) = (false, false);
             return;
         }
-        let real = w.s.binds.first().and_then(|b| egui_key(HOTKEYS[b.key].name));
+        let real = w.s.binds.first().and_then(|b| egui_key(&b.key.name()));
         // Elsewhere, Space and Enter belong to what has the focus.
         let free = ui.memory(|m| m.focused()).is_none_or(|f| f == on_key);
         for e in ui.input(|i| i.events.clone()) {
@@ -189,7 +189,7 @@ impl Show {
         let height = if news { 290.0 } else { 300.0 };
         let (all, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         let now = Self::now(ui);
-        let key_name = w.s.binds.first().map_or(HOTKEYS[0].name, |b| HOTKEYS[b.key].name);
+        let key_name = &w.s.binds.first().map(|b| b.key).or(Hotkey::first(0)).map_or(String::new(), |k| k.name());
         let under = Rect::from_min_max(pos2(all.left(), all.bottom() - 64.0), pos2(all.right(), all.bottom() - 20.0));
         let keyed = !news && self.step < 2;
 
@@ -197,7 +197,7 @@ impl Show {
         let mut key = None;
         let mut chips = Vec::new();
         if keyed {
-            let name = ui.painter().layout_no_wrap(key_name.into(), FontId::new(15.0, bold()), PAPER);
+            let name = ui.painter().layout_no_wrap(key_name.clone(), FontId::new(15.0, bold()), PAPER);
             let width = (name.size().x + 32.0).max(120.0);
             // The key, then the hint in 190 points.
             let left = all.center().x - (width + 8.0 + 198.0) / 2.0;
@@ -281,7 +281,7 @@ impl Show {
     fn tour(&mut self, w: &mut Window, ui: &mut Ui) {
         let step = self.step;
         let c = colors(ui);
-        let key = w.s.binds.first().map_or(HOTKEYS[0].name, |b| HOTKEYS[b.key].name);
+        let key = w.s.binds.first().map(|b| b.key).or(Hotkey::first(0)).map_or(String::new(), |k| k.name());
         let subtitle = match step {
             0 => format!("Hold {key} in any app and talk. Your words are typed at the cursor when you let go."),
             1 => "Tap the key twice and talk without holding it. One more press finishes.".into(),
@@ -344,7 +344,7 @@ impl Show {
         let (Some(b), Some(model)) = (w.s.binds.first().cloned(), w.wanted().first().copied()) else { return };
         card(ui, |ui| {
             row(ui, |ui| {
-                keycap(ui, HOTKEYS[b.key].name);
+                keycap(ui, &b.key.name());
                 ui.label(langs::name(&b.lang).unwrap_or("?"));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if let Some(m) = model {
@@ -636,7 +636,7 @@ mod tests {
     /// The language with the longest name, a long name for the app, and the key with the longest name.
     fn long() -> Settings {
         let lang = langs::all().into_iter().max_by_key(|l| l.1.len()).unwrap().0;
-        let key = (0..HOTKEYS.len()).max_by_key(|&k| HOTKEYS[k].name.len()).unwrap();
+        let key = Hotkey { with: 15, code: Hotkey::named("Numpad 0").unwrap().code };
         Settings { binds: vec![Bind { key, lang: lang.into() }], name: "Найдовше-імʼя-яке-можна-придумати".repeat(4), ..settings::get() }
     }
 
@@ -664,7 +664,7 @@ mod tests {
 
     #[test]
     fn the_key_is_held_by_space_and_by_itself() {
-        let s = Settings { binds: vec![Bind { key: 0, lang: "en".into() }], ..settings::get() };
+        let s = Settings { binds: vec![Bind { key: Hotkey::first(0).unwrap(), lang: "en".into() }], ..settings::get() };
         let mut d = window(Mode::Tour, s);
         d.draw(0.0, vec![]);
         for held in [egui::Key::Space, egui::Key::ControlRight] {

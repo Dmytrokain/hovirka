@@ -5,7 +5,7 @@ use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
 use crate::audio::{self, Resampler};
-use crate::keys::Bind;
+use crate::keys::{Bind, Hotkey};
 use crate::recog::{self, Job, Outcome};
 use crate::settings::Settings;
 use crate::text::{self, Typed};
@@ -83,7 +83,7 @@ fn prepare(lang: &str, live: bool) -> Result<(), String> {
         println!("downloading {}", model.name);
         models::download(model, |_| {})?;
     }
-    settings::use_for_now(Settings { binds: vec![Bind { key: 0, lang: lang.into() }], live, ..settings::get() });
+    settings::use_for_now(Settings { binds: vec![Bind { key: Hotkey::first(0).unwrap(), lang: lang.into() }], live, ..settings::get() });
     Ok(())
 }
 

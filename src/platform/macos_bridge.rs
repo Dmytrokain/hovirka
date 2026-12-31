@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use super::{Access, Need};
 use crate::cloud::{Service, Target};
 use crate::demo::{Demo, Options, Stage};
-use crate::keys::{Bind, HOTKEYS};
+use crate::keys::{Bind, Hotkey};
 use crate::langs::{self, Model};
 use crate::settings::{self, NEWS, Settings};
 use crate::text::ask;
@@ -224,8 +224,8 @@ pub extern "C" fn tad_state() -> *mut c_char {
             };
             format!(
                 "{{\"index\":{i},\"key\":{},\"keyName\":{},\"lang\":{},\"langName\":{},\"status\":\"{st}\",\"progress\":{progress:.3},\"error\":{},\"mb\":{}}}",
-                b.key,
-                js(HOTKEYS[b.key].name),
+                place(b.key),
+                js(&b.key.name()),
                 js(&b.lang),
                 js(langs::name(&b.lang).unwrap_or("?")),
                 js(&error),
@@ -235,7 +235,7 @@ pub extern "C" fn tad_state() -> *mut c_char {
         .collect();
     let all_ready = s.binds.len() == wanted.len() && wanted.iter().all(|m| m.is_some_and(|m| models::find(m).is_some()));
     let used: Vec<&Model> = wanted.iter().flatten().copied().collect();
-    let hotkeys: Vec<String> = HOTKEYS.iter().map(|h| js(h.name)).collect();
+    let hotkeys: Vec<String> = Hotkey::firsts().map(|h| js(&h.name())).collect();
     let more = state_of_new(&s);
     let keys = KEY.lock().unwrap();
     let key = &keys[s.service as usize];
@@ -255,7 +255,7 @@ pub extern "C" fn tad_state() -> *mut c_char {
         s.hands_free,
         s.commands,
         s.fillers,
-        s.undo_key.map_or(-1, |k| k as i64),
+        s.undo_key.map_or(-1, place),
         js(&s.snippets.join("\n")),
         js(&s.rules.join("\n")),
         s.cloud,
@@ -331,12 +331,17 @@ fn change(f: impl FnOnce(&mut Settings)) {
     }
 }
 
+/// Its place among the keys offered, or -1.
+fn place(key: Hotkey) -> i64 {
+    Hotkey::firsts().position(|h| h == key).map_or(-1, |i| i as i64)
+}
+
 /// One key can't mean two languages: they swap.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_key(index: i32, key: i32) {
-    let (index, key) = (index as usize, key as usize);
+    let (index, Some(key)) = (index as usize, usize::try_from(key).ok().and_then(Hotkey::first)) else { return };
     change(|s| {
-        if index >= s.binds.len() || key >= HOTKEYS.len() || s.undo_key == Some(key) {
+        if index >= s.binds.len() || s.undo_key == Some(key) {
             return;
         }
         let old = s.binds[index].key;
@@ -350,7 +355,7 @@ pub extern "C" fn tad_set_key(index: i32, key: i32) {
 pub extern "C" fn tad_add_language(code: *const c_char) {
     let code = arg(code);
     change(|s| {
-        let free = (0..HOTKEYS.len()).find(|&k| s.undo_key != Some(k) && s.binds.iter().all(|b| b.key != k));
+        let free = s.free_key();
         if let (Some(key), Some(_), false) = (free, langs::name(&code), s.binds.iter().any(|b| b.lang == code)) {
             s.binds.push(Bind { key, lang: code });
         }
@@ -541,7 +546,7 @@ pub extern "C" fn tad_news_seen() {
 /// -1 for none. A key that dictates can't be it.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_undo_key(key: i32) {
-    let key = usize::try_from(key).ok().filter(|&k| k < HOTKEYS.len());
+    let key = usize::try_from(key).ok().and_then(Hotkey::first);
     change(|s| {
         if key.is_none_or(|k| s.binds.iter().all(|b| b.key != k)) {
             s.undo_key = key;

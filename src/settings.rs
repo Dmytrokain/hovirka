@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use crate::cloud::Service;
-use crate::keys::{Bind, HOTKEYS};
+use crate::keys::{Bind, Hotkey};
+use crate::look::Look;
 use crate::{langs, platform, words};
 
 /// What a settings file without a value for it means, and the start for new users.
@@ -28,6 +29,8 @@ const DEFAULT: Settings = Settings {
     name: String::new(),
     heard: Vec::new(),
     seen: String::new(),
+    styles: Vec::new(),
+    look: Look::FIRST,
 };
 
 /// The latest version with something to show in "What's new".
@@ -44,8 +47,8 @@ pub struct Settings {
     pub words: Vec<String>,
     /// Two quick taps on a hotkey dictate until the next press.
     pub hands_free: bool,
-    /// The place in `HOTKEYS` of the key that takes back the last text.
-    pub undo_key: Option<usize>,
+    /// Takes back the last text.
+    pub undo_key: Option<Hotkey>,
     /// Leave out sounds of hesitation.
     pub fillers: bool,
     /// Follow spoken commands such as "new line".
@@ -67,9 +70,58 @@ pub struct Settings {
     pub heard: Vec<String>,
     /// The version whose news were shown last.
     pub seen: String,
+    /// The user's own ways of rewriting, as "for customers = Politely and short": see `text::ask`.
+    pub styles: Vec<String>,
+    pub look: Look,
+}
+
+/// What a hotkey is for: a language, by its place in `binds`, or taking back the last text.
+#[allow(dead_code)] // until the windows use it
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Slot {
+    Lang(usize),
+    Undo,
 }
 
 impl Settings {
+    /// The first of the usual keys that nothing uses yet.
+    pub fn free_key(&self) -> Option<Hotkey> {
+        Hotkey::firsts().find(|k| self.undo_key != Some(*k) && self.binds.iter().all(|b| b.key != *k))
+    }
+
+    #[allow(dead_code)]
+    pub fn hotkey(&self, slot: Slot) -> Option<Hotkey> {
+        match slot {
+            Slot::Lang(i) => self.binds.get(i).map(|b| b.key),
+            Slot::Undo => self.undo_key,
+        }
+    }
+
+    /// Who else uses this hotkey.
+    #[allow(dead_code)]
+    pub fn user_of(&self, key: Hotkey, except: Slot) -> Option<Slot> {
+        (0..self.binds.len()).map(Slot::Lang).chain([Slot::Undo]).find(|s| *s != except && self.hotkey(*s) == Some(key))
+    }
+
+    /// Gives the hotkey to this one. Whoever had it gets the old one, so that no key means two things.
+    #[allow(dead_code)]
+    pub fn give(&mut self, slot: Slot, key: Hotkey) {
+        let (old, other) = (self.hotkey(slot), self.user_of(key, slot));
+        for (slot, key) in [(Some(slot), Some(key)), (other, old)] {
+            match (slot, key) {
+                (Some(Slot::Lang(i)), Some(k)) if i < self.binds.len() => self.binds[i].key = k,
+                // A language can't be without a key; there was none to swap with only for undoing.
+                (Some(Slot::Lang(i)), None) if i < self.binds.len() => {
+                    if let Some(k) = self.free_key() {
+                        self.binds[i].key = k;
+                    }
+                }
+                (Some(Slot::Undo), k) => self.undo_key = k,
+                _ => {}
+            }
+        }
+    }
+
     /// Whether this version has news the user hasn't seen.
     pub fn has_news(&self, version: &str) -> bool {
         let number = |v: &str| v.split('.').map(|n| n.parse().unwrap_or(0)).take(2).collect::<Vec<u32>>();
@@ -83,7 +135,7 @@ static CURRENT: Mutex<Settings> = Mutex::new(DEFAULT);
 fn first() -> Settings {
     let mut codes = vec!["en"];
     codes.extend(platform::locale().and_then(|l| langs::from_locale(&l)).filter(|l| *l != "en"));
-    let binds = codes.iter().enumerate().map(|(key, lang)| Bind { key, lang: lang.to_string() }).collect();
+    let binds = codes.iter().enumerate().filter_map(|(n, lang)| Some(Bind { key: Hotkey::first(n)?, lang: lang.to_string() })).collect();
     Settings { binds, ..DEFAULT }
 }
 
@@ -126,15 +178,16 @@ fn one_line(s: &str) -> String {
 fn format(s: &Settings) -> String {
     let mut out = String::new();
     for b in &s.binds {
-        out += &format!("hold={}|{}\n", HOTKEYS[b.key].name, b.lang);
+        out += &format!("hold={}|{}\n", b.key.name(), b.lang);
     }
     out += &format!("microphone={}\nlive_text={}\n", s.mic.as_deref().unwrap_or(""), s.live as u8);
     out += &format!("hands_free={}\nfillers={}\ncommands={}\ncloud={}\n", s.hands_free as u8, s.fillers as u8, s.commands as u8, s.cloud as u8);
     out += &format!("service={}\nserver={}\nmodel={}\nname={}\nseen={}\n", s.service.id(), one_line(&s.server), one_line(&s.model), one_line(&s.name), s.seen);
     if let Some(k) = s.undo_key {
-        out += &format!("undo_key={}\n", HOTKEYS[k].name);
+        out += &format!("undo_key={}\n", k.name());
     }
-    for (name, list) in [("word", &s.words), ("snippet", &s.snippets), ("rule", &s.rules), ("heard", &s.heard)] {
+    out += &s.look.save();
+    for (name, list) in [("word", &s.words), ("snippet", &s.snippets), ("rule", &s.rules), ("heard", &s.heard), ("style", &s.styles)] {
         for e in list {
             out += &format!("{name}={e}\n");
         }
@@ -208,8 +261,13 @@ fn parse(text: &str) -> Settings {
                 s.heard.push(value.into());
                 continue;
             }
+            "style" => {
+                s.styles.extend(words::lines(value));
+                continue;
+            }
+            name if s.look.read(name, value) => continue,
             "undo_key" => {
-                s.undo_key = HOTKEYS.iter().position(|h| h.name == value);
+                s.undo_key = Hotkey::named(value);
                 continue;
             }
             "hold" => value.split_once('|'),
@@ -219,7 +277,7 @@ fn parse(text: &str) -> Settings {
             _ => None,
         };
         let Some((key, lang)) = bind else { continue };
-        if let (Some(key), Some(_)) = (HOTKEYS.iter().position(|h| h.name == key), langs::name(lang)) {
+        if let (Some(key), Some(_)) = (Hotkey::named(key), langs::name(lang)) {
             if s.binds.iter().all(|b| b.key != key) {
                 s.binds.push(Bind { key, lang: lang.to_string() });
             }
@@ -233,7 +291,7 @@ mod tests {
     use super::*;
 
     fn bind(key: usize, lang: &str) -> Bind {
-        Bind { key, lang: lang.into() }
+        Bind { key: Hotkey::first(key).unwrap(), lang: lang.into() }
     }
 
     #[test]
@@ -241,11 +299,29 @@ mod tests {
         for s in [
             Settings { binds: vec![bind(0, "en"), bind(1, "no-Bokmål"), bind(5, "zh-Hant")], ..DEFAULT },
             Settings { mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false, words: vec!["GitHub".into(), "a = b=c".into()], ..DEFAULT },
-            Settings { hands_free: true, undo_key: Some(3), fillers: true, commands: true, snippets: vec![r"sig = A,\nB".into()], rules: vec!["telegram = no-period".into()], cloud: true, ..DEFAULT },
+            Settings { hands_free: true, undo_key: Hotkey::named("Space").map(|k| Hotkey { with: 3, ..k }), fillers: true, commands: true, snippets: vec![r"sig = A,\nB".into()], rules: vec!["telegram = no-period".into()], cloud: true, ..DEFAULT },
             Settings { service: Service::Server, server: "http://localhost:11434/v1".into(), model: "llama3.2".into(), name: "Джарвіс".into(), heard: vec!["en=Jarvis".into()], seen: "1.1".into(), ..DEFAULT },
+            Settings { styles: vec!["для клієнтів = Ввічливо, a = b.".into()], ..DEFAULT },
         ] {
             assert_eq!(parse(&format(&s)), s);
         }
+    }
+
+    #[test]
+    fn no_key_means_two_things() {
+        let key = |n| Hotkey::first(n).unwrap();
+        let mut s = Settings { binds: vec![bind(0, "en"), bind(1, "uk")], undo_key: None, ..DEFAULT };
+        s.give(Slot::Lang(0), key(5));
+        assert_eq!(s.binds, [bind(5, "en"), bind(1, "uk")]);
+        assert_eq!(s.user_of(key(1), Slot::Lang(0)), Some(Slot::Lang(1)));
+        s.give(Slot::Lang(0), key(1));
+        assert_eq!(s.binds, [bind(1, "en"), bind(5, "uk")]);
+        // The undo key had nothing to give in return.
+        s.give(Slot::Undo, key(1));
+        assert_eq!((s.binds.clone(), s.undo_key), (vec![bind(0, "en"), bind(5, "uk")], Some(key(1))));
+        s.give(Slot::Undo, key(5));
+        assert_eq!((s.binds.clone(), s.undo_key), (vec![bind(0, "en"), bind(1, "uk")], Some(key(5))));
+        assert_eq!(s.user_of(key(5), Slot::Undo), None);
     }
 
     #[test]
@@ -257,7 +333,7 @@ mod tests {
 
     #[test]
     fn leaves_out_nonsense_and_keys_used_twice() {
-        let k = HOTKEYS[0].name;
+        let k = Hotkey::first(0).unwrap().name();
         assert_eq!(parse(&format!("junk\nhold=Nope|en\nhold={k}|xx\nhold={k}|de\nhold={k}|fr\n")).binds, [bind(0, "de")]);
     }
 

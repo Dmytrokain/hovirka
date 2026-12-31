@@ -48,11 +48,18 @@ pub struct Frame {
     pub w: usize,
     pub h: usize,
     pub pixels: Vec<u8>,
-    /// How far the gradient reaches below the contents.
-    pub margin: usize,
+    /// How far the background reaches beyond the contents: left, above, right and below.
+    pub edges: [usize; 4],
     /// Of the corners, for systems that have to cut the shape out.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub radius: f32,
+}
+
+/// Where the picture's top left corner goes, for one of `look::PLACES`. `area` is the usable part of the screen: left,
+/// top, width and height.
+pub fn position(_place: usize, area: [i32; 4], f: &Frame, scale: f32) -> (i32, i32) {
+    let [x, y, w, h] = area;
+    (x + (w - f.w as i32) / 2, y + h - (GAP * scale).round() as i32 - (f.h - f.edges[3]) as i32)
 }
 
 pub trait Screen {
@@ -237,7 +244,7 @@ const WAVE_HALF: f32 = 120.0;
 /// The size of the language and the key beside the wave, against the text.
 const TAG: f32 = 0.68;
 /// From the wave to the bottom edge of the screen, or of the part that the taskbar leaves free.
-pub const GAP: f32 = 36.0;
+const GAP: f32 = 36.0;
 /// How far the gradient reaches beyond the contents: at the sides, above, and below.
 const SOFT: [f32; 3] = [170.0, 110.0, GAP];
 /// How dense the cloud is in its middle, and how far out (from 0 to 1) it stays that dense.
@@ -558,7 +565,7 @@ impl Label {
         if o < 1.0 {
             px.iter_mut().for_each(|p| *p = (*p as f32 * o) as u8);
         }
-        Frame { w, h, pixels: px, margin: below as usize, radius: 20.0 * s }
+        Frame { w, h, pixels: px, edges: [side, above, side, below].map(|v| v as usize), radius: 20.0 * s }
     }
 }
 

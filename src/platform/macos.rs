@@ -30,7 +30,7 @@ use crate::settings::{self, NEWS};
 
 #[path = "macos_bridge.rs"]
 mod bridge;
-use crate::label::{Frame, GAP, Mask, Place, Screen};
+use crate::label::{Frame, Mask, Place, Screen, position};
 pub use single::quit_running;
 
 /// Marks our own simulated key presses, so the event tap ignores them.
@@ -372,7 +372,10 @@ impl Ui {
         let Some(screen) = NSScreen::mainScreen(mtm) else { return };
         let area = screen.visibleFrame();
         let (w, h) = (f.w as f64 / scale, f.h as f64 / scale);
-        let at = NSPoint::new(area.origin.x + (area.size.width - w) / 2.0, area.origin.y + GAP as f64 - f.margin as f64 / scale);
+        // In pixels from the top left; macOS counts from the bottom.
+        let whole = [0, 0, (area.size.width * scale) as i32, (area.size.height * scale) as i32];
+        let (x, y) = position(settings::get().look.place, whole, f, scale as f32);
+        let at = NSPoint::new(area.origin.x + x as f64 / scale, area.origin.y + area.size.height - y as f64 / scale - h);
         let Some(layer) = self.panel.contentView().and_then(|v| v.layer()) else { return };
         let Some(image) = image(f) else { return };
         // Without this, macOS would fade from each picture to the next.

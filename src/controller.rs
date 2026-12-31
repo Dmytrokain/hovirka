@@ -15,7 +15,6 @@ use crate::audio::{self, Cmd};
 use crate::cloud::Target;
 use crate::keys::{self, Action, Keys};
 #[cfg(not(target_os = "macos"))]
-use crate::keys::HOTKEYS;
 use crate::recog::{self, Job, Outcome};
 use crate::label::{self, Mood};
 use crate::text::{self, Typed};
@@ -256,7 +255,7 @@ pub fn last_text() -> String {
 /// The languages and their hotkeys, for the menu.
 #[cfg(not(target_os = "macos"))]
 pub fn summary() -> Vec<String> {
-    let lines: Vec<_> = settings::get().binds.iter().map(|b| format!("{}: hold {}", langs::name(&b.lang).unwrap_or("?"), HOTKEYS[b.key].name)).collect();
+    let lines: Vec<_> = settings::get().binds.iter().map(|b| format!("{}: hold {}", langs::name(&b.lang).unwrap_or("?"), b.key.name())).collect();
     if lines.is_empty() { vec!["No languages chosen".into()] } else { lines }
 }
 
@@ -400,13 +399,13 @@ fn tag(lang: &str) -> String {
 /// The key held for this language, as short as it can be said.
 fn key_tag(lang: &str) -> String {
     let Some(b) = settings::get().binds.into_iter().find(|b| b.lang == lang) else { return String::new() };
-    let name = crate::keys::HOTKEYS[b.key].name;
+    let name = b.key.name();
     let short = if cfg!(target_os = "macos") {
         [("Option", "⌥"), ("Command", "⌘"), ("Control", "⌃")].iter().find(|(n, _)| name.contains(n)).map(|(_, k)| *k)
     } else {
         [("Alt", "Alt"), ("Ctrl", "Ctrl"), ("Menu", "Menu")].iter().find(|(n, _)| name.contains(n)).map(|(_, k)| *k)
     };
-    short.unwrap_or(name).into()
+    short.map_or(name, String::from)
 }
 
 /// The label on screen, and when to change it.
@@ -584,8 +583,9 @@ fn release_if_missed(since: Instant) {
     drop(keys); // `key_event` below locks them again
     let Some(key) = held else { return };
     // The system may not know the state of a hidden key.
-    let down = if key.modifier { platform::is_down(key.code) } else { None };
+    let Some(code) = key.code else { return };
+    let down = if key.passes() { platform::is_down(code) } else { None };
     if !down.unwrap_or(since.elapsed() < MAX_HOLD) {
-        key_event(key.code, false);
+        key_event(code, false);
     }
 }

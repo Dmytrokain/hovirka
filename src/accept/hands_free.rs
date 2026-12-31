@@ -1,16 +1,20 @@
 use std::time::{Duration, Instant};
 
-use crate::keys::{Action, Bind, HOTKEYS, Keys};
+use crate::keys::{Action, Bind, Hotkey, Keys};
 
 const OTHER: u32 = 0xFFFF;
 
+fn first() -> u32 {
+    Hotkey::first(0).unwrap().code.unwrap()
+}
+
 /// Presses (true) and releases of the first hotkey, at these milliseconds.
 fn play(k: &mut Keys, t0: Instant, events: &[(bool, u64)]) -> Vec<Action> {
-    events.iter().map(|&(down, ms)| k.event_at(HOTKEYS[0].code, down, t0 + Duration::from_millis(ms)).0).collect()
+    events.iter().map(|&(down, ms)| k.event_at(first(), down, t0 + Duration::from_millis(ms)).0).collect()
 }
 
 fn keys(on: bool) -> Keys {
-    let mut k = Keys::new(vec![Bind { key: 0, lang: "uk".into() }]);
+    let mut k = Keys::new(vec![Bind { key: Hotkey::alone(first()), lang: "uk".into() }]);
     k.hands_free = on;
     k
 }
@@ -68,10 +72,11 @@ fn only_when_switched_on() {
 #[test]
 fn undo_key() {
     let (mut k, t) = (keys(false), Instant::now());
-    let f9 = HOTKEYS.iter().position(|h| h.name == "F9").unwrap();
+    let f9 = Hotkey::named("F9").unwrap();
     k.undo_key = Some(f9);
-    assert_eq!(k.event_at(HOTKEYS[f9].code, true, t), (Action::Undo, true));
-    assert_eq!(k.event_at(HOTKEYS[f9].code, true, t).0, Action::None); // auto-repeat must not delete more
-    assert_eq!(k.event_at(HOTKEYS[f9].code, false, t), (Action::None, true));
-    assert_eq!(k.event_at(HOTKEYS[f9].code, true, t).0, Action::Undo);
+    let f9 = f9.code.unwrap();
+    assert_eq!(k.event_at(f9, true, t), (Action::Undo, true));
+    assert_eq!(k.event_at(f9, true, t).0, Action::None); // auto-repeat must not delete more
+    assert_eq!(k.event_at(f9, false, t), (Action::None, true));
+    assert_eq!(k.event_at(f9, true, t).0, Action::Undo);
 }

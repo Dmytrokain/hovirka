@@ -13,6 +13,7 @@ mod keys;
 mod label;
 mod langs;
 mod learn;
+mod look;
 mod models;
 mod platform;
 mod recog;

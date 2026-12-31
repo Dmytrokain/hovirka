@@ -310,6 +310,106 @@
         {"text": "«Що нового» показує приклади", "manual": true},
         {"text": "Тур відкривається після навчання", "manual": true}
       ]
+    },
+    {
+      "id": "chords",
+      "title": "Клавіші натисканням",
+      "wave": 8,
+      "agent": "builder",
+      "files": [
+        "src/keys.rs",
+        "src/controller.rs",
+        "src/platform/mod.rs",
+        "src/platform/windows/*",
+        "src/platform/linux/*",
+        "src/platform/macos.rs"
+      ],
+      "criteria": [
+        {"text": "Комбінацію тримають", "test": "accept::hotkeys::a_combination_is_held"},
+        {"text": "Лише саме ця комбінація", "test": "accept::hotkeys::only_exactly_that_combination"},
+        {"text": "Самі модифікатори: Ctrl + Win", "test": "accept::hotkeys::modifiers_alone_make_a_combination"},
+        {"text": "Одна клавіша переростає в комбінацію", "test": "accept::hotkeys::one_hotkey_may_grow_into_another"},
+        {"text": "Два дотики комбінацією", "test": "accept::hotkeys::two_taps_work_with_a_combination"},
+        {"text": "Скасування комбінацією", "test": "accept::hotkeys::undo_by_a_combination"},
+        {"text": "Записує натиснуте", "test": "accept::hotkeys::records_what_is_pressed"},
+        {"text": "Каже, які клавіші не можна", "test": "accept::hotkeys::says_which_keys_cannot_be_used"},
+        {"text": "Каже, що варто знати про клавішу", "test": "accept::hotkeys::says_what_to_know_about_a_key"},
+        {"text": "Утримання й дотики як раніше", "test": "accept::hands_free::two_taps_start_and_one_ends"},
+        {"text": "Після комбінації текст друкується без ярликів", "manual": true}
+      ]
+    },
+    {
+      "id": "look",
+      "title": "Вигляд напису й теми",
+      "wave": 8,
+      "agent": "builder",
+      "files": [
+        "src/look.rs",
+        "src/label.rs"
+      ],
+      "criteria": [
+        {"text": "Читабельний колір лишається, яким вибрали", "test": "accept::look::a_readable_color_stays_as_chosen"},
+        {"text": "Жоден колір не робить слова нечитабельними", "test": "accept::look::no_color_makes_the_words_unreadable"},
+        {"text": "Підправлений колір того ж відтінку", "test": "accept::look::a_corrected_color_keeps_its_hue"},
+        {"text": "Стоїть там, де поставили", "test": "accept::look::stands_where_it_was_put"},
+        {"text": "Колір переходить на наступний рядок", "test": "accept::marks::a_mark_goes_on_in_the_next_line"},
+        {"text": "Теми й місця гарні на екрані", "manual": true}
+      ]
+    },
+    {
+      "id": "styles",
+      "title": "Власні стилі",
+      "wave": 8,
+      "agent": "builder",
+      "files": [
+        "src/text.rs",
+        "src/text/ask.rs",
+        "src/cloud.rs"
+      ],
+      "criteria": [
+        {"text": "Стиль за назвою", "test": "accept::styles::a_style_is_asked_for_by_its_name"},
+        {"text": "Стиль усередині прохання", "test": "accept::styles::also_within_a_request"},
+        {"text": "Назва може бути як прохання", "test": "accept::styles::a_style_may_be_named_like_a_request"},
+        {"text": "Розмова нічого не надсилає", "test": "accept::styles::talking_is_no_request"},
+        {"text": "Недописаний стиль нічого не робить", "test": "accept::styles::an_unfinished_style_does_nothing"},
+        {"text": "Стиль блакитний на екрані", "test": "accept::styles::a_style_is_blue"},
+        {"text": "Розмова про Говірку нічого не надсилає", "test": "accept::ask::talking_about_the_app_asks_nothing"}
+      ]
+    },
+    {
+      "id": "pages",
+      "title": "Налаштування з вкладками",
+      "wave": 9,
+      "agent": "builder",
+      "files": [
+        "src/settings_window.rs",
+        "src/pages.rs",
+        "src/cli.rs",
+        "src/controller.rs",
+        "src/tour_window.rs",
+        "src/main.rs"
+      ],
+      "criteria": [
+        {"text": "Записує натиснуте", "test": "accept::hotkeys::records_what_is_pressed"},
+        {"text": "Жоден колір не робить слова нечитабельними", "test": "accept::look::no_color_makes_the_words_unreadable"},
+        {"text": "Клавіша натисканням у вікні", "manual": true},
+        {"text": "Вигляд міняється відразу", "manual": true},
+        {"text": "«Try it» переписує приклад", "manual": true}
+      ]
+    },
+    {
+      "id": "macpages",
+      "title": "macOS: кастомізація",
+      "wave": 9,
+      "agent": "builder",
+      "files": [
+        "src/platform/macos_ui/*",
+        "src/platform/macos_bridge.rs"
+      ],
+      "criteria": [
+        {"text": "Нічого не зламано", "test": "accept::hotkeys::records_what_is_pressed"},
+        {"text": "Збирається й працює на Mac", "manual": true}
+      ]
     }
   ]
 }

@@ -19,7 +19,7 @@ use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, GrabMode, ModMask, W
 use x11rb::rust_connection::RustConnection;
 
 use super::{APP, single};
-use crate::keys::HOTKEYS;
+use crate::keys::{KEYS, Hotkey};
 use crate::{controller, settings};
 pub use single::quit_running;
 pub use typing::{backspace, type_text};
@@ -106,10 +106,11 @@ pub fn focus() -> Option<u64> {
 pub fn hotkeys_changed() {
     let Some((conn, root)) = X.get() else { return };
     let s = settings::get();
-    for (i, h) in HOTKEYS.iter().enumerate().filter(|(_, h)| !h.modifier) {
-        _ = conn.ungrab_key(h.code as u8, *root, ModMask::ANY).map(|c| c.ignore_error());
-        if s.binds.iter().any(|b| b.key == i) || s.undo_key == Some(i) {
-            _ = conn.grab_key(false, *root, ModMask::ANY, h.code as u8, GrabMode::ASYNC, GrabMode::ASYNC).map(|c| c.ignore_error());
+    for k in KEYS.iter().filter(|k| k.modifier == 0) {
+        let h = Hotkey::alone(k.code);
+        _ = conn.ungrab_key(k.code as u8, *root, ModMask::ANY).map(|c| c.ignore_error());
+        if s.binds.iter().any(|b| b.key == h) || s.undo_key == Some(h) {
+            _ = conn.grab_key(false, *root, ModMask::ANY, k.code as u8, GrabMode::ASYNC, GrabMode::ASYNC).map(|c| c.ignore_error());
         }
     }
     _ = conn.flush();
