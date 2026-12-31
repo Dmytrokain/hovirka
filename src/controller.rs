@@ -18,18 +18,17 @@ use std::time::{Duration, Instant};
 
 use flow::{Card, Effect, Flow, Rank};
 pub use shown::{key_tag, tag};
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
 pub use typing::last_text;
 #[cfg(target_os = "linux")]
 pub use typing::type_last_again;
 #[cfg(not(target_os = "linux"))]
-#[cfg_attr(target_os = "macos", allow(unused_imports))] // for the panel of macOS
 pub use typing::recent;
 use typing::{type_text, undo, rewrite};
 pub use windows::*;
 
 use crate::audio::{self, Cmd};
-use crate::keys::{self, Action, Keys};
+use crate::keys::{Action, Keys};
 use crate::recog::{self, Job, Outcome};
 use crate::label;
 use crate::presence::{self, Counts};
@@ -208,7 +207,7 @@ fn send(msg: Msg) {
 /// The languages and their hotkeys, for the menu.
 #[cfg(not(target_os = "macos"))]
 pub fn summary() -> Vec<String> {
-    let line = |b: &keys::Bind| fill("{language}: hold {key}", &[("language", langs::name(&b.lang).map_or("?", |n| tr(n))), ("key", &b.key.shown())]);
+    let line = |b: &crate::keys::Bind| fill("{language}: hold {key}", &[("language", langs::name(&b.lang).map_or("?", |n| tr(n))), ("key", &b.key.shown())]);
     let lines: Vec<_> = settings::get().binds.iter().map(line).collect();
     if lines.is_empty() { vec![tr("No languages chosen").into()] } else { lines }
 }
