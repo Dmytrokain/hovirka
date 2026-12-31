@@ -281,6 +281,7 @@ pub(super) fn find(text: &str, lang: &str, own: &[String]) -> Option<Found> {
 }
 
 /// The text before the request, and the request without the name. See `find`.
+#[allow(dead_code)]
 pub fn split<'a>(text: &'a str, lang: &str, own: &[String]) -> Option<(&'a str, &'a str)> {
     let f = find(text, lang, own)?;
     Some((&text[..f.said], &text[f.request]))
