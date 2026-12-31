@@ -4,6 +4,7 @@
 //! `label` draws the words on screen;
 //! `audio` has the microphone; `recog` recognizes speech and types the text.
 
+use std::ops::Range;
 use std::process::Child;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -367,6 +368,8 @@ struct Label {
     /// The language being heard, and since when.
     listening: Option<(String, Instant)>,
     live: String,
+    /// The parts of `live` that will be followed, not typed.
+    marks: Vec<Range<usize>>,
     visible: bool,
     show_after: Duration,
     hide_at: Option<Instant>,
@@ -411,7 +414,9 @@ impl Label {
             if self.live.is_empty() {
                 self.show(Mood::Listening, &format!("Listening · {}", langs::name(lang).unwrap_or("?")));
             } else {
-                self.show(Mood::Live, &self.live.clone());
+                self.visible = true;
+                self.hide_at = None;
+                label::show_live(&self.live, self.marks.clone());
             }
         }
     }
@@ -486,6 +491,10 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 }
             }
             Ok(Msg::Outcome(Outcome::Live(t))) => {
+                // Here, once for each new text: the keys mustn't wait for it. Without a language, it isn't shown.
+                if let Some((lang, _)) = &label.listening {
+                    label.marks = text::commands_in(&t, lang, &settings::get());
+                }
                 label.live = t;
                 if label.visible {
                     label.show_listening();
