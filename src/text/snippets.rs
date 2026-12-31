@@ -4,14 +4,22 @@ use crate::words;
 
 /// An entry's phrase and its text, with real line breaks. None if it isn't one yet.
 #[allow(dead_code)] // until the windows use it
-pub fn pair(_entry: &str) -> Option<(String, String)> {
-    todo!()
+pub fn pair(entry: &str) -> Option<(String, String)> {
+    let (phrase, full) = entry.split_once('=')?;
+    // Trimmed before the breaks are real, so that one at either end stays.
+    let (phrase, full) = (phrase.trim(), full.trim().replace(r"\n", "\n"));
+    (!phrase.is_empty() && !full.is_empty()).then(|| (phrase.to_string(), full))
 }
 
 /// The entry for a phrase and a text as the user typed them. None if they can't be one.
 #[allow(dead_code)]
-pub fn entry(_phrase: &str, _text: &str) -> Option<String> {
-    todo!()
+pub fn entry(phrase: &str, text: &str) -> Option<String> {
+    let phrase = phrase.trim();
+    // A text box on Windows can end lines with "\r\n" or a lone "\r".
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = text.trim().replace('\n', r"\n");
+    // The first "=" ends the phrase, and an entry is one line of the settings.
+    (!phrase.is_empty() && !phrase.contains(['=', '\n', '\r']) && !text.is_empty()).then(|| format!("{phrase} = {text}"))
 }
 
 /// The model's marks around a phrase, which don't count.
@@ -20,12 +28,7 @@ fn bare(s: &str) -> &str {
 }
 
 pub fn expand(text: &str, entries: &[String]) -> String {
-    let list: Vec<(&str, String)> = entries
-        .iter()
-        .filter_map(|e| e.split_once('='))
-        .map(|(phrase, full)| (phrase.trim(), full.trim().replace(r"\n", "\n")))
-        .filter(|(phrase, full)| !phrase.is_empty() && !full.is_empty())
-        .collect();
+    let list: Vec<(String, String)> = entries.iter().filter_map(|e| pair(e)).collect();
     let said = bare(text).to_lowercase();
     if let Some((_, full)) = list.iter().rev().find(|(phrase, _)| !said.is_empty() && bare(phrase).to_lowercase() == said) {
         return full.clone();
