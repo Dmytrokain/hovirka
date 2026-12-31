@@ -31,8 +31,17 @@ static LEVEL: AtomicU32 = AtomicU32::new(0);
 
 /// How loud the voice is right now, 0 to 1, for the label.
 pub fn level() -> f32 {
-    let rms = f32::from_bits(LEVEL.load(Relaxed));
+    loudness(f32::from_bits(LEVEL.load(Relaxed)))
+}
+
+/// The same scale, 0 to 1, from the root mean square.
+pub fn loudness(rms: f32) -> f32 {
     ((20.0 * rms.max(1e-6).log10() + 52.0) / 36.0).clamp(0.0, 1.0)
+}
+
+/// The size of the sound waves (root mean square).
+pub fn rms(x: &[f32]) -> f32 {
+    (x.iter().map(|s| s * s).sum::<f32>() / x.len().max(1) as f32).sqrt()
 }
 
 /// From the size of the sound waves (root mean square).
@@ -119,47 +128,55 @@ pub fn microphones() -> Vec<(String, String)> {
     devices.filter_map(|d| Some((d.id().ok()?.to_string(), d.description().ok()?.name().to_string()))).collect()
 }
 
-/// The chosen microphone, or the Windows default if it isn't connected.
-fn microphone() -> Option<cpal::Device> {
+/// The microphone with this id, or the system's if there is none or it isn't connected.
+pub fn microphone(id: Option<&str>) -> Result<cpal::Device, String> {
     let host = cpal::default_host();
-    let chosen = settings::get().mic.and_then(|id| host.device_by_id(&id.parse().ok()?));
-    chosen.or_else(|| host.default_input_device())
+    let chosen = id.and_then(|id| host.device_by_id(&id.parse().ok()?));
+    chosen.or_else(|| host.default_input_device()).ok_or_else(|| tr("none found").to_string())
 }
 
-/// Opens the microphone; sends `Job::Begin`, then audio as it arrives.
+/// Starts listening: `heard` gets the sound, one channel, -1 to 1. The microphone is open while the stream lives.
+pub fn listen(dev: &cpal::Device, cfg: &cpal::SupportedStreamConfig, heard: impl FnMut(&[f32]) + Send + 'static) -> Result<cpal::Stream, String> {
+    match cfg.sample_format() {
+        SampleFormat::F32 => build::<f32>(dev, cfg, heard),
+        SampleFormat::I16 => build::<i16>(dev, cfg, heard),
+        SampleFormat::I32 => build::<i32>(dev, cfg, heard),
+        f => Err(fill("unsupported sample format {format}", &[("format", &f.to_string())])),
+    }
+    .and_then(|s| s.play().map(|_| s).map_err(|e| e.to_string()))
+}
+
+/// Opens the chosen microphone; sends `Job::Begin`, then audio as it arrives.
 pub fn open(jobs: Sender<Job>, lang: String) -> Result<cpal::Stream, String> {
-    let dev = microphone().ok_or_else(|| tr("none found").to_string())?;
+    let dev = microphone(settings::get().mic.as_deref())?;
     let cfg = dev.default_input_config().map_err(|e| e.to_string())?;
     _ = jobs.send(Job::Begin(lang));
     set_level(0.0);
     QUIET_MS.store(0, Relaxed);
-    let s = match cfg.sample_format() {
-        SampleFormat::F32 => build::<f32>(&dev, &cfg, jobs.clone()),
-        SampleFormat::I16 => build::<i16>(&dev, &cfg, jobs.clone()),
-        SampleFormat::I32 => build::<i32>(&dev, &cfg, jobs.clone()),
-        f => Err(fill("unsupported sample format {format}", &[("format", &f.to_string())])),
-    }
-    .and_then(|s| s.play().map(|_| s).map_err(|e| e.to_string()));
+    let mut rs = Resampler::new(cfg.sample_rate());
+    let mut silence = Silence::new(cfg.sample_rate());
+    let audio = jobs.clone();
+    let s = listen(&dev, &cfg, move |mono| {
+        set_level(rms(mono));
+        QUIET_MS.store(silence.push(mono), Relaxed);
+        _ = audio.send(Job::Audio(rs.push(mono)));
+    });
     if s.is_err() {
         _ = jobs.send(Job::Abort);
     }
     s
 }
 
-fn build<T: SizedSample>(dev: &cpal::Device, cfg: &cpal::SupportedStreamConfig, jobs: Sender<Job>) -> Result<cpal::Stream, String>
+fn build<T: SizedSample>(dev: &cpal::Device, cfg: &cpal::SupportedStreamConfig, mut heard: impl FnMut(&[f32]) + Send + 'static) -> Result<cpal::Stream, String>
 where
     f32: FromSample<T>,
 {
     let ch = cfg.channels().max(1) as usize;
-    let mut rs = Resampler::new(cfg.sample_rate());
-    let mut silence = Silence::new(cfg.sample_rate());
     dev.build_input_stream(
         cfg.config(),
         move |data: &[T], _: &_| {
             let mono: Vec<f32> = data.chunks_exact(ch).map(|f| f.iter().map(|&s| f32::from_sample(s)).sum::<f32>() / ch as f32).collect();
-            set_level((mono.iter().map(|s| s * s).sum::<f32>() / mono.len().max(1) as f32).sqrt());
-            QUIET_MS.store(silence.push(&mono), Relaxed);
-            _ = jobs.send(Job::Audio(rs.push(&mono)));
+            heard(&mono);
         },
         |e| eprintln!("audio stream: {e}"),
         None,
