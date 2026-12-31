@@ -2,7 +2,14 @@ Hovirka
 Copyright 2026 Dmytrokain
 https://github.com/Dmytrokain/hovirka
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+Hovirka is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License, version 3, as published by the Free
+Software Foundation (see LICENSE). It is distributed in the hope that it will
+be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+Its source code is at the address above. Versions before 1.1 were released
+under the Apache License, Version 2.0, and stay under it.
 
 Speech recognition is done by tinyasr, by dkaraush
 (https://github.com/dkaraush/tinyasr), licensed under the Apache License,

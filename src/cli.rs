@@ -5,16 +5,19 @@ use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
 use crate::audio::{self, Resampler};
-use crate::keys::Bind;
+use crate::keys::{Bind, Hotkey};
 use crate::recog::{self, Job, Outcome};
 use crate::settings::Settings;
-use crate::{langs, models, platform, settings, settings_window};
+use crate::text::{self, Typed};
+use crate::{cloud, langs, models, platform, settings, settings_window};
 
 pub fn run(args: &[String]) -> Result<(), String> {
     match args[0].as_str() {
-        "--settings" => settings_window::run(settings_window::Mode::Settings),
+        "--settings" => settings_window::run_settings(args.get(1).map_or("", |a| a.as_str())),
         "--setup" => settings_window::run(settings_window::Mode::Setup),
         "--panel" => settings_window::run(settings_window::Mode::Panel),
+        "--tour" => settings_window::run(settings_window::Mode::Tour),
+        "--news" => settings_window::run(settings_window::Mode::News),
         "--languages" => {
             langs::all().iter().for_each(|(code, name)| println!("{code}\t{name}"));
             Ok(())
@@ -31,6 +34,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             platform::type_text(&args[1]);
             Ok(())
         }
+        "--rewrite" if args.len() == 3 => rewrite(&args[1], &args[2]),
         "--mic-test" => mic_test(),
         #[cfg(not(target_os = "macos"))]
         "--label" => {
@@ -38,8 +42,38 @@ pub fn run(args: &[String]) -> Result<(), String> {
             crate::label::demo(args.get(1).map_or("Оскільки на день можна було здобути лише вісімнадцять медалей, низка країн не змогла піднятися на п'єдестал. Але кожна з них усе одно привезла додому щось важливе, і про це варто розповісти окремо, бо такі історії запам'ятовуються надовше за цифри.", |t| t));
             Ok(())
         }
-        _ => Err("usage: --settings | --setup | --panel | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --type TEXT | --mic-test | --label [TEXT] | --quit".into()),
+        _ => Err("usage: --settings [TAB] | --setup | --panel | --tour | --news | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --rewrite LANGUAGE TEXT | --type TEXT | --mic-test | --label [TEXT] | --quit".into()),
     }
+}
+
+/// What would be typed.
+fn finished(t: &str, lang: &str) -> String {
+    match text::finish(t, lang, None, &settings::get()) {
+        Typed::Text(t) => t,
+        Typed::Undo => "(takes back the last text)".into(),
+        Typed::Ask { said, request, .. } => format!("{said}\n(asks to rewrite it: {request})"),
+    }
+}
+
+/// What would be typed if `said` were dictated with rewriting switched on, and how long the service took.
+fn rewrite(lang: &str, said: &str) -> Result<(), String> {
+    let s = Settings { cloud: true, ..settings::get() };
+    match text::finish(said, lang, None, &s) {
+        Typed::Text(t) => println!("{t}\n(nothing is asked, so nothing is sent)"),
+        Typed::Undo => println!("(takes back the last text)"),
+        Typed::Ask { said, request, original } => {
+            let t0 = Instant::now();
+            let to = cloud::Target::of(&s);
+            match cloud::ask(&to, &said, &request) {
+                Ok(a) => println!("[{:.2} s] {}", t0.elapsed().as_secs_f32(), text::last(&a, None, &s)),
+                Err(e) => {
+                    println!("{original}");
+                    return Err(format!("not rewritten after {:.2} s: {e}", t0.elapsed().as_secs_f32()));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Chooses only this language for now, and downloads its model if needed.
@@ -49,7 +83,7 @@ fn prepare(lang: &str, live: bool) -> Result<(), String> {
         println!("downloading {}", model.name);
         models::download(model, |_| {})?;
     }
-    settings::use_for_now(Settings { binds: vec![Bind { key: 0, lang: lang.into() }], live, ..settings::get() });
+    settings::use_for_now(Settings { binds: vec![Bind { key: Hotkey::first(0).unwrap(), lang: lang.into() }], live, ..settings::get() });
     Ok(())
 }
 
@@ -67,7 +101,7 @@ fn files(lang: &str, paths: &[String]) -> Result<(), String> {
         drop(tx);
         let t0 = Instant::now(); // includes loading the model
         recog::run(rx, |o| match o {
-            Outcome::Text(t, _) => println!("[{:.1} s of audio in {:.2} s] {t}", x.len() as f32 / rate as f32, t0.elapsed().as_secs_f32()),
+            Outcome::Text(t, l) => println!("[{:.1} s of audio in {:.2} s] {}", x.len() as f32 / rate as f32, t0.elapsed().as_secs_f32(), finished(&t, &l)),
             Outcome::Problem(e) => println!("problem: {e}"),
             Outcome::Live(_) | Outcome::Cancelled => {}
         });
@@ -96,7 +130,7 @@ fn live(lang: &str, path: &str) -> Result<(), String> {
     });
     recog::run(rx, |o| match o {
         Outcome::Live(t) => println!("{:5.2} s  {t}", t0.elapsed().as_secs_f32()),
-        Outcome::Text(t, _) => println!("final, {} ms after the end: {t}", ended.get().map_or(0, |e| e.elapsed().as_millis())),
+        Outcome::Text(t, l) => println!("final, {} ms after the end: {}", ended.get().map_or(0, |e| e.elapsed().as_millis()), finished(&t, &l)),
         Outcome::Problem(e) => println!("problem: {e}"),
         Outcome::Cancelled => {}
     });

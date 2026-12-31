@@ -1,7 +1,8 @@
-//! Linux with X11: XInput 2 for the keys, XTEST for typing, a plain X window for the label, and a StatusNotifierItem
-//! tray icon. On Wayland this only reaches programs that run through XWayland.
+//! Linux with X11: XInput 2 for the keys and the mouse's buttons, XTEST for typing, a plain X window for the label,
+//! and a StatusNotifierItem tray icon. On Wayland this only reaches programs that run through XWayland.
 
 mod label;
+mod record;
 mod tray;
 mod typing;
 mod update;
@@ -12,16 +13,18 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use x11rb::connection::Connection;
+use x11rb::properties::WmClass;
 use x11rb::protocol::Event;
 use x11rb::protocol::xinput::{self, ConnectionExt as _, Device, EventMask, XIEventMask};
-use x11rb::protocol::xproto::{ConnectionExt as _, GrabMode, ModMask};
+use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, GrabMode, ModMask, Window};
 use x11rb::rust_connection::RustConnection;
 
 use super::{APP, single};
-use crate::keys::HOTKEYS;
+use crate::keys::{ALT, CTRL, KEYS, META, SHIFT};
 use crate::{controller, settings};
 pub use single::quit_running;
-pub use typing::type_text;
+pub use record::{record, recording_elsewhere};
+pub use typing::{backspace, type_text};
 
 /// The connection that watches the keys.
 static X: OnceLock<(RustConnection, u32)> = OnceLock::new();
@@ -51,13 +54,14 @@ fn watch(first_run: bool) -> Any<()> {
     let conn = &X.get().unwrap().0;
     conn.xinput_xi_query_version(2, 2)?.reply()?;
     // Raw events come wherever the focus is, and don't take the keys away from anyone.
-    let mask = XIEventMask::RAW_KEY_PRESS | XIEventMask::RAW_KEY_RELEASE;
+    let mask = XIEventMask::RAW_KEY_PRESS | XIEventMask::RAW_KEY_RELEASE | XIEventMask::RAW_BUTTON_PRESS;
     conn.xinput_xi_select_events(root, &[EventMask { deviceid: Device::ALL_MASTER.into(), mask: vec![mask] }])?.check()?;
 
     controller::start();
     hotkeys_changed();
     tray::start();
     std::thread::spawn(update::watch);
+    controller::show_news(first_run);
     if first_run {
         controller::open_setup();
     }
@@ -65,6 +69,11 @@ fn watch(first_run: bool) -> Any<()> {
         let (e, down) = match conn.wait_for_event()? {
             Event::XinputRawKeyPress(e) => (e, true),
             Event::XinputRawKeyRelease(e) => (e, false),
+            // Buttons 4 to 7 are the wheel.
+            Event::XinputRawButtonPress(e) if !(4..=7).contains(&e.detail) => {
+                controller::clicked();
+                continue;
+            }
             _ => continue,
         };
         if !TYPING.load(Relaxed) {
@@ -74,17 +83,52 @@ fn watch(first_run: bool) -> Any<()> {
     }
 }
 
-/// Grabs the hotkeys that other programs shouldn't get. Raw events keep reporting them to us.
+/// The window in front, as the window manager says.
+fn active_window() -> Option<(&'static RustConnection, Window)> {
+    let (conn, root) = X.get()?;
+    let property = conn.intern_atom(false, b"_NET_ACTIVE_WINDOW").ok()?.reply().ok()?.atom;
+    let value = conn.get_property(false, *root, property, AtomEnum::WINDOW, 0, 1).ok()?.reply().ok()?;
+    let window = value.value32()?.next().filter(|&w| w != x11rb::NONE)?;
+    Some((conn, window))
+}
+
+/// The class of the window in front, such as "firefox" or "TelegramDesktop".
+pub fn active_app() -> Option<String> {
+    let (conn, window) = active_window()?;
+    let class = WmClass::get(conn, window).ok()?.reply().ok()??;
+    let name = String::from_utf8_lossy(class.class()).into_owned();
+    (!name.is_empty()).then_some(name)
+}
+
+pub fn focus() -> Option<u64> {
+    active_window().map(|(_, w)| w as u64)
+}
+
+/// Grabs the hotkeys that other programs shouldn't get; a combination's key only with its modifiers. Raw events keep reporting them to us.
 pub fn hotkeys_changed() {
     let Some((conn, root)) = X.get() else { return };
-    let chosen = settings::get().binds;
-    for (i, h) in HOTKEYS.iter().enumerate().filter(|(_, h)| !h.modifier) {
-        _ = conn.ungrab_key(h.code as u8, *root, ModMask::ANY).map(|c| c.ignore_error());
-        if chosen.iter().any(|b| b.key == i) {
-            _ = conn.grab_key(false, *root, ModMask::ANY, h.code as u8, GrabMode::ASYNC, GrabMode::ASYNC).map(|c| c.ignore_error());
+    let s = settings::get();
+    for k in KEYS.iter().filter(|k| k.modifier == 0) {
+        _ = conn.ungrab_key(k.code as u8, *root, ModMask::ANY).map(|c| c.ignore_error());
+        for h in s.binds.iter().map(|b| b.key).chain(s.undo_key).filter(|h| h.code == Some(k.code)) {
+            for mods in grab_masks(h.with) {
+                _ = conn.grab_key(false, *root, mods, k.code as u8, GrabMode::ASYNC, GrabMode::ASYNC).map(|c| c.ignore_error());
+            }
         }
     }
     _ = conn.flush();
+}
+
+/// What to grab a key with: any modifiers for a key alone. A combination's, also with Caps Lock and Num Lock on, as
+/// X11 counts them as modifiers.
+fn grab_masks(with: u8) -> Vec<ModMask> {
+    if with == 0 {
+        return vec![ModMask::ANY];
+    }
+    let kinds = [(CTRL, ModMask::CONTROL), (ALT, ModMask::M1), (SHIFT, ModMask::SHIFT), (META, ModMask::M4)];
+    let mask = kinds.iter().filter(|k| with & k.0 != 0).fold(0, |all, k| all | u16::from(k.1));
+    let locks = [0, u16::from(ModMask::LOCK), u16::from(ModMask::M2), u16::from(ModMask::LOCK) | u16::from(ModMask::M2)];
+    locks.iter().map(|l| ModMask::from(mask | l)).collect()
 }
 
 pub fn hotkey_pressed() {}

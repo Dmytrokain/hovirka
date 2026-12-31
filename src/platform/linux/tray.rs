@@ -4,8 +4,9 @@ use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
 use ksni::{Icon, MenuItem};
 
-use super::{APP, single, typing};
+use super::{APP, single};
 use crate::controller;
+use crate::settings::NEWS;
 
 struct Tray;
 
@@ -42,12 +43,14 @@ impl ksni::Tray for Tray {
     fn menu(&self) -> Vec<MenuItem<Tray>> {
         let mut m: Vec<_> = controller::summary().iter().map(|l| item(l, false, || {})).collect();
         m.push(MenuItem::Separator);
+        m.push(item(&format!("What’s new in {NEWS}"), true, || controller::open_help("--news")));
+        m.push(item("Take the tour", true, || controller::open_help("--tour")));
         m.push(item("Settings…", true, controller::open_settings));
         // Always on: the menu isn't rebuilt when there is a first text.
         m.push(item("Type last text again", true, || {
             std::thread::spawn(|| {
                 std::thread::sleep(std::time::Duration::from_millis(300)); // until the focus is back
-                typing::type_text(&controller::last_text());
+                controller::type_last_again();
             });
         }));
         m.push(item("Quit", true, || single::exit()));

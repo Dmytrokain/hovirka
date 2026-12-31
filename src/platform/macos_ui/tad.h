@@ -7,15 +7,55 @@ char *tad_languages(void);
 char *tad_microphones(void);
 void tad_free(char *text);
 
-void tad_set_key(int32_t index, int32_t key);
 void tad_add_language(const char *code);
 void tad_remove_language(int32_t index);
 void tad_set_mic(const char *id);
 void tad_set_live(bool on);
 void tad_set_words(const char *text);
+void tad_set_snippets(const char *text);
+void tad_set_rules(const char *text);
+void tad_set_hands_free(bool on);
+void tad_set_commands(bool on);
+void tad_set_fillers(bool on);
+void tad_set_cloud(bool on);
+// Services are 0 Claude, 1 GPT, 2 the user's own server.
+void tad_set_service(int32_t service);
+void tad_read_key(void);
+void tad_save_key(int32_t service, const char *key);
+void tad_remove_key(int32_t service);
+void tad_set_server(const char *address);
+void tad_set_model(const char *model);
+void tad_test(const char *key);
+void tad_set_name(const char *name);
+void tad_say_name(const char *lang);
+bool tad_add_snippet(const char *phrase, const char *text);
+void tad_news_seen(void);
 bool tad_set_autostart(bool on);
 void tad_set_paused(bool on);
 void tad_retry(int32_t index);
 void tad_delete_unused(void);
 void tad_ask_permission(int32_t need);
 void tad_quit(void);
+
+// Choosing a hotkey. A slot is a language's place, or -1 for undoing.
+void tad_record(int32_t slot);
+void tad_record_stop(void);
+void tad_swap_keys(void);
+void tad_reset_key(int32_t slot);
+
+// The user's own styles, "name = how" in each line.
+void tad_set_styles(const char *text);
+char *tad_style_error(const char *name, const char *how);
+void tad_try_style(const char *name, const char *how);
+
+// The look. Names and values are those of the settings file.
+char *tad_looks(void);
+void tad_set_look(const char *name, const char *value);
+void tad_reset_look(void);
+
+// The stage of the tour (window 0) and of "What's new" (window 1).
+void tad_stage_open(int32_t window, int32_t group, bool still, bool fresh);
+void tad_stage_play(int32_t window, int32_t demo);
+void tad_stage_press(int32_t window);
+void tad_stage_release(int32_t window);
+char *tad_stage_view(int32_t window, const char *say, const char *types);

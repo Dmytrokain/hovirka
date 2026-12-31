@@ -11,7 +11,7 @@ Offline, private and free. 94 languages, with punctuation.</p>
 <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Dmytrokain/hovirka?label=download&color=0a84ff" alt="Latest release"></a>
 <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555" alt="Windows, macOS and Linux">
 <img src="https://img.shields.io/badge/works-offline-30d158" alt="Works offline">
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-555" alt="Apache 2.0"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-555" alt="GPL-3.0"></a>
 </p>
 
 <p align="center"><a href="README.uk.md">Українською</a> · <a href="#install">Install</a> · <a href="#how-it-compares">Compare</a> · <a href="#how-it-works">How it works</a></p>
@@ -31,7 +31,7 @@ The text is ready **0.05 to 0.3 s** after you let go of the key. It is recognize
 <td width="33%" valign="top">
 
 ### 🔒 Private
-Your voice **never leaves the computer**. No account, no cloud, and it works on a plane too.
+Your voice **never leaves the computer**. No account, no cloud unless you ask for it, and it works on a plane too.
 
 </td>
 <td width="33%" valign="top">
@@ -57,7 +57,7 @@ One small program in Rust, with no browser or Python inside. A **native menu bar
 <td valign="top">
 
 ### 💸 Free, no limits
-No subscription, no words-per-week cap. Open source under **Apache 2.0**.
+No subscription, no words-per-week cap. Open source under **GPL-3.0**.
 
 </td>
 </tr>
@@ -85,7 +85,7 @@ These are the word error rates [published by tinyasr's author](https://github.co
 <details>
 <summary><b>When something else suits you better</b></summary>
 
-- You want your words **rewritten**: filler words removed, or an email made out of loose thoughts. This app types what you said. Some cloud services do that.
+- You want **every** text rewritten, without asking or paying for an API key. This app types what you said, and [rewrites it only on request](#rewriting-with-ai). Some cloud services always do.
 - You **mix languages** in one sentence. Here each dictation is in one language.
 - You need the **highest accuracy at any price**, for example to transcribe noisy recordings. Large models on a graphics card or in the cloud may do better.
 
@@ -112,16 +112,18 @@ On first start you choose your languages. Each one is downloaded once, 30 to 40 
 
 **Hold** the key of a language, **speak**, **release**. That's all.
 
-| | First key | Second key | Others to choose from |
-|---|---|---|---|
-| **macOS** | Right Option ⌥ | Right Command ⌘ | Right Control, F1–F12 |
-| **Windows, Linux** | Right Ctrl | Right Alt | Menu, Insert, Scroll Lock, F1–F12 |
+| | First key | Second key |
+|---|---|---|
+| **macOS** | Right Option ⌥ | Right Command ⌘ |
+| **Windows, Linux** | Right Ctrl | Right Alt |
+
+**To choose another**, click a key in the settings, under **Languages**, and press the one you want, or several together, such as Ctrl + Alt + Space. The app says if a key can't be used, or if another language has it.
 
 <p align="center"><img src="docs/label.png" width="640" alt="Two lines of dictated text on a soft navy cloud, with a cyan wave and the language and key beside it"></p>
 
-- **While you speak** the words show at the bottom of the screen. The newest line is the larger one, and its last word stays dim while it may still change. The wave moves with your voice, so you can see the microphone hears you. What gets typed is a second, more accurate pass.
+- **While you speak** the words show at the bottom of the screen. The newest line is the larger one, and its last word stays dim while it may still change. What the app will follow instead of typing, such as "new line", is in another color. The wave moves with your voice, so you can see the microphone hears you. What gets typed is a second, more accurate pass.
 - **Pressing another key** while holding cancels, so shortcuts and AltGr characters keep working.
-- **The menu bar or tray icon** has the languages, the last text, a switch to pause, and the settings.
+- **The menu bar or tray icon** has the languages, the last text, a switch to pause, the settings, and a **tour** that plays every feature and lets you try it.
 
 <table>
 <tr>
@@ -130,16 +132,72 @@ On first start you choose your languages. Each one is downloaded once, 30 to 40 
 </tr>
 </table>
 
+### More ways to dictate
+
+All of these are off until you switch them on in the settings, under **Dictation**; the undo key is under **Languages**:
+
+| | What it does |
+|---|---|
+| **Hands-free** | Tap a language's key twice quickly, then speak without holding it. Press it once more to finish. Another key cancels, and a forgotten recording stops after 10 minutes. |
+| **Spoken commands** | Say "new line" or "new paragraph" with a short pause around it, or only "undo that". In Ukrainian, English, Russian, Polish, German, Spanish and French. |
+| **Leave out "um"** | Sounds of hesitation aren't typed, in the same seven languages. |
+| **Undo key** | Deletes the last dictation, then the one before it. Only while that's safe: if you have typed, clicked or changed windows since, it does nothing. |
+
 ### Your own words
 
-In the settings, under **Your words**, list names and terms the app gets wrong, one per line:
+In the settings, under **Words**, list names and terms the app gets wrong, one per line:
 
 | You write | What it does |
 |---|---|
 | `Mahayana` | The app listens for this word, and always spells it your way. |
 | `гітхаб = GitHub` | Whenever it hears the left side, it types the right side. Also good for abbreviations. |
 
-Listening for a word is a hint, not a guarantee. If it still comes out wrong, see what the app types instead, and put that on the left of an `=`. Other forms of a word, such as plurals or Ukrainian cases, need lines of their own. The app listens for about 60 words, the last ones in the list first; the spelling works for all of them.
+Listening for a word is a hint, not a guarantee. If it still comes out wrong, see what the app types instead, and put that on the left of an `=`. Other forms of a word, such as plurals or Ukrainian cases, need lines of their own. On Windows you can also correct the last text in the tray panel: it offers to remember the word, and its Ukrainian cases. The app listens for about 60 words, the last ones in the list first; the spelling works for all of them.
+
+### Snippets and app rules
+
+In the same place, one per line:
+
+| | You write | What it does |
+|---|---|---|
+| **Snippets** | `my signature = Best regards,\nOlena` | Say the phrase, and the longer text is typed. `\n` starts a new line. |
+| **App rules** | `telegram = no-period, lowercase` | How to type in one program: `no-period` leaves out the last full stop, `lowercase` the first capital, and `no-breaks` puts spaces instead of line breaks. |
+
+A program goes by the name of its `.exe` on Windows, its app name on macOS, and its window class on Linux, such as `TelegramDesktop`.
+
+### Rewriting with AI
+
+Off until you switch it on in the settings, under **AI**, and choose who rewrites:
+
+| | What it needs | Where the text goes |
+|---|---|---|
+| **Claude** | Your API key from [platform.claude.com](https://platform.claude.com) | Anthropic |
+| **GPT** | Your API key from [platform.openai.com](https://platform.openai.com) | OpenAI |
+| **Other server** | The address and the model of a server that understands OpenAI's format, such as [Ollama](https://ollama.com). A key only if it asks for one | That server. With one on your own computer, the text stays there |
+
+Then end a dictation with a request:
+
+| You say | What is typed, for example |
+|---|---|
+| "The report will be late. **Hovirka, make it friendlier.**" | Just a heads-up: the report will take a little longer! |
+| «Звіт буде завтра. **Говірка, переклади англійською.**» | The report will be ready tomorrow. |
+
+- You can ask for a tone, a shorter text, corrections or a translation, in the same seven languages as the spoken commands.
+- **Your own styles.** Give a way of writing a name, such as "for customers", and describe it: "Politely and short. Keep names and dates." Then say "Hovirka, for customers". **Try it** shows what the service makes of an example. A name works in the language you wrote it in.
+- **You can call the app something else**, such as Jarvis: write it under **Its name**, and say it once in each of your languages, so that the app learns how it's heard. Choose a name that doesn't come up in ordinary talk. "Hovirka" keeps working.
+- **Only that dictation's text is sent**, and with Claude or GPT you pay them for it. The app looks for the request on your computer, and only at the end of what you say. Snippets are left out of what is sent.
+- The undo key brings back what you said; pressed again, it deletes that too.
+- If there is no answer, what you said is typed, and the app tells you why. If you switch windows meanwhile, nothing is typed there: the text is kept as the last text.
+- A server on the internet needs an `https://` address. Plain `http://` works only on your computer and in your own network.
+- The keys are kept by the system, a separate one for each service: in the Credential Manager, the Keychain, or on Linux the Secret Service, which needs `secret-tool` (the package `libsecret-tools` or `libsecret`). The key of your own server is only ever sent to the address you saved it for.
+
+### Make it yours
+
+In the settings, under **Look**, with a preview of every change:
+
+- **Theme**: Night, Ember, Forest, Paper or High contrast. It colors the words on screen, and the buttons in the app's windows.
+- **Words on screen**: the color, the size, one to three lines, a soft or a solid background, and one of six places. The wave, and the language and key beside it, can be left out.
+- **Windows**: light, dark or like the system.
 
 **It keeps itself up to date.** Once a day the app asks GitHub whether there is a new version of it: macOS and Windows ask before installing it, and on Linux you get a message with the address. Updates are signed, so the app installs only ones made here. Newer speech models come only with a new version of the app, which then downloads them and checks their SHA-256; a short note on screen tells you when that happened.
 
@@ -154,7 +212,7 @@ hold key ─► microphone ─► 16 kHz mono ─┬─► live pass ───�
 2. **Microphone.** It's opened only now and closed soon after release: 0.04 s later if you had already stopped speaking, up to 0.15 s later if not, so the last word isn't cut. Holds under 0.3 s count as an ordinary key press.
 3. **Resampling.** The sound is mixed to mono and converted to the 16 kHz that tinyasr needs, with a windowed-sinc filter.
 4. **Two passes while you speak.** tinyasr's streaming `Session` makes the live words, about every 0.3 s. Its `Transcription` makes the final text sentence by sentence, so only the end is left on release: within 0.16 s on a desktop PC, 0.5 s on a single core.
-5. **Typing.** Once no Ctrl, Alt or Shift is down, the text is typed as if on the keyboard. The clipboard isn't touched. Line breaks become spaces, so Enter can't send a half-finished message.
+5. **Typing.** Once no Ctrl, Alt or Shift is down, the text is typed as if on the keyboard. The clipboard isn't touched. The model's own line breaks become spaces, and those you ask for are typed as Shift+Enter, so Enter can't send a half-finished message.
 
 <details>
 <summary><b>Languages, and why there is no automatic detection</b></summary>
@@ -197,15 +255,24 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 
 | File | What it does |
 |---|---|
-| `src/controller.rs` | What happens when, the same on every system |
-| `src/keys.rs` | Hold-to-talk logic and the available hotkeys |
+| `src/controller.rs`, `src/controller/` | What happens when, the same on every system: typing and undoing, what the label shows, opening the windows |
+| `src/keys.rs` | Hold-to-talk and hands-free logic, and the available hotkeys |
 | `src/audio.rs` | Microphone and resampling |
-| `src/label.rs` | Drawing and animating the label, the same on every system |
+| `src/label.rs`, `src/label/` | Drawing and animating the label, the same on every system |
+| `src/look.rs` | The themes, and how the label looks |
 | `src/recog.rs` | Loading models, the live pass and the final pass |
 | `src/langs.rs`, `src/models.rs` | The list of languages; downloading, checking and updating models |
 | `src/words.rs` | Your own words: hints for the model, and their spelling |
-| `src/settings.rs`, `src/settings_window.rs` | The settings file, and its window on Windows and Linux |
-| `src/platform/` | Everything that differs between systems; `macos_ui/` is the SwiftUI part |
+| `src/text.rs`, `src/text/` | What happens to the text before it's typed: hesitation, spoken commands, snippets, app rules |
+| `src/undo.rs`, `src/learn.rs` | Taking back the last text; learning words from corrections |
+| `src/cloud.rs` | Rewriting with Claude, GPT or a server of your own: the only place that sends what you said |
+| `src/api_key.rs` | The API keys, and which address each may go to |
+| `src/hear.rs` | Learning how the name you gave the app is heard |
+| `src/demo.rs`, `src/tour_window.rs` | What the tour plays, the same on every system; its window on Windows and Linux |
+| `src/accept/` | Tests that say what version 1.1 must do |
+| `src/settings.rs` | The settings file |
+| `src/settings_window.rs`, `src/settings_window/` | The windows on Windows and Linux, a file for each tab |
+| `src/platform/` | Everything that differs between systems; `macos_ui/` is the SwiftUI part, and `macos_bridge.rs` what it asks of the app |
 | `src/cli.rs` | Checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
 
 Keys, microphone, recognition and the label each have their own thread, so none holds up another. The label is redrawn 60 times a second (30 on Linux), only while it is visible. On Windows and Linux the settings window is a separate process: it saves a file, and the running app notices.
@@ -245,9 +312,10 @@ Keys, microphone, recognition and the label each have their own thread, so none 
 
 ## Privacy
 
-- The microphone is open **only while you hold a key**, and audio is never saved.
+- The microphone is open **only while you dictate**, or for three seconds after you click "Say it" in the settings. Audio is never saved.
 - To notice the hotkeys the app sees key presses, but **doesn't store them**.
-- The only network access is to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of the app. Nothing about you or what you say is sent.
+- By itself the app only connects to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of the app. Nothing about you or what you say is sent there.
+- If you switch on [rewriting](#rewriting-with-ai), the **text** of a dictation that ends with a request goes to the service you chose: **Anthropic**, **OpenAI** or your own server. Your voice doesn't, and neither do your other dictations. How long it's kept: [Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), [OpenAI](https://developers.openai.com/api/docs/guides/your-data).
 
 ## If nothing is typed
 
@@ -269,7 +337,7 @@ For the app alone, `cargo run --release`. For a new version, change it in `Cargo
 
 ## License
 
-Copyright 2026 Dmytrokain. [Apache License 2.0](LICENSE), the same as tinyasr: you may use, change and share this app, also commercially, as long as you keep the license, the copyright notices and the [NOTICE](NOTICE) file, and say what you changed.
+Copyright 2026 Dmytrokain. [GNU General Public License 3.0](LICENSE): you may use, change and share this app, also commercially. If you share it, changed or as a part of another program, you have to share the source code under the same license, keep the copyright notices and the [NOTICE](NOTICE) file, and say what you changed. Versions before 1.1 were released under the Apache License 2.0 and stay under it.
 
 The speech recognition, both the engine and the models, is [tinyasr](https://github.com/dkaraush/tinyasr) by dkaraush, Apache License 2.0. Its models were trained mainly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) by ESPnet, CC BY 3.0. This app is an independent project, not made or endorsed by tinyasr's author.
 

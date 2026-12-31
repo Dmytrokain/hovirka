@@ -3,7 +3,7 @@ name = "hovirka"
 version = "1.0.2"
 edition = "2024"
 description = "Offline hold-to-talk dictation"
-license = "Apache-2.0"
+license = "GPL-3.0-only"
 publish = false
 
 [dependencies]
@@ -12,6 +12,7 @@ cpal = "0.18.2"
 cosmic-text = "0.19.0"
 eframe = { version = "0.38.1", default-features = false, features = ["clipboard", "default_fonts", "glow", "system_fonts"] }
 flate2 = "1.2.0"
+serde_json = "1"
 sha2 = "0.11.3"
 
 [target.'cfg(windows)'.dependencies]
@@ -19,6 +20,7 @@ windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Security",
+    "Win32_Security_Credentials",
     "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",

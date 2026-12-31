@@ -5,6 +5,7 @@ use std::sync::mpsc::{Receiver, RecvError};
 
 use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Options, Session, Transcription, Word};
 
+use crate::text::ask;
 use crate::{langs, models, settings, words};
 
 pub enum Job {
@@ -21,7 +22,7 @@ pub enum Job {
 pub enum Outcome {
     /// The words so far, while still speaking; they may change.
     Live(String),
-    /// The final text, and the code of its language.
+    /// The final text as recognized (see `text::finish`), and the code of its language.
     Text(String, String),
     Cancelled,
     Problem(String),
@@ -157,8 +158,17 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                 text.clear();
                 peak = 0.0;
                 let s = settings::get();
+                let names = if s.cloud { ask::own_names(&s, &lang) } else { Vec::new() };
+                let cloud = s.cloud;
                 own = s.words;
-                let hints = words::hints(&own);
+                let mut hints = words::hints(&own);
+                if cloud {
+                    // So that the app's name is heard when it's asked something. The user's words matter more, then the
+                    // name they gave it.
+                    hints.extend(names.iter().map(String::as_str));
+                    hints.extend(ask::names(&lang));
+                    hints.extend(s.styles.iter().filter_map(|e| Some(e.split_once('=')?.0.trim())).filter(|n| !n.is_empty()));
+                }
                 match models.get(&lang).and_then(|m| Ok((m, Transcription::new(m, &lang, DEFAULT_BEAM)?))) {
                     Ok((m, mut t)) => {
                         t.set_context_phrases(&hints, HINT_STRENGTH);
@@ -193,7 +203,7 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                         add(&mut text, ws);
                     }
                     done(if !text.is_empty() {
-                        Outcome::Text(words::fix(&finish(&text), &own), t.lang().to_string())
+                        Outcome::Text(finish(&text), t.lang().to_string())
                     } else if peak == 0.0 {
                         Outcome::Problem("Microphone is silent: check mute and privacy settings".into())
                     } else {
