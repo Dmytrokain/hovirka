@@ -53,6 +53,16 @@ fn ordinary_words_are_not_replaced() {
     assert!(slang::hints(&s, "en").contains(&"buy-in"));
 }
 
+/// What the model really wrote when these were read aloud.
+#[test]
+fn what_was_misheard_is_repaired() {
+    let s = with(|c, it| {
+        c.switch(it, true);
+        c.switch(set("uk-gaming"), true);
+    });
+    assert_eq!(typed(&s, "uk", "Після респавнну тімейти пішли у данш, зроби ребез."), "Після респавну тіммейти пішли у данж, зроби ребейз.");
+}
+
 /// Dictation stays as quick with every set on.
 #[test]
 fn all_sets_are_quick() {
