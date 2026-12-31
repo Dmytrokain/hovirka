@@ -16,6 +16,18 @@ enum SettingsTab: CaseIterable {
         case .help: return "Help"
         }
     }
+
+    /// As `features::Feature::tab` names it.
+    init?(name: String) {
+        switch name {
+        case "languages": self = .languages
+        case "dictation": self = .dictation
+        case "words": self = .words
+        case "ai": self = .ai
+        case "look": self = .look
+        default: return nil
+        }
+    }
 }
 
 /// The tab of the settings, which "What's new" and the tour can choose.
@@ -23,6 +35,8 @@ enum SettingsTab: CaseIterable {
 final class Tabs: ObservableObject {
     static let shared = Tabs()
     @Published var tab = SettingsTab.languages
+    // The set of slang that is opened on the Words tab.
+    @Published var slang: String?
 }
 
 struct TabBar: View {
@@ -35,6 +49,7 @@ struct TabBar: View {
                 let on = tabs.tab == t
                 Button {
                     tabs.tab = t
+                    tabs.slang = nil
                 } label: {
                     Text(t.title).fontWeight(on ? .semibold : .regular).foregroundStyle(on ? Color.primary : Color.secondary)
                         .padding(.bottom, 7)
