@@ -190,6 +190,11 @@ fn keys_are_named_in_ukrainian() {
         assert_eq!(key.shown(), k.name);
         tr::set(Ui::Ukrainian);
         let shown = key.shown();
+        // Written so on the keys themselves.
+        if k.name.starts_with("Page ") {
+            assert_eq!(shown, k.name);
+            continue;
+        }
         for english in ["Left", "Right", "Numpad", "Space", "Up", "Down", "key"] {
             assert!(!shown.split(' ').any(|w| w == english), "{shown}");
         }
