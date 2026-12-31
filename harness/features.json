@@ -383,7 +383,7 @@
       "agent": "builder",
       "files": [
         "src/settings_window.rs",
-        "src/pages.rs",
+        "src/settings_window/*",
         "src/cli.rs",
         "src/controller.rs",
         "src/tour_window.rs",

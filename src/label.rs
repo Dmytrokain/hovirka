@@ -9,7 +9,6 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::ops::Range;
 use std::sync::{Mutex, OnceLock};
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -56,11 +55,14 @@ pub struct Frame {
     /// Of the corners, for systems that have to cut the shape out.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub radius: f32,
+    /// Of `look::PLACES`, as chosen when the label appeared: the background was made for it.
+    pub place: usize,
 }
 
-/// Where the picture's top left corner goes, for one of `look::PLACES`. `area` is the usable part of the screen: left,
+/// Where the picture's top left corner goes. `area` is the usable part of the screen: left,
 /// top, width and height.
-pub fn position(place: usize, area: [i32; 4], f: &Frame, scale: f32) -> (i32, i32) {
+pub fn position(area: [i32; 4], f: &Frame, scale: f32) -> (i32, i32) {
+    let place = f.place;
     let [x, y, w, h] = area;
     let gap = (GAP * scale).round() as i32;
     let [left, above, right, below] = f.edges.map(|e| e as i32);
@@ -91,15 +93,6 @@ type Message = Option<(Mood, String, Vec<Range<usize>>)>;
 static LABEL: OnceLock<Sender<Message>> = OnceLock::new();
 /// What is shown at the two ends of the wave: the language, and the key that is held.
 static TAGS: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
-
-/// The place of the label that is on screen, as it was when it appeared. Its background was made for that place.
-static PLACE: AtomicUsize = AtomicUsize::new(Look::FIRST.place);
-
-/// For `position`, so that a change in the settings doesn't move a label that is already there.
-#[allow(dead_code)] // until the platforms use it
-pub fn shown_place() -> usize {
-    PLACE.load(Relaxed)
-}
 
 /// Sets what the next label shows beside the wave.
 pub fn tags(language: &str, key: &str) {
@@ -158,7 +151,6 @@ fn run<S: Screen>(mut screen: S, rx: Receiver<Message>) {
             screen.hide();
             continue;
         }
-        PLACE.store(label.look.place, Relaxed);
         screen.show(&label.draw());
         std::thread::sleep(Duration::from_secs(1).div_f32(S::FPS as f32).saturating_sub(now.elapsed()));
     }
@@ -739,7 +731,7 @@ impl Label {
         if o < 1.0 {
             px.iter_mut().for_each(|p| *p = (*p as f32 * o) as u8);
         }
-        Frame { w, h, pixels: px, edges: [e_left, above, e_right, below].map(|v| v as usize), radius: RADIUS * s }
+        Frame { w, h, pixels: px, edges: [e_left, above, e_right, below].map(|v| v as usize), radius: RADIUS * s, place: self.look.place }
     }
 }
 
@@ -916,7 +908,7 @@ mod tests {
                 }
                 let full = l.draw();
                 let area = [-100, 50, width as i32, 1200];
-                let (x, y) = position(place, area, &full, scale);
+                let (x, y) = position(area, &full, scale);
                 assert!(x >= area[0] && x + full.w as i32 <= area[0] + area[2], "{what}: {x} {}", full.w);
                 assert!(y >= area[1] && y + full.h as i32 <= area[1] + area[3], "{what}: {y} {}", full.h);
                 assert!(l.rows.values().all(|r| r.width <= l.width + 1.0), "{what}");

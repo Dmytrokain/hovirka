@@ -13,7 +13,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use super::win::w;
 use crate::platform::text::Text;
 use crate::label::{Frame, Mask, Place, Screen, position};
-use crate::settings;
 
 const EX_STYLE: u32 = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT;
 
@@ -100,7 +99,7 @@ impl Screen for Overlay {
 
     fn show(&mut self, f: &Frame) {
         let a = &self.area;
-        let (x, y) = position(settings::get().look.place, [a.left, a.top, a.right - a.left, a.bottom - a.top], f, self.scale);
+        let (x, y) = position([a.left, a.top, a.right - a.left, a.bottom - a.top], f, self.scale);
         let at = POINT { x, y };
         self.with_bitmap(f.w, f.h, |pixels| {
             pixels.copy_from_slice(&f.pixels);

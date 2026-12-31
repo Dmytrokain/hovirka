@@ -8,7 +8,6 @@ use x11rb::rust_connection::RustConnection;
 
 use super::Any;
 use crate::label::{Frame, Mask, Place, Screen, position};
-use crate::settings;
 use crate::platform::text::Text;
 
 pub struct Label {
@@ -89,7 +88,7 @@ impl Label {
             conn.unmap_window(o.win)?;
         }
         let (mx, my, mw, mh) = self.area;
-        let (x, y) = position(settings::get().look.place, [mx, my, mw, mh], f, self.scale);
+        let (x, y) = position([mx, my, mw, mh], f, self.scale);
         conn.configure_window(c.win, &ConfigureWindowAux::new().x(x).y(y).width(f.w as u32).height(f.h as u32).stack_mode(StackMode::ABOVE))?;
         if !self.use_glass {
             conn.shape_rectangles(shape::SO::SET, shape::SK::BOUNDING, ClipOrdering::UNSORTED, c.win, 0, 0, &rows(f))?;

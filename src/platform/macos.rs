@@ -415,7 +415,7 @@ impl Ui {
         let (w, h) = (f.w as f64 / scale, f.h as f64 / scale);
         // In pixels from the top left; macOS counts from the bottom.
         let whole = [0, 0, (area.size.width * scale) as i32, (area.size.height * scale) as i32];
-        let (x, y) = position(settings::get().look.place, whole, f, scale as f32);
+        let (x, y) = position(whole, f, scale as f32);
         let at = NSPoint::new(area.origin.x + x as f64 / scale, area.origin.y + area.size.height - y as f64 / scale - h);
         let Some(layer) = self.panel.contentView().and_then(|v| v.layer()) else { return };
         let Some(image) = image(f) else { return };
