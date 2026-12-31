@@ -191,9 +191,9 @@ impl Hotkey {
     }
 
     /// Its name for the user, in the language of the windows. `name` is for the settings file.
-    #[allow(dead_code)]
     pub fn shown(&self) -> String {
-        todo!()
+        let kinds = KINDS.iter().filter(|k| self.with & k.0 != 0).map(|k| k.1);
+        kinds.chain(self.code.and_then(key).map(|k| in_words(k.name))).collect::<Vec<_>>().join(" + ")
     }
 
     /// Whether only modifiers make it. They still reach other programs, so shortcuts and AltGr characters keep working.
@@ -201,6 +201,14 @@ impl Hotkey {
     pub fn passes(&self) -> bool {
         self.code.and_then(key).is_none_or(|k| k.modifier != 0)
     }
+}
+
+/// A key's name for the user. Only what says where a key is gets translated. The rest is as written on the key, and
+/// must stay so even where the tables have the same word with another meaning, such as "Help".
+fn in_words(name: &str) -> &str {
+    let side = ["Left ", "Right ", "Numpad "].iter().any(|p| name.starts_with(p)); // not translated
+    let word = ["Space", "Left", "Up", "Right", "Down", "Menu key", "Forward Delete"].contains(&name); // not translated
+    if side || word { tr(name) } else { name }
 }
 
 /// A chosen hotkey and the code of the language it dictates in.
@@ -529,7 +537,7 @@ impl Recorder {
 
 /// What is held, as it will be named: one key with its side, several without.
 fn shown(held: &[u32]) -> String {
-    let name = |c: &u32| key(*c).map_or("?", |k| k.name);
+    let name = |c: &u32| key(*c).map_or("?", |k| in_words(k.name));
     if let [one] = held {
         return name(one).into();
     }
@@ -554,18 +562,19 @@ pub fn judge(held: &[u32]) -> Result<Choice, String> {
         [one] => Hotkey::alone(*one),
         _ => Hotkey { with, code: rest.first().map(|k| k.code) },
     };
-    let text = hotkey.name();
+    // `text` to tell keys apart, `shown` for the messages.
+    let (text, shown) = (hotkey.name(), hotkey.shown());
     if let Some(k) = rest.first() {
         // Keys that type nothing, and so can be held by themselves.
         let function = k.name.strip_prefix('F').is_some_and(|n| n.parse::<u8>().is_ok());
         let free = function || ["Menu key", "Insert", "Help", "Scroll Lock", "Pause", "Caps Lock"].contains(&k.name); // not translated
         if with & !SHIFT == 0 && !free {
-            return Err(fill("You type with {key}. Add {ctrl}, {alt} or {meta} to it.", &[("key", &text), ("ctrl", ctrl), ("alt", alt), ("meta", meta)]));
+            return Err(fill("You type with {key}. Add {ctrl}, {alt} or {meta} to it.", &[("key", &shown), ("ctrl", ctrl), ("alt", alt), ("meta", meta)]));
         }
     } else if with == SHIFT {
         return Err(fill("Holding {shift} alone turns on a mode of the system. Add another key.", &[("shift", shift)]));
     } else if held.len() > 1 && with.count_ones() == 1 {
-        return Err(fill("One {key} key is enough. Hold just one, or add a different key.", &[("key", &text)]));
+        return Err(fill("One {key} key is enough. Hold just one, or add a different key.", &[("key", &shown)]));
     }
     let taken = match text.as_str() {
         "Ctrl + C" | "Command + C" => // not translated
@@ -591,11 +600,11 @@ pub fn judge(held: &[u32]) -> Result<Choice, String> {
         _ => None,
     };
     if let Some(why) = taken {
-        return Err(fill(why, &[("key", &text)]));
+        return Err(fill(why, &[("key", &shown)]));
     }
     let letter = rest.first().is_some_and(|k| k.name.len() == 1 && k.name.chars().all(|c| c.is_ascii_alphanumeric()));
     let note = if cfg!(not(target_os = "macos")) && with == CTRL | ALT && letter {
-        Some(fill("On some keyboards {key} types a letter, such as ą or €. Check it on yours.", &[("key", &text)]))
+        Some(fill("On some keyboards {key} types a letter, such as ą or €. Check it on yours.", &[("key", &shown)]))
     } else if held.len() == 1 && text.starts_with("Left ") { // not translated
         Some(tr("It works, but you use this key for shortcuts too. A right-hand one is calmer.").into())
     } else {
