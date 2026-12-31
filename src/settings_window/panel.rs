@@ -52,7 +52,9 @@ impl Window {
         }
         self.keys_card(ui);
         self.texts_card(ui);
-        if ready {
+        // With several texts a tip would push the top of the panel off a low screen: 1080 pixels at 150% are 720 points.
+        let low = ui.input(|i| i.viewport().monitor_size).is_some_and(|m| m.y < 900.0);
+        if ready && !(low && self.recent.len() > 1) {
             self.tip_card(ui);
         }
         if let Some(p) = &self.problem {
