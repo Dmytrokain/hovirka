@@ -7,7 +7,7 @@ use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 
 use super::Any;
-use crate::label::{Frame, GAP, Mask, Place, Screen};
+use crate::label::{Frame, Mask, Place, Screen, position};
 use crate::platform::text::Text;
 
 pub struct Label {
@@ -50,7 +50,7 @@ impl Label {
     pub fn new() -> Any<Label> {
         let (conn, number) = x11rb::connect(None)?;
         let screen = conn.setup().roots[number].clone();
-        let dpi = x11rb::resource_manager::new_from_default(&conn)?.get_value::<f32>("Xft.dpi", "").ok().flatten().unwrap_or(96.0);
+        let dpi = x11rb::resource_manager::new_from_default(&conn)?.get_value::<f32>("Xft.dpi", "").ok().flatten().unwrap_or(96.0); // not translated
         let argb = screen.allowed_depths.iter().filter(|d| d.depth == 32).flat_map(|d| &d.visuals).find(|v| v.class == VisualClass::TRUE_COLOR);
         let glass = argb.map(|v| Canvas::new(&conn, screen.root, 32, v.visual_id)).transpose()?;
         let plain = Canvas::new(&conn, screen.root, screen.root_depth, screen.root_visual)?;
@@ -78,6 +78,28 @@ impl Label {
         Ok(())
     }
 
+    /// The main screen without the desktop's panels. True if one is at its top, where the tray then is.
+    fn find_tray(&mut self) -> Any<bool> {
+        self.find()?;
+        let monitors = self.conn.randr_get_monitors(self.root, true)?.reply()?.monitors;
+        if let Some(m) = monitors.iter().find(|m| m.primary) {
+            let (x, y) = (m.x as i32, m.y as i32);
+            self.area = (x, y, (m.width as i32).min(self.size.0 - x), (m.height as i32).min(self.size.1 - y));
+        }
+        let atom = self.conn.intern_atom(false, b"_NET_WORKAREA")?.reply()?.atom;
+        let free = self.conn.get_property(false, self.root, atom, AtomEnum::CARDINAL, 0, 4)?.reply()?;
+        let free: Vec<i32> = free.value32().into_iter().flatten().map(|v| v as i32).collect();
+        let [fx, fy, fw, fh] = free[..] else { return Ok(false) };
+        let (x, y, w, h) = self.area;
+        let (left, top) = (x.max(fx), y.max(fy));
+        let (right, bottom) = ((x + w).min(fx + fw), (y + h).min(fy + fh));
+        if right - left < w / 2 || bottom - top < h / 2 {
+            return Ok(false); // it's about another screen
+        }
+        self.area = (left, top, right - left, bottom - top);
+        Ok(top > y)
+    }
+
     fn put(&self, f: &Frame) -> Any<()> {
         let conn = &self.conn;
         let (c, other) = match &self.glass {
@@ -88,7 +110,7 @@ impl Label {
             conn.unmap_window(o.win)?;
         }
         let (mx, my, mw, mh) = self.area;
-        let (x, y) = (mx + (mw - f.w as i32) / 2, my + mh - (GAP * self.scale).round() as i32 - (f.h - f.margin) as i32);
+        let (x, y) = position([mx, my, mw, mh], f, self.scale);
         conn.configure_window(c.win, &ConfigureWindowAux::new().x(x).y(y).width(f.w as u32).height(f.h as u32).stack_mode(StackMode::ABOVE))?;
         if !self.use_glass {
             conn.shape_rectangles(shape::SO::SET, shape::SK::BOUNDING, ClipOrdering::UNSORTED, c.win, 0, 0, &rows(f))?;
@@ -119,6 +141,14 @@ impl Screen for Label {
             eprintln!("label: {e}");
         }
         Place { scale: self.scale, width: self.area.2 as f32, glass: self.use_glass }
+    }
+
+    fn tray(&mut self) -> (Place, bool) {
+        let top = self.find_tray().unwrap_or_else(|e| {
+            eprintln!("label: {e}");
+            false
+        });
+        (Place { scale: self.scale, width: self.area.2 as f32, glass: self.use_glass }, top)
     }
 
     fn width(&mut self, text: &str, scale: f32) -> f32 {

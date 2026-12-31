@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use super::{APP, curl, data_dir, message};
+use crate::tr::fill;
 
 const LATEST: &str = "https://api.github.com/repos/Dmytrokain/hovirka/releases/latest";
 const PAGE: &str = "https://github.com/Dmytrokain/hovirka/releases/latest";
@@ -12,11 +13,11 @@ pub fn watch() {
     let told = data_dir().join("newest-version");
     std::thread::sleep(Duration::from_secs(90)); // not while the program is still starting
     loop {
-        if let Some(v) = latest().filter(|v| newer(v, env!("CARGO_PKG_VERSION"))) {
+        if let Some(v) = latest().filter(|v| newer(v, env!("CARGO_PKG_VERSION"))) { // not translated
             if std::fs::read_to_string(&told).unwrap_or_default().trim() != v {
                 _ = std::fs::create_dir_all(data_dir());
                 _ = std::fs::write(&told, &v);
-                message(&format!("{APP} {v} is out. Get it from {PAGE}"));
+                message(&fill("{app} {version} is out. Get it from {page}", &[("app", APP), ("version", &v), ("page", PAGE)]));
             }
         }
         std::thread::sleep(Duration::from_secs(24 * 60 * 60));
@@ -26,7 +27,7 @@ pub fn watch() {
 fn latest() -> Option<String> {
     let mut curl = curl();
     curl.args(["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--connect-timeout", "20"]);
-    curl.args(["--header", "Accept: application/vnd.github+json", "--header", "X-GitHub-Api-Version: 2022-11-28", LATEST]);
+    curl.args(["--header", "Accept: application/vnd.github+json", "--header", "X-GitHub-Api-Version: 2022-11-28", LATEST]); // not translated
     let out = curl.stdin(std::process::Stdio::null()).output().ok().filter(|o| o.status.success())?;
     tag(&String::from_utf8_lossy(&out.stdout))
 }

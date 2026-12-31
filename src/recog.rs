@@ -5,7 +5,9 @@ use std::sync::mpsc::{Receiver, RecvError};
 
 use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Options, Session, Transcription, Word};
 
-use crate::{langs, models, settings, words};
+use crate::text::ask;
+use crate::tr::{fill, tr};
+use crate::{langs, models, settings, slang, words};
 
 pub enum Job {
     /// Start hearing the language with this code.
@@ -21,7 +23,7 @@ pub enum Job {
 pub enum Outcome {
     /// The words so far, while still speaking; they may change.
     Live(String),
-    /// The final text, and the code of its language.
+    /// The final text as recognized (see `text::finish`), and the code of its language.
     Text(String, String),
     Cancelled,
     Problem(String),
@@ -52,16 +54,16 @@ impl Loaded {
         self.by_name.retain(|n, _| wanted.iter().flatten().any(|m| m.name == *n && stamps.get(n).copied().flatten() == models::changed(m)));
         self.by_lang.clear();
         for (code, model) in codes.iter().zip(wanted) {
-            let r = model.ok_or("Unknown language".to_string()).and_then(|m| self.load(m).map(|_| m.name));
+            let r = model.ok_or_else(|| tr("Unknown language").to_string()).and_then(|m| self.load(m).map(|_| m.name));
             self.by_lang.insert(code.to_string(), r);
         }
     }
 
     fn load(&mut self, m: &'static langs::Model) -> Result<(), String> {
         if !self.by_name.contains_key(m.name) {
-            let path = models::find(m).ok_or("This language isn't downloaded yet: open the settings")?;
+            let path = models::find(m).ok_or_else(|| tr("This language isn't downloaded yet: open the settings").to_string())?;
             self.stamps.insert(m.name, models::changed(m));
-            let asr = std::fs::read(path).map_err(|e| format!("Can't read the speech model: {e}"))?;
+            let asr = std::fs::read(path).map_err(|e| fill("Can't read the speech model: {error}", &[("error", &e.to_string())]))?;
             let mut loaded = Models::load(Files { asr: &asr, vad: VAD })?;
             loaded.set_threads(std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 4));
             self.by_name.insert(m.name, loaded);
@@ -70,7 +72,7 @@ impl Loaded {
     }
 
     fn get(&self, lang: &str) -> Result<&Models, String> {
-        let name = self.by_lang.get(lang).ok_or("Unknown language")?.clone()?;
+        let name = self.by_lang.get(lang).ok_or_else(|| tr("Unknown language").to_string())?.clone()?;
         Ok(&self.by_name[name])
     }
 }
@@ -157,8 +159,21 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                 text.clear();
                 peak = 0.0;
                 let s = settings::get();
-                own = s.words;
-                let hints = words::hints(&own);
+                let names = if s.cloud { ask::own_names(&s, &lang) } else { Vec::new() };
+                let cloud = s.cloud;
+                own = slang::entries(&s, &lang);
+                let added = slang::own_hints(&s, &lang);
+                let mut hints = words::hints(&s.words);
+                hints.extend(added.iter().map(String::as_str));
+                if cloud {
+                    // So that the app's name is heard when it's asked something. The user's words matter more, then the
+                    // name they gave it.
+                    hints.extend(names.iter().map(String::as_str));
+                    hints.extend(ask::names(&lang));
+                    hints.extend(s.styles.iter().filter_map(|e| Some(e.split_once('=')?.0.trim())).filter(|n| !n.is_empty()));
+                }
+                // Last, as there are many, and the model takes about 60.
+                hints.extend(slang::hints(&s, &lang));
                 match models.get(&lang).and_then(|m| Ok((m, Transcription::new(m, &lang, DEFAULT_BEAM)?))) {
                     Ok((m, mut t)) => {
                         t.set_context_phrases(&hints, HINT_STRENGTH);
@@ -193,11 +208,11 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                         add(&mut text, ws);
                     }
                     done(if !text.is_empty() {
-                        Outcome::Text(words::fix(&finish(&text), &own), t.lang().to_string())
+                        Outcome::Text(finish(&text), t.lang().to_string())
                     } else if peak == 0.0 {
-                        Outcome::Problem("Microphone is silent: check mute and privacy settings".into())
+                        Outcome::Problem(tr("Microphone is silent: check mute and privacy settings").into())
                     } else {
-                        Outcome::Problem("No speech heard".into())
+                        Outcome::Problem(tr("No speech heard").into())
                     });
                 }
             }
