@@ -28,6 +28,8 @@ use crate::{controller, settings};
 use crate::tr::{fill, tr};
 pub use single::quit_running;
 pub use record::{record, recording_elsewhere};
+#[allow(unused_imports)]
+pub use tray::show_state;
 pub use typing::{backspace, type_text};
 
 /// The connection that watches the keys.

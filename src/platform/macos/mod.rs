@@ -40,6 +40,10 @@ use permissions::trusted;
 /// Regular and bold, for the settings window.
 pub const UI_FONTS: (&str, &str) = ("/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/SFNS.ttf");
 
+/// The menu bar icon is SwiftUI's, which doesn't move yet: the `macside` task fills this in.
+#[allow(dead_code)]
+pub fn show_state(_state: crate::icon::State) {}
+
 pub fn run(first_run: bool) -> Result<(), String> {
     if !single::start(|| on_main(|_| quit()))? {
         return Ok(());
