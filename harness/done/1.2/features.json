@@ -1,0 +1,402 @@
+{
+ "version": "1.2",
+ "base": "next-1.2",
+ "tasks": [
+  {
+   "id": "sound",
+   "title": "Звуки й перевірка мікрофона",
+   "wave": 1,
+   "agent": "builder",
+   "files": [
+    "src/sounds.rs",
+    "src/meter.rs",
+    "src/audio.rs"
+   ],
+   "criteria": [
+    {
+     "text": "Три набори: тихі, короткі, без клацань",
+     "test": "accept::sounds::are_short_quiet_and_end_softly"
+    },
+    {
+     "text": "Набори й звуки різні",
+     "test": "accept::sounds::can_be_told_apart"
+    },
+    {
+     "text": "«Вимкнено» мовчить",
+     "test": "accept::sounds::off_is_silent"
+    },
+    {
+     "text": "Каже «добре чути» після голосу",
+     "test": "accept::meter::a_voice_is_heard_well"
+    },
+    {
+     "text": "Каже «не чути» після тиші",
+     "test": "accept::meter::silence_is_told_after_a_while"
+    },
+    {
+     "text": "Звук чути відразу, і він не заважає розпізнаванню",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "presence",
+   "title": "Вітання, віхи, останні тексти",
+   "wave": 1,
+   "agent": "builder",
+   "files": [
+    "src/presence.rs",
+    "src/clock.rs",
+    "src/recent.rs",
+    "res/ui/uk/presence.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Вітання за часом і датою",
+     "test": "accept::presence::greets_by_the_time"
+    },
+    {
+     "text": "Слова рахує й мовами без пробілів",
+     "test": "accept::presence::counts_words"
+    },
+    {
+     "text": "Картка після першого диктування, один раз",
+     "test": "accept::presence::the_first_dictation_is_celebrated_once"
+    },
+    {
+     "text": "Віхи: 1000, 10 000, 50 000…",
+     "test": "accept::presence::milestones_are_rare"
+    },
+    {
+     "text": "Рахунок переживає перезапуск",
+     "test": "accept::presence::the_counts_survive"
+    },
+    {
+     "text": "Три останні тексти, найновіший перший",
+     "test": "accept::recent::keeps_the_latest"
+    },
+    {
+     "text": "Тексти доходять до панелі цілими",
+     "test": "accept::recent::reach_the_panel"
+    },
+    {
+     "text": "Тексти перекладені",
+     "test": "accept::tr::the_presence"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    }
+   ]
+  },
+  {
+   "id": "icon",
+   "title": "Рухомий значок",
+   "wave": 1,
+   "agent": "builder",
+   "files": [
+    "src/icon.rs",
+    "src/platform/mod.rs",
+    "src/platform/windows/tray.rs",
+    "src/platform/windows/mod.rs",
+    "src/platform/linux/tray.rs",
+    "src/platform/linux/mod.rs",
+    "src/platform/macos/mod.rs"
+   ],
+   "criteria": [
+    {
+     "text": "Кожен стан видно навіть у 16 пікселів",
+     "test": "accept::icon::states_can_be_told_apart"
+    },
+    {
+     "text": "Рухається лише коли щось відбувається",
+     "test": "accept::icon::moves_only_while_something_happens"
+    },
+    {
+     "text": "Блакитна хвиля, помаранчева іскра",
+     "test": "accept::icon::has_the_colors_of_the_label"
+    },
+    {
+     "text": "Рухається в треї й не навантажує комп’ютер",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "label",
+   "title": "Напис: галочка, іскра, помилки",
+   "wave": 2,
+   "agent": "builder",
+   "files": [
+    "src/label.rs",
+    "src/label/*",
+    "src/look.rs"
+   ],
+   "criteria": [
+    {
+     "text": "Хвиля перетекає в галочку й іскру",
+     "test": "accept::signs::a_line_glides_into_another"
+    },
+    {
+     "text": "Іскра має чотири промені",
+     "test": "accept::signs::the_spark_is_a_star"
+    },
+    {
+     "text": "Галочка схожа на галочку",
+     "test": "accept::signs::the_check_is_a_check"
+    },
+    {
+     "text": "Помаранчевий для ШІ, червоний для помилок, у кожній темі",
+     "test": "accept::look::ai_is_orange_and_problems_are_red"
+    },
+    {
+     "text": "Рухається плавно",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "names",
+   "title": "Назви клавіш і відкриті програми",
+   "wave": 2,
+   "agent": "builder",
+   "files": [
+    "src/keys.rs",
+    "src/platform/windows/apps.rs",
+    "src/platform/linux/apps.rs",
+    "src/platform/macos/apps.rs",
+    "res/ui/uk/names.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Українською: «Правий Alt»",
+     "test": "accept::hotkeys::keys_are_named_in_ukrainian"
+    },
+    {
+     "text": "У файлі назви лишаються ті самі",
+     "test": "accept::hotkeys::the_file_keeps_the_english_names"
+    },
+    {
+     "text": "Список відкритих програм",
+     "test": "accept::rules::open_programs_can_be_listed"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    }
+   ]
+  },
+  {
+   "id": "frame",
+   "title": "Налаштування: меню збоку й пошук",
+   "wave": 2,
+   "agent": "builder",
+   "files": [
+    "src/settings_window.rs",
+    "src/settings_window/tabs.rs",
+    "src/settings_window/search.rs",
+    "src/settings_window/guide.rs",
+    "src/settings_window/help.rs",
+    "src/settings_window/slang.rs",
+    "src/settings_window/widgets.rs",
+    "src/settings_window/choose.rs",
+    "src/settings_window/languages.rs",
+    "src/settings_window/lists.rs",
+    "src/settings_window/panel.rs",
+    "src/settings_window/mic.rs",
+    "src/settings_window/dictation.rs",
+    "src/features.rs",
+    "res/ui/uk/pages.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Знаходить українською й англійською",
+     "test": "accept::search::finds_in_either_language"
+    },
+    {
+     "text": "Знаходить частину слова, без регістру",
+     "test": "accept::search::part_of_a_word_is_enough"
+    },
+    {
+     "text": "Кожен розділ можна знайти",
+     "test": "accept::search::every_section_can_be_found"
+    },
+    {
+     "text": "Порожній пошук нічого не показує",
+     "test": "accept::search::nothing_for_nothing"
+    },
+    {
+     "text": "Вікна перекладені",
+     "test": "accept::tr::the_new_windows"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Меню збоку, пошук, клавіатура",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "flow",
+   "title": "Значок, звуки й картки під час диктування",
+   "wave": 3,
+   "agent": "builder",
+   "files": [
+    "src/controller.rs",
+    "src/controller/*",
+    "src/main.rs",
+    "src/platform/windows/mod.rs",
+    "src/platform/linux/mod.rs",
+    "src/platform/macos/mod.rs",
+    "src/presence.rs",
+    "src/recent.rs",
+    "res/ui/uk/presence.tsv",
+    "src/platform/windows/tray.rs"
+   ],
+   "criteria": [
+    {
+     "text": "Повідомлення перекладені",
+     "test": "accept::tr::messages_and_menus"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Краплі на початку й у кінці, не на випадковий натиск",
+     "manual": true
+    },
+    {
+     "text": "Галочка після друку, іскра під час переписування",
+     "manual": true
+    },
+    {
+     "text": "Картки: перше диктування, віха, «Запам’ятала»",
+     "manual": true
+    },
+    {
+     "text": "Перший текст після звуку розпізнано повністю",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "parts",
+   "title": "Розділи: слова, програми, мікрофон",
+   "wave": 3,
+   "agent": "builder",
+   "files": [
+    "src/settings_window/lists.rs",
+    "src/settings_window/dictation.rs",
+    "src/settings_window/languages.rs",
+    "src/settings_window/look_tab.rs",
+    "res/ui/uk/pages.tsv",
+    "src/settings_window/choose.rs",
+    "src/settings_window/news.rs"
+   ],
+   "criteria": [
+    {
+     "text": "Слово додають і прибирають кнопками",
+     "test": "accept::rows::words_are_added_and_removed"
+    },
+    {
+     "text": "Розділи перекладені",
+     "test": "accept::tr::the_settings"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Вибір з відкритих програм",
+     "manual": true
+    },
+    {
+     "text": "Перевірка мікрофона лише з кнопки",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "sides",
+   "title": "Панель і перше знайомство",
+   "wave": 3,
+   "agent": "builder",
+   "files": [
+    "src/settings_window/panel.rs",
+    "src/settings_window/setup.rs",
+    "res/ui/uk/sides.tsv",
+    "src/tour_window.rs"
+   ],
+   "criteria": [
+    {
+     "text": "Панель і навчання перекладені",
+     "test": "accept::tr::the_new_windows"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Три останні тексти, вибір мікрофона",
+     "manual": true
+    },
+    {
+     "text": "Крок «Мікрофон» каже, чи чути",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "macside",
+   "title": "macOS: значок, панель, знайомство",
+   "wave": 4,
+   "agent": "builder",
+   "files": [
+    "src/platform/macos/*",
+    "res/ui/uk/mac.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Вікна macOS перекладені",
+     "test": "accept::tr::the_windows_of_macos"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Збирається й працює на Mac",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "macset",
+   "title": "macOS: налаштування з меню збоку",
+   "wave": 5,
+   "agent": "builder",
+   "files": [
+    "src/platform/macos/*",
+    "res/ui/uk/mac.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Вікна macOS перекладені",
+     "test": "accept::tr::the_windows_of_macos"
+    },
+    {
+     "text": "Таблиці без помилок",
+     "test": "accept::tr::the_tables_are_sound"
+    },
+    {
+     "text": "Збирається й працює на Mac",
+     "manual": true
+    }
+   ]
+  }
+ ]
+}
