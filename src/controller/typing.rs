@@ -88,12 +88,16 @@ pub(super) fn rewrite(said: &str, request: &str, original: String, lang: &str) {
 }
 
 /// Takes back the last text, if nothing else has happened since. In place of a rewritten one comes what was said.
-pub(super) fn undo() {
+/// `spoken`: whoever said so is told if it can't be done, as nothing would show that they were heard.
+pub(super) fn undo(spoken: bool) {
     // Over both steps, so that nothing else is typed in between.
     let _sending = SENDING.lock().unwrap();
     let focus = platform::focus(); // before the lock, which the keyboard hook waits for
     let (n, original) = UNDO.lock().unwrap().take_back(focus);
     if n == 0 {
+        if spoken {
+            send(Msg::Notice(tr("Nothing to take back: something was pressed or clicked since then").into()));
+        }
         return;
     }
     if !platform::backspace(n) {

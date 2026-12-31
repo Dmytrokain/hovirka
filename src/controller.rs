@@ -109,7 +109,7 @@ pub fn start(first_run: bool) {
             Outcome::Live(t) => _ = tx.send(Msg::Live(t)),
             Outcome::Text(t, lang) => match text::finish(&t, &lang, platform::active_app().as_deref(), &settings::get()) {
                 Typed::Text(t) => type_text(t, &lang),
-                Typed::Undo => undo(),
+                Typed::Undo => undo(true),
                 // On this thread, so that dictations are typed in the order they were said.
                 Typed::Ask { said, request, original } => rewrite(&said, &request, original, &lang),
             },
@@ -271,6 +271,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>, mut tally: counts::Tally) {
                 label::still(platform::still()); // it may have changed
                 label::tags(&tag(&lang), &key_tag(&settings::get().binds, &lang));
                 flow.start(lang, at, settings::get().hands_free);
+                sounds::wake(settings::get().sounds);
             }
             // Now, while it's down: once let go, the menu would be open and would get the Backspaces.
             Ok(Msg::UndoModifier) => platform::hotkey_pressed(),
@@ -285,6 +286,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>, mut tally: counts::Tally) {
                 // A locked recording ends as the key goes down, and Alt let go alone would open a menu.
                 platform::hotkey_pressed();
                 flow.stop(at, now);
+                sounds::wake(settings::get().sounds); // it may have been a long dictation
             }
             Ok(Msg::Key(Action::Cancel, _)) => {
                 _ = audio.send(Cmd::Cancel);
@@ -298,7 +300,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>, mut tally: counts::Tally) {
                     flow.cancel(now);
                 }
                 platform::hotkey_pressed(); // the rest of a combination is still to be let go
-                std::thread::spawn(undo);
+                std::thread::spawn(|| undo(false));
             }
             Ok(Msg::Key(Action::None, _) | Msg::Paused) => {}
             Ok(Msg::Heard) => flow.heard(),

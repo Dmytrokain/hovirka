@@ -2,7 +2,7 @@
 //! read from files.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -28,13 +28,11 @@ impl Set {
     }
 
     /// In English: show it through `tr`.
-    #[allow(dead_code)]
     pub fn name(self) -> &'static str {
         ["Off", "Drops", "Gentle", "Wood"][self as usize]
     }
 }
 
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sound {
     Start,
@@ -98,10 +96,18 @@ pub fn samples(set: Set, sound: Sound, rate: u32) -> Vec<f32> {
 }
 
 /// Plays it on the system's output, without waiting. Nothing happens if that isn't possible.
-#[allow(dead_code)]
 pub fn play(set: Set, sound: Sound) {
+    send(set, Some(sound));
+}
+
+/// Opens the output, as a sound may follow soon: a Bluetooth speaker that rests would lose it while it wakes up.
+pub fn wake(set: Set) {
+    send(set, None);
+}
+
+fn send(set: Set, sound: Option<Sound>) {
     // One thread for the whole run: the stream stays on it, and opening a device may take a while.
-    static PLAYER: LazyLock<Sender<(Set, Sound)>> = LazyLock::new(|| {
+    static PLAYER: LazyLock<Sender<(Set, Option<Sound>)>> = LazyLock::new(|| {
         let (tx, rx) = mpsc::channel();
         _ = std::thread::Builder::new().name("sounds".into()).spawn(move || run(rx));
         tx
@@ -111,38 +117,41 @@ pub fn play(set: Set, sound: Sound) {
     }
 }
 
-/// How long the output stays open after the last sample was handed to it, as the device still has to play it.
-const TAIL: f32 = 0.3;
 /// How fast a sound is cut off by the next one, in seconds.
 const FADE: f32 = 0.005;
-/// Close the output by then, even if it has stopped asking for sound.
-const LIMIT: Duration = Duration::from_secs(3);
+/// How long after its opening the output may still lose what it's given.
+const WAKING: Duration = Duration::from_millis(500);
+/// How long the output stays open after its last use, so that it's awake for the next sound.
+const LINGER: Duration = Duration::from_secs(20);
 
-/// The output is open only while something plays: otherwise the computer doesn't sleep, and Bluetooth headphones
-/// don't rest.
-fn run(rx: Receiver<(Set, Sound)>) {
+/// The output is open only around dictations: otherwise the computer doesn't sleep, and Bluetooth headphones don't rest.
+fn run(rx: Receiver<(Set, Option<Sound>)>) {
     let mut open: Option<Output> = None;
     loop {
         let next = match open {
-            Some(_) => rx.recv_timeout(Duration::from_millis(50)),
+            Some(_) => rx.recv_timeout(Duration::from_secs(1)),
             None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
         };
         match next {
-            Ok(mut wanted) => {
+            Ok(first) => {
                 // Only the latest matters, if several came while a device was being opened.
-                wanted = rx.try_iter().last().unwrap_or(wanted);
-                if open.as_ref().is_some_and(|o| o.broken.load(Relaxed)) {
+                let wanted = std::iter::once(first).chain(rx.try_iter()).filter_map(|(set, sound)| Some((set, sound?))).last();
+                // The user may have put on headphones meanwhile.
+                if open.as_ref().is_some_and(|o| o.broken.load(Relaxed) || o.id != Output::id()) {
                     open = None;
                 }
                 if open.is_none() {
                     open = Output::open();
                 }
                 if let Some(o) = &mut open {
-                    o.play(wanted.0, wanted.1);
+                    o.used = Instant::now();
+                    if let Some((set, sound)) = wanted {
+                        o.play(set, sound);
+                    }
                 }
             }
             Err(RecvTimeoutError::Timeout) => {
-                if open.as_ref().is_some_and(Output::over) {
+                if open.as_ref().is_some_and(|o| o.used.elapsed() > LINGER) {
                     open = None;
                 }
             }
@@ -173,53 +182,48 @@ impl Voice {
         self.at += 1;
         s
     }
-
-    /// How many samples of silence have followed the end.
-    fn silence(&self) -> usize {
-        self.at.saturating_sub(self.wave.len())
-    }
 }
 
 /// An open output.
 struct Output {
     rate: u32,
     waves: Sender<Vec<f32>>,
-    /// How many sounds were sent to the stream, and how many of them it has played to the end.
-    sent: u32,
-    played: Arc<AtomicU32>,
     /// The stream reported an error, so the next sound opens a new one.
     broken: Arc<AtomicBool>,
-    since: Instant,
+    opened: Instant,
+    used: Instant,
+    /// Which device it is.
+    id: Option<String>,
     _stream: cpal::Stream,
 }
 
 impl Output {
+    /// The device that the system plays on now.
+    fn id() -> Option<String> {
+        Some(cpal::default_host().default_output_device()?.id().ok()?.to_string())
+    }
+
     fn open() -> Option<Output> {
         let dev = cpal::default_host().default_output_device()?;
         let cfg = dev.default_output_config().ok()?;
         let (waves, rx) = mpsc::channel();
-        let played = Arc::new(AtomicU32::new(0));
         let broken = Arc::new(AtomicBool::new(false));
         let stream = match cfg.sample_format() {
-            SampleFormat::F32 => build::<f32>(&dev, &cfg, rx, played.clone(), broken.clone()),
-            SampleFormat::I16 => build::<i16>(&dev, &cfg, rx, played.clone(), broken.clone()),
-            SampleFormat::U16 => build::<u16>(&dev, &cfg, rx, played.clone(), broken.clone()),
-            SampleFormat::I32 => build::<i32>(&dev, &cfg, rx, played.clone(), broken.clone()),
+            SampleFormat::F32 => build::<f32>(&dev, &cfg, rx, broken.clone()),
+            SampleFormat::I16 => build::<i16>(&dev, &cfg, rx, broken.clone()),
+            SampleFormat::U16 => build::<u16>(&dev, &cfg, rx, broken.clone()),
+            SampleFormat::I32 => build::<i32>(&dev, &cfg, rx, broken.clone()),
             _ => None,
         }?;
         stream.play().ok()?;
-        Some(Output { rate: cfg.sample_rate(), waves, sent: 0, played, broken, since: Instant::now(), _stream: stream })
+        Some(Output { rate: cfg.sample_rate(), waves, broken, opened: Instant::now(), used: Instant::now(), id: dev.id().ok().map(|i| i.to_string()), _stream: stream })
     }
 
     fn play(&mut self, set: Set, sound: Sound) {
-        if self.waves.send(samples(set, sound, self.rate)).is_ok() {
-            self.sent += 1;
-            self.since = Instant::now();
-        }
-    }
-
-    fn over(&self) -> bool {
-        self.played.load(Relaxed) == self.sent || self.since.elapsed() > LIMIT
+        let wait = WAKING.saturating_sub(self.opened.elapsed()).as_secs_f32();
+        let mut wave = vec![0.0; (self.rate as f32 * wait) as usize];
+        wave.extend(samples(set, sound, self.rate));
+        _ = self.waves.send(wave);
     }
 }
 
@@ -227,20 +231,16 @@ fn build<T: SizedSample + FromSample<f32>>(
     dev: &cpal::Device,
     cfg: &cpal::SupportedStreamConfig,
     waves: Receiver<Vec<f32>>,
-    played: Arc<AtomicU32>,
     broken: Arc<AtomicBool>,
 ) -> Option<cpal::Stream> {
     let ch = cfg.channels().max(1) as usize;
     let fade = (cfg.sample_rate() as f32 * FADE) as usize;
-    let tail = (cfg.sample_rate() as f32 * TAIL) as usize;
     let mut voice = Voice::default();
-    let mut got = 0;
     dev.build_output_stream(
         cfg.config(),
         move |data: &mut [T], _: &_| {
             for wave in waves.try_iter() {
                 voice.then(wave, fade);
-                got += 1;
             }
             for frame in data.chunks_mut(ch) {
                 let s = voice.next();
@@ -248,9 +248,6 @@ fn build<T: SizedSample + FromSample<f32>>(
                 for (i, out) in frame.iter_mut().enumerate() {
                     *out = T::from_sample(if i < 2 { s } else { 0.0 });
                 }
-            }
-            if voice.silence() >= tail {
-                played.store(got, Relaxed);
             }
         },
         move |e| {
@@ -275,7 +272,6 @@ mod tests {
         let out: Vec<f32> = (0..8).map(|_| v.next()).collect();
         assert!(out[..4].windows(2).all(|w| w[1] < w[0]) && out[3] == 0.0, "{out:?}");
         assert_eq!(out[4..], [0.1, 0.1, 0.0, 0.0]);
-        assert_eq!(v.silence(), 2);
         // After the end there is nothing left to cut off.
         v.then(vec![0.1], 4);
         assert_eq!(v.next(), 0.1);
