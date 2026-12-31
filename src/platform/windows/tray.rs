@@ -47,7 +47,6 @@ fn light_taskbar() -> bool {
 }
 
 /// May be called from any thread, often and again: it only hands the state to the window's thread.
-#[allow(dead_code)]
 pub fn show_state(state: State) {
     let mut now = STATE.lock().unwrap();
     if now.0 == state {
@@ -66,6 +65,11 @@ fn animations() -> bool {
     let mut on = 1i32;
     unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut on as *mut i32).cast(), 0) };
     on != 0
+}
+
+/// Whether nothing should move.
+pub fn still() -> bool {
+    !animations()
 }
 
 /// Starts or stops the timer as the state asks, and draws the picture of this moment at the size of the tray, for the

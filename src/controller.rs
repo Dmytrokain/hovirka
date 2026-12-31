@@ -4,35 +4,41 @@
 //! `label` draws the words on screen;
 //! `audio` has the microphone; `recog` recognizes speech and types the text.
 
+mod counts;
+mod flow;
+mod relay;
 mod shown;
 mod typing;
 mod windows;
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use shown::{Label, NOTICE_FOR};
+use flow::{Card, Effect, Flow, Rank};
 pub use shown::{key_tag, tag};
 #[cfg(not(target_os = "linux"))]
 pub use typing::last_text;
 #[cfg(target_os = "linux")]
 pub use typing::type_last_again;
+#[cfg(not(target_os = "linux"))]
+#[cfg_attr(target_os = "macos", allow(unused_imports))] // for the panel of macOS
+pub use typing::recent;
 use typing::{type_text, undo, rewrite};
 pub use windows::*;
 
 use crate::audio::{self, Cmd};
 use crate::keys::{self, Action, Keys};
 use crate::recog::{self, Job, Outcome};
-use crate::label::{self, Mood};
+use crate::label;
+use crate::presence::{self, Counts};
 use crate::text::{self, Typed};
 use crate::tr::{self, fill, tr};
-use crate::{cloud, langs, platform, settings};
+use crate::{cloud, langs, platform, settings, sounds};
 
 /// Nothing shows before this, so ordinary shortcuts don't make it flash.
 const SHOW_AFTER: Duration = Duration::from_millis(200);
-const PROBLEM_FOR: Duration = Duration::from_millis(2500);
 /// If the release of a hidden hotkey is never seen, stop after this long.
 const MAX_HOLD: Duration = Duration::from_secs(300);
 /// A recording with no key held may be forgotten, but has to end.
@@ -45,13 +51,26 @@ enum Msg {
     Locked,
     /// The undo key is a modifier and went down.
     UndoModifier,
-    Outcome(Outcome),
+    /// The microphone delivers sound, or couldn't be opened.
+    Heard,
+    MicFailed,
+    /// The audio of a dictation is complete, and later all has been done with its text.
+    Ended,
+    Settled,
+    /// The words so far.
+    Live(String),
+    Problem(String),
+    /// A dictation was typed, in the language with this code.
+    Typed(String, String),
     /// Something to tell when nobody is dictating.
     Notice(String),
+    Card(Card),
     /// The service has been asked, and the text waits for the answer.
     Rewriting(cloud::Service),
-    /// That is over, with what went wrong.
-    Rewritten(Option<String>),
+    /// That is over: what was typed then, and its language; what went wrong.
+    Rewritten(Option<(String, String)>, Option<String>),
+    /// Dictation was paused or resumed.
+    Paused,
 }
 
 static KEYS: Mutex<Keys> = Mutex::new(Keys::new(Vec::new()));
@@ -59,16 +78,22 @@ static MESSAGES: OnceLock<Sender<Msg>> = OnceLock::new();
 /// Counts the user's keys and clicks, to see when they pause.
 static INPUTS: AtomicU64 = AtomicU64::new(0);
 
-/// Starts the threads. The settings must be loaded.
-pub fn start() {
+/// Starts the threads. The settings must be loaded. `first_run`: there were none yet.
+pub fn start(first_run: bool) {
     let (tx, rx) = channel();
     let (audio_tx, audio_rx) = channel();
     let (job_tx, job_rx) = channel();
     _ = MESSAGES.set(tx.clone());
     use_key_settings();
+    let tally = counts::Tally::start(platform::settings_dir().join("counts"), first_run); // not translated
     label::start(platform::label);
-    let jobs = job_tx.clone();
-    std::thread::spawn(move || audio::run(audio_rx, jobs));
+    label::still(platform::still());
+    // Between the microphone and the recognition, to see what goes there.
+    let (heard_tx, heard_rx) = channel();
+    let relay = Arc::new(relay::Relay::default());
+    std::thread::spawn(move || audio::run(audio_rx, heard_tx));
+    let (to, marks, news) = (job_tx.clone(), relay.clone(), tx.clone());
+    std::thread::spawn(move || marks.run(heard_rx, to, news));
     let news = tx.clone();
     std::thread::spawn(move || {
         crate::models::update_with_app(|m| {
@@ -81,19 +106,23 @@ pub fn start() {
         })
     });
     std::thread::spawn(move || {
-        recog::run(job_rx, |o| {
-            if let Outcome::Text(t, lang) = &o {
-                match text::finish(t, lang, platform::active_app().as_deref(), &settings::get()) {
-                    Typed::Text(t) => type_text(t, lang),
-                    Typed::Undo => undo(),
-                    // On this thread, so that dictations are typed in the order they were said.
-                    Typed::Ask { said, request, original } => rewrite(&said, &request, original, lang),
+        recog::run(job_rx, |o| match o {
+            Outcome::Live(t) => _ = tx.send(Msg::Live(t)),
+            Outcome::Text(t, lang) => match text::finish(&t, &lang, platform::active_app().as_deref(), &settings::get()) {
+                Typed::Text(t) => type_text(t, &lang),
+                Typed::Undo => undo(),
+                // On this thread, so that dictations are typed in the order they were said.
+                Typed::Ask { said, request, original } => rewrite(&said, &request, original, &lang),
+            },
+            Outcome::Problem(p) => _ = tx.send(Msg::Problem(p)),
+            Outcome::Cancelled => {
+                if relay.ours() {
+                    _ = tx.send(Msg::Settled);
                 }
             }
-            _ = tx.send(Msg::Outcome(o));
         })
     });
-    std::thread::spawn(move || run(rx, audio_tx));
+    std::thread::spawn(move || run(rx, audio_tx, tally));
     std::thread::spawn(move || watch_settings(job_tx));
 }
 
@@ -115,13 +144,13 @@ static PAUSED: AtomicBool = AtomicBool::new(false);
 #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 pub fn set_paused(on: bool) {
     PAUSED.store(on, Relaxed);
+    send(Msg::Paused);
     // No key would end it while paused.
     if on && KEYS.lock().unwrap().unlock() {
         send(Msg::Key(Action::Stop, Instant::now()));
     }
 }
 
-#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 pub fn paused() -> bool {
     PAUSED.load(Relaxed)
 }
@@ -179,7 +208,7 @@ fn send(msg: Msg) {
 /// The languages and their hotkeys, for the menu.
 #[cfg(not(target_os = "macos"))]
 pub fn summary() -> Vec<String> {
-    let line = |b: &keys::Bind| fill("{language}: hold {key}", &[("language", langs::name(&b.lang).map_or("?", |n| tr(n))), ("key", &b.key.name())]);
+    let line = |b: &keys::Bind| fill("{language}: hold {key}", &[("language", langs::name(&b.lang).map_or("?", |n| tr(n))), ("key", &b.key.shown())]);
     let lines: Vec<_> = settings::get().binds.iter().map(line).collect();
     if lines.is_empty() { vec![tr("No languages chosen").into()] } else { lines }
 }
@@ -196,6 +225,7 @@ fn watch_settings(jobs: Sender<Job>) {
     };
     let changed = || std::fs::metadata(settings::path()).and_then(|m| m.modified()).ok();
     let (mut seen, mut had) = (changed(), state());
+    let mut words = settings::get().words;
     loop {
         std::thread::sleep(Duration::from_millis(500));
         let now = changed();
@@ -204,6 +234,13 @@ fn watch_settings(jobs: Sender<Job>) {
             settings::load();
             use_key_settings();
             platform::hotkeys_changed();
+            // The panel adds a corrected word to the settings, like any other change.
+            let now = settings::get().words;
+            if let Some(word) = presence::remembered(&words, &now, &typing::last_text()) {
+                let title = fill("Remembered: {word}", &[("word", &word)]);
+                send(Msg::Card(Card { rank: Rank::Remembered, title, note: tr("I’ll write it this way now").into() }));
+            }
+            words = now;
         }
         let has = state();
         if has != had {
@@ -213,120 +250,117 @@ fn watch_settings(jobs: Sender<Job>) {
     }
 }
 
-fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
-    let mut label = Label::default();
+fn run(rx: Receiver<Msg>, audio: Sender<Cmd>, mut tally: counts::Tally) {
+    let mut flow = Flow::default();
     loop {
-        let busy = label.listening.is_some() || label.hide_at.is_some();
-        let msg = if busy {
-            let show_in = label.listening.as_ref().filter(|_| !label.visible).map(|l| label.show_after.saturating_sub(l.1.elapsed()));
-            rx.recv_timeout(show_in.unwrap_or(TICK).min(TICK))
-        } else {
-            rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
+        let now = Instant::now();
+        // While a key is held, or nothing is, it's also looked whether its release was missed.
+        let look = flow.recording().map(|_| now + TICK);
+        let msg = match flow.wake(now).into_iter().chain(look).min() {
+            Some(at) => rx.recv_timeout(at.saturating_duration_since(now)),
+            None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
         };
+        let now = Instant::now();
         match msg {
             Ok(Msg::Key(Action::Start(lang), at)) => {
                 // A combination that grew out of the key already held takes over.
-                if label.listening.is_some() {
+                if flow.recording().is_some() {
                     _ = audio.send(Cmd::Cancel);
                 }
                 _ = audio.send(Cmd::Start(lang.clone(), at));
                 platform::hotkey_pressed();
+                label::still(platform::still()); // it may have changed
                 label::tags(&tag(&lang), &key_tag(&settings::get().binds, &lang));
-                label.listening = Some((lang, at));
-                label.live.clear();
-                label.visible = false; // whatever is still shown gives way to this
-                // With two taps in use, a tap mustn't show anything: what's beside the wave is read only on appearing.
-                label.show_after = if settings::get().hands_free { keys::TAP } else { SHOW_AFTER };
+                flow.start(lang, at, settings::get().hands_free);
             }
             // Now, while it's down: once let go, the menu would be open and would get the Backspaces.
             Ok(Msg::UndoModifier) => platform::hotkey_pressed(),
             Ok(Msg::Locked) => {
-                if let Some((lang, _)) = &label.listening {
+                if let Some((lang, _)) = flow.recording() {
                     label::tags(&tag(lang), &fill("{key} to stop", &[("key", &key_tag(&settings::get().binds, lang))]));
                 }
+                flow.locked();
             }
             Ok(Msg::Key(Action::Stop, at)) => {
                 _ = audio.send(Cmd::Stop(at));
                 // A locked recording ends as the key goes down, and Alt let go alone would open a menu.
                 platform::hotkey_pressed();
-                label.listening = None;
-                // While a text is being rewritten, this one waits its turn.
-                if !label.visible || label.live.is_empty() && label.rewriting.is_some() {
-                    label.rest();
-                } else if label.live.is_empty() {
-                    label.show(Mood::Working, tr("Transcribing…"));
-                } // else leave the live text up until the final text is typed
+                flow.stop(at, now);
             }
             Ok(Msg::Key(Action::Cancel, _)) => {
                 _ = audio.send(Cmd::Cancel);
-                label.listening = None;
-                label.rest();
+                flow.cancel(now);
             }
             // Deleting takes a while, and may wait for typing; the label has to keep moving.
             Ok(Msg::Key(Action::Undo, _)) => {
                 // An undo combination may have grown out of a dictation key that's being held.
-                if label.listening.is_some() && !KEYS.lock().unwrap().locked() {
+                if flow.recording().is_some() && !KEYS.lock().unwrap().locked() {
                     _ = audio.send(Cmd::Cancel);
-                    label.listening = None;
-                    label.rest();
+                    flow.cancel(now);
                 }
                 platform::hotkey_pressed(); // the rest of a combination is still to be let go
                 std::thread::spawn(undo);
             }
-            Ok(Msg::Key(Action::None, _)) => {}
-            Ok(Msg::Notice(t)) => {
-                if label.listening.is_none() {
-                    label::tags("", "");
-                    label.show(Mood::Working, &t);
-                    label.hide_at = Some(Instant::now() + NOTICE_FOR);
-                }
-            }
-            Ok(Msg::Rewriting(service)) => {
-                label.rewriting = Some(service);
-                if label.listening.is_none() {
-                    label.rest();
-                }
-            }
-            Ok(Msg::Rewritten(why)) => {
-                label.rewriting = None;
-                label.failed = why;
-                if label.listening.is_none() {
-                    label.rest();
-                }
-            }
-            Ok(Msg::Outcome(Outcome::Live(t))) => {
+            Ok(Msg::Key(Action::None, _) | Msg::Paused) => {}
+            Ok(Msg::Heard) => flow.heard(),
+            Ok(Msg::MicFailed) => flow.mic_failed(),
+            Ok(Msg::Ended) => flow.ended(),
+            Ok(Msg::Settled) => flow.settled(now),
+            Ok(Msg::Live(t)) => {
                 // Here, once for each new text: the keys mustn't wait for it. Without a language, it isn't shown.
-                if let Some((lang, _)) = &label.listening {
-                    label.marks = text::commands_in(&t, lang, &settings::get());
-                }
-                label.live = t;
-                if label.visible {
-                    label.show_listening();
+                if let Some((lang, _)) = flow.recording() {
+                    let marks = text::commands_in(&t, lang, &settings::get());
+                    flow.words(t, marks);
                 }
             }
-            Ok(Msg::Outcome(Outcome::Problem(p))) => {
-                label.show(Mood::Problem, &p);
-                label.hide_at = Some(Instant::now() + PROBLEM_FOR);
+            Ok(Msg::Problem(p)) => flow.problem(p, now),
+            Ok(Msg::Typed(t, lang)) => {
+                flow.typed(now);
+                count(&mut flow, &mut tally, &t, &lang);
             }
-            Ok(Msg::Outcome(Outcome::Text(..) | Outcome::Cancelled)) => {
-                if label.listening.is_none() && label.hide_at.is_none() {
-                    label.rest();
+            Ok(Msg::Notice(t)) => flow.notice(t, now),
+            Ok(Msg::Card(card)) => flow.card(card),
+            Ok(Msg::Rewriting(service)) => flow.rewriting(service, now),
+            Ok(Msg::Rewritten(typed, why)) => {
+                flow.rewritten(typed.is_some(), why, now);
+                if let Some((t, lang)) = typed {
+                    count(&mut flow, &mut tally, &t, &lang);
                 }
             }
             Err(RecvTimeoutError::Timeout) => {
-                let now = Instant::now();
-                if label.hide_at.is_some_and(|t| t <= now) {
-                    label.rest();
-                }
-                if let Some((_, since)) = &label.listening {
-                    let since = *since;
-                    if !label.visible && since.elapsed() >= label.show_after {
-                        label.show_listening();
-                    }
+                if let Some((_, since)) = flow.recording() {
                     release_if_missed(since);
                 }
             }
             Err(RecvTimeoutError::Disconnected) => return,
+        }
+        let now = Instant::now();
+        flow.tick(now);
+        flow.effects().into_iter().for_each(carry_out);
+        platform::show_state(flow.icon(now, paused()));
+    }
+}
+
+/// Adds a typed text to what was dictated, which may deserve a card.
+fn count(flow: &mut Flow, tally: &mut counts::Tally, text: &str, lang: &str) {
+    let milestones = settings::get().milestones;
+    let add = |c: &mut Counts| c.typed(presence::words(text, lang), milestones);
+    if let Some((title, note)) = tally.change(add) {
+        flow.card(Card { rank: Rank::Counted, title, note });
+    }
+}
+
+fn carry_out(effect: Effect) {
+    match effect {
+        Effect::NoTags => label::tags("", ""),
+        Effect::Show(mood, text) => label::show(mood, &text),
+        Effect::Words(text, marks) => label::show_live(&text, marks),
+        Effect::Done => label::done(),
+        Effect::Hide => label::hide(),
+        Effect::Play(sound) => sounds::play(settings::get().sounds, sound),
+        Effect::Card(title, note) => {
+            label::still(platform::still());
+            label::hello(&title, &note);
         }
     }
 }
