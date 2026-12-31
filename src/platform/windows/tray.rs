@@ -14,6 +14,7 @@ use super::win::w;
 use crate::platform::APP;
 use super::WM_TRAY;
 use crate::controller;
+use crate::tr::tr;
 
 pub enum Choice {
     Settings,
@@ -28,8 +29,8 @@ static PAUSED: AtomicBool = AtomicBool::new(false);
 fn light_taskbar() -> bool {
     let mut v: u32 = 0;
     let mut size = 4u32;
-    let key = w(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), w("SystemUsesLightTheme").as_ptr(), RRF_RT_REG_DWORD, null_mut(), (&mut v as *mut u32).cast(), &mut size) };
+    let key = w(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"); // not translated
+    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), w("SystemUsesLightTheme").as_ptr(), RRF_RT_REG_DWORD, null_mut(), (&mut v as *mut u32).cast(), &mut size) }; // not translated
     r == 0 && v != 0
 }
 
@@ -86,12 +87,12 @@ pub fn menu(hwnd: HWND, can_copy: bool, can_update: bool) -> Option<Choice> {
             AppendMenuW(m, MF_STRING | MF_GRAYED, 0, w(&line).as_ptr());
         }
         AppendMenuW(m, MF_SEPARATOR, 0, null());
-        AppendMenuW(m, MF_STRING, 1, w("Settings…").as_ptr());
-        AppendMenuW(m, if can_copy { MF_STRING } else { MF_GRAYED }, 2, w("Copy last text").as_ptr());
+        AppendMenuW(m, MF_STRING, 1, w(tr("Settings…")).as_ptr());
+        AppendMenuW(m, if can_copy { MF_STRING } else { MF_GRAYED }, 2, w(tr("Copy last text")).as_ptr());
         if can_update {
-            AppendMenuW(m, MF_STRING, 4, w("Check for updates…").as_ptr());
+            AppendMenuW(m, MF_STRING, 4, w(tr("Check for updates…")).as_ptr());
         }
-        AppendMenuW(m, MF_STRING, 3, w("Quit").as_ptr());
+        AppendMenuW(m, MF_STRING, 3, w(tr("Quit")).as_ptr());
         let mut p = POINT { x: 0, y: 0 };
         GetCursorPos(&mut p);
         SetForegroundWindow(hwnd); // so the menu closes when you click elsewhere

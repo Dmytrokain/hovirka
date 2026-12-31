@@ -1,17 +1,30 @@
 //! The tray icon. GNOME shows it only with an extension; starting the app again opens the settings anyway.
 
-use ksni::blocking::TrayMethods;
+use std::sync::OnceLock;
+
+use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::StandardItem;
 use ksni::{Icon, MenuItem};
 
 use super::{APP, single};
 use crate::controller;
+use crate::tr::tr;
 
 struct Tray;
 
+static HANDLE: OnceLock<Handle<Tray>> = OnceLock::new();
+
 pub fn start() {
-    if let Err(e) = Tray.spawn().map(std::mem::forget) {
-        eprintln!("no tray icon: {e}");
+    match Tray.spawn() {
+        Ok(h) => _ = HANDLE.set(h),
+        Err(e) => eprintln!("no tray icon: {e}"),
+    }
+}
+
+/// The desktop keeps the menu as it was built, so this has it built again.
+pub fn update() {
+    if let Some(h) = HANDLE.get() {
+        h.update(|_| {});
     }
 }
 
@@ -42,15 +55,15 @@ impl ksni::Tray for Tray {
     fn menu(&self) -> Vec<MenuItem<Tray>> {
         let mut m: Vec<_> = controller::summary().iter().map(|l| item(l, false, || {})).collect();
         m.push(MenuItem::Separator);
-        m.push(item("Settings…", true, controller::open_settings));
+        m.push(item(tr("Settings…"), true, controller::open_settings));
         // Always on: the menu isn't rebuilt when there is a first text.
-        m.push(item("Type last text again", true, || {
+        m.push(item(tr("Type last text again"), true, || {
             std::thread::spawn(|| {
                 std::thread::sleep(std::time::Duration::from_millis(300)); // until the focus is back
                 controller::type_last_again();
             });
         }));
-        m.push(item("Quit", true, || single::exit()));
+        m.push(item(tr("Quit"), true, || single::exit()));
         m
     }
 }

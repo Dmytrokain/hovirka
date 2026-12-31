@@ -2,6 +2,8 @@
 
 use std::time::{Duration, Instant};
 
+use crate::tr::{fill, tr};
+
 /// A press shorter than this is a tap. `audio` throws away recordings that short, so a tap alone types nothing.
 pub const TAP: Duration = Duration::from_millis(300);
 /// The longest pause between two taps that switch to dictating with no key held.
@@ -14,6 +16,7 @@ pub const SHIFT: u8 = 4;
 /// Win, Command or Super.
 pub const META: u8 = 8;
 
+// not translated: names of keys, as in the settings file and on the keyboard
 /// The kinds, in the order they are named in.
 #[cfg(target_os = "macos")]
 const KINDS: [(u8, &str); 4] = [(CTRL, "Control"), (ALT, "Option"), (SHIFT, "Shift"), (META, "Command")];
@@ -39,6 +42,7 @@ const fn plain(code: u32, name: &'static str) -> Key {
     Key { code, name, modifier: 0 }
 }
 
+// not translated: names of keys
 /// Virtual key codes.
 #[cfg(windows)]
 pub const KEYS: &[Key] = &[
@@ -68,6 +72,7 @@ pub const KEYS: &[Key] = &[
     plain(221, "]"), plain(222, "'"), plain(226, "<"),
 ];
 
+// not translated: names of keys
 /// Mac virtual key codes.
 #[cfg(target_os = "macos")]
 pub const KEYS: &[Key] = &[
@@ -95,6 +100,7 @@ pub const KEYS: &[Key] = &[
     plain(76, "Numpad Enter"), plain(81, "Numpad ="),
 ];
 
+// not translated: names of keys
 /// X11 key codes: the kernel's, plus 8.
 #[cfg(target_os = "linux")]
 pub const KEYS: &[Key] = &[
@@ -142,6 +148,7 @@ pub struct Hotkey {
     pub code: Option<u32>,
 }
 
+// not translated: names of keys
 /// The keys given to new languages, best first. Not Shift: Windows turns on Filter Keys when it's held.
 #[cfg(not(target_os = "macos"))]
 const FIRST: &[&str] = &["Right Ctrl", "Right Alt", "Menu key", "Insert", "Scroll Lock", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"];
@@ -529,15 +536,15 @@ fn shown(held: &[u32]) -> String {
 pub fn judge(held: &[u32]) -> Result<Choice, String> {
     let [ctrl, alt, shift, meta] = KINDS.map(|k| k.1);
     let Some(keys) = held.iter().map(|&c| key(c)).collect::<Option<Vec<_>>>() else {
-        return Err("Hovirka can’t use this key. Choose another one.".into());
+        return Err(tr("Hovirka can’t use this key. Choose another one.").into());
     };
     let with = keys.iter().fold(0, |all, k| all | k.modifier);
     let rest: Vec<&Key> = keys.iter().copied().filter(|k| k.modifier == 0).collect();
     if rest.len() > 1 {
-        return Err(format!("One letter or other key is enough, together with {ctrl}, {alt} or {shift}."));
+        return Err(fill("One letter or other key is enough, together with {ctrl}, {alt} or {shift}.", &[("ctrl", ctrl), ("alt", alt), ("shift", shift)]));
     }
     let hotkey = match held {
-        [] => return Err("Press a key.".into()),
+        [] => return Err(tr("Press a key.").into()),
         [one] => Hotkey::alone(*one),
         _ => Hotkey { with, code: rest.first().map(|k| k.code) },
     };
@@ -545,36 +552,46 @@ pub fn judge(held: &[u32]) -> Result<Choice, String> {
     if let Some(k) = rest.first() {
         // Keys that type nothing, and so can be held by themselves.
         let function = k.name.strip_prefix('F').is_some_and(|n| n.parse::<u8>().is_ok());
-        let free = function || ["Menu key", "Insert", "Help", "Scroll Lock", "Pause", "Caps Lock"].contains(&k.name);
+        let free = function || ["Menu key", "Insert", "Help", "Scroll Lock", "Pause", "Caps Lock"].contains(&k.name); // not translated
         if with & !SHIFT == 0 && !free {
-            return Err(format!("You type with {text}. Add {ctrl}, {alt} or {meta} to it."));
+            return Err(fill("You type with {key}. Add {ctrl}, {alt} or {meta} to it.", &[("key", &text), ("ctrl", ctrl), ("alt", alt), ("meta", meta)]));
         }
     } else if with == SHIFT {
-        return Err(format!("Holding {shift} alone turns on a mode of the system. Add another key."));
+        return Err(fill("Holding {shift} alone turns on a mode of the system. Add another key.", &[("shift", shift)]));
     } else if held.len() > 1 && with.count_ones() == 1 {
-        return Err(format!("One {text} key is enough. Hold just one, or add a different key."));
+        return Err(fill("One {key} key is enough. Hold just one, or add a different key.", &[("key", &text)]));
     }
     let taken = match text.as_str() {
-        "Ctrl + C" | "Command + C" => Some("copies"),
-        "Ctrl + V" | "Command + V" => Some("pastes"),
-        "Ctrl + X" | "Command + X" => Some("cuts"),
-        "Ctrl + Z" | "Command + Z" => Some("undoes"),
-        "Ctrl + S" | "Command + S" => Some("saves"),
-        "Ctrl + A" => Some("selects everything"),
-        "Alt + F4" => Some("closes the window"),
-        "Alt + Tab" | "Command + Tab" => Some("switches programs"),
-        "Command + Space" => Some("opens the search"),
-        "Win + L" | "Super + L" => Some("locks the computer"),
+        "Ctrl + C" | "Command + C" => // not translated
+            Some("{key} copies in other programs. Choose something else."),
+        "Ctrl + V" | "Command + V" => // not translated
+            Some("{key} pastes in other programs. Choose something else."),
+        "Ctrl + X" | "Command + X" => // not translated
+            Some("{key} cuts in other programs. Choose something else."),
+        "Ctrl + Z" | "Command + Z" => // not translated
+            Some("{key} undoes in other programs. Choose something else."),
+        "Ctrl + S" | "Command + S" => // not translated
+            Some("{key} saves in other programs. Choose something else."),
+        "Ctrl + A" => // not translated
+            Some("{key} selects everything in other programs. Choose something else."),
+        "Alt + F4" => // not translated
+            Some("{key} closes the window in other programs. Choose something else."),
+        "Alt + Tab" | "Command + Tab" => // not translated
+            Some("{key} switches programs in other programs. Choose something else."),
+        "Command + Space" => // not translated
+            Some("{key} opens the search in other programs. Choose something else."),
+        "Win + L" | "Super + L" => // not translated
+            Some("{key} locks the computer in other programs. Choose something else."),
         _ => None,
     };
-    if let Some(does) = taken {
-        return Err(format!("{text} {does} in other programs. Choose something else."));
+    if let Some(why) = taken {
+        return Err(fill(why, &[("key", &text)]));
     }
     let letter = rest.first().is_some_and(|k| k.name.len() == 1 && k.name.chars().all(|c| c.is_ascii_alphanumeric()));
     let note = if cfg!(not(target_os = "macos")) && with == CTRL | ALT && letter {
-        Some(format!("On some keyboards {text} types a letter, such as ą or €. Check it on yours."))
-    } else if held.len() == 1 && text.starts_with("Left ") {
-        Some("It works, but you use this key for shortcuts too. A right-hand one is calmer.".into())
+        Some(fill("On some keyboards {key} types a letter, such as ą or €. Check it on yours.", &[("key", &text)]))
+    } else if held.len() == 1 && text.starts_with("Left ") { // not translated
+        Some(tr("It works, but you use this key for shortcuts too. A right-hand one is calmer.").into())
     } else {
         None
     };

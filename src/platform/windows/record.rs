@@ -13,6 +13,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::super::{Recorded, Recording};
 use super::{ALTGR_FAKE_CTRL, typing};
+use crate::tr::tr;
 
 // Windows calls a hook on the thread that installed it.
 thread_local!(static RECORDED: RefCell<Option<Recorded>> = const { RefCell::new(None) });
@@ -46,7 +47,7 @@ pub fn record(mut on_key: impl FnMut(u32, bool) + Send + 'static) -> Result<Reco
     });
     match installed.recv() {
         Ok(true) => Ok(recording),
-        _ => Err("Could not listen to the keyboard.".into()),
+        _ => Err(tr("Could not listen to the keyboard.").into()),
     }
 }
 

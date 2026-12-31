@@ -6,6 +6,7 @@ use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, GetLastError};
 use windows_sys::Win32::Security::Credentials::*;
 
 use super::APP;
+use crate::tr::{fill, tr};
 
 /// Null-terminated UTF-16. The name says whose entry it is to whoever looks into the Credential Manager.
 fn target(name: &str) -> Vec<u16> {
@@ -36,17 +37,17 @@ pub fn set_secret(name: &str, value: Option<&str>) -> Result<(), String> {
             }
             return match GetLastError() {
                 ERROR_NOT_FOUND => Ok(()),
-                e => Err(format!("Windows couldn't remove the key (error {e})")),
+                e => Err(fill("Windows couldn't remove the key (error {error})", &[("error", &e.to_string())])),
             };
         };
         let mut credential: CREDENTIALW = std::mem::zeroed();
         credential.Type = CRED_TYPE_GENERIC;
         credential.TargetName = target.as_mut_ptr();
-        credential.CredentialBlobSize = u32::try_from(value.len()).map_err(|_| "The key is too long")?;
+        credential.CredentialBlobSize = u32::try_from(value.len()).map_err(|_| tr("The key is too long"))?;
         credential.CredentialBlob = value.as_ptr().cast_mut(); // only read
         credential.Persist = CRED_PERSIST_LOCAL_MACHINE;
         if CredWriteW(&credential, 0) == 0 {
-            return Err(format!("Windows couldn't save the key (error {})", GetLastError()));
+            return Err(fill("Windows couldn't save the key (error {error})", &[("error", &GetLastError().to_string())]));
         }
     }
     Ok(())

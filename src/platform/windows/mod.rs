@@ -24,6 +24,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::{APP, NEWS_TITLE, SETTINGS_TITLE, TOUR_TITLE};
 use crate::controller;
+use crate::tr::{self, tr};
 use tray::Choice;
 pub use typing::{backspace, mask_alt as hotkey_pressed, type_text};
 use win::w;
@@ -45,7 +46,7 @@ static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
 
 pub fn run(first_run: bool) -> Result<(), String> {
     unsafe {
-        CreateMutexW(null(), 0, w("Local\\hovirka").as_ptr());
+        CreateMutexW(null(), 0, w("Local\\hovirka").as_ptr()); // not translated
         if GetLastError() == ERROR_ALREADY_EXISTS {
             // Started again: show the settings of the one that's running.
             let hwnd = running();
@@ -65,14 +66,14 @@ pub fn run(first_run: bool) -> Result<(), String> {
         RegisterClassW(&wc);
         let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, class.as_ptr(), w(APP).as_ptr(), WS_POPUP, 0, 0, 10, 10, null_mut(), null_mut(), inst, null());
         if hwnd.is_null() {
-            return Err("Could not create the window.".into());
+            return Err(tr("Could not create the window.").into());
         }
-        TASKBAR_CREATED.store(RegisterWindowMessageW(w("TaskbarCreated").as_ptr()), Relaxed);
+        TASKBAR_CREATED.store(RegisterWindowMessageW(w("TaskbarCreated").as_ptr()), Relaxed); // not translated
 
         controller::start();
         let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), inst, 0);
         if hook.is_null() {
-            return Err("Could not listen for the hotkeys.".into());
+            return Err(tr("Could not listen for the hotkeys.").into());
         }
         watch_mouse(hwnd);
         tray::add(hwnd);
@@ -212,8 +213,11 @@ fn running() -> HWND {
     unsafe { FindWindowW(w(CLASS).as_ptr(), null()) }
 }
 
+/// By the title in any language: the window may have been opened in another one than the app speaks now.
 fn window(title: &str) -> HWND {
-    unsafe { FindWindowW(null(), w(title).as_ptr()) }
+    let translated = tr::entries().filter(|e| e.0 == title).map(|e| e.1);
+    let titles = std::iter::once(title.to_string()).chain(translated);
+    titles.map(|t| unsafe { FindWindowW(null(), w(&t).as_ptr()) }).find(|h| !h.is_null()).unwrap_or(null_mut())
 }
 
 /// Asks the window's program to close, and waits until it's gone.
@@ -300,11 +304,11 @@ fn folder(var: &str) -> PathBuf {
 }
 
 pub fn settings_dir() -> PathBuf {
-    folder("APPDATA")
+    folder("APPDATA") // not translated
 }
 
 pub fn data_dir() -> PathBuf {
-    folder("LOCALAPPDATA")
+    folder("LOCALAPPDATA") // not translated
 }
 
 pub fn locale() -> Option<String> {
@@ -321,13 +325,13 @@ pub fn ui_language() -> Option<String> {
 }
 
 pub fn curl() -> Command {
-    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into()));
-    let mut c = Command::new(system.join("System32").join("curl.exe"));
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())); // not translated
+    let mut c = Command::new(system.join("System32").join("curl.exe")); // not translated
     c.creation_flags(CREATE_NO_WINDOW);
     c
 }
 
-const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run"; // not translated
 
 pub fn autostart() -> bool {
     unsafe { RegGetValueW(HKEY_CURRENT_USER, w(RUN_KEY).as_ptr(), w(APP).as_ptr(), RRF_RT_REG_SZ, null_mut(), null_mut(), null_mut()) == 0 }

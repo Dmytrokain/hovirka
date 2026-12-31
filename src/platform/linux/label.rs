@@ -50,7 +50,7 @@ impl Label {
     pub fn new() -> Any<Label> {
         let (conn, number) = x11rb::connect(None)?;
         let screen = conn.setup().roots[number].clone();
-        let dpi = x11rb::resource_manager::new_from_default(&conn)?.get_value::<f32>("Xft.dpi", "").ok().flatten().unwrap_or(96.0);
+        let dpi = x11rb::resource_manager::new_from_default(&conn)?.get_value::<f32>("Xft.dpi", "").ok().flatten().unwrap_or(96.0); // not translated
         let argb = screen.allowed_depths.iter().filter(|d| d.depth == 32).flat_map(|d| &d.visuals).find(|v| v.class == VisualClass::TRUE_COLOR);
         let glass = argb.map(|v| Canvas::new(&conn, screen.root, 32, v.visual_id)).transpose()?;
         let plain = Canvas::new(&conn, screen.root, screen.root_depth, screen.root_visual)?;

@@ -7,6 +7,7 @@ use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaTypeAud
 use objc2_core_foundation::{CFBoolean, CFDictionary};
 
 use super::{Access, Need, Permission};
+use crate::tr::tr;
 
 /// Whether we have the Accessibility permission. `ask`: show the system's request if not.
 pub(super) fn trusted(ask: bool) -> bool {
@@ -29,11 +30,11 @@ pub fn permissions() -> Vec<Permission> {
     vec![
         Permission {
             need: Need::Accessibility,
-            name: "Accessibility",
-            why: "To notice the dictation keys and to type the text",
+            name: tr("Accessibility"),
+            why: tr("To notice the dictation keys and to type the text"),
             access: if trusted(false) { Access::Granted } else { Access::Denied },
         },
-        Permission { need: Need::Microphone, name: "Microphone", why: "To hear you while you hold a key", access: mic },
+        Permission { need: Need::Microphone, name: tr("Microphone"), why: tr("To hear you while you hold a key"), access: mic },
     ]
 }
 
@@ -42,14 +43,14 @@ pub fn ask_permission(need: Need) {
         Need::Accessibility => {
             // This puts the app in the list, so that the user only has to switch it on.
             trusted(true);
-            open_privacy("Privacy_Accessibility");
+            open_privacy("Privacy_Accessibility"); // not translated
         }
         Need::Microphone if microphone() == AVAuthorizationStatus::NotDetermined => unsafe {
             let done = block2::RcBlock::new(|_: objc2::runtime::Bool| {});
             AVMediaTypeAudio.map(|t| AVCaptureDevice::requestAccessForMediaType_completionHandler(t, &done));
         },
         // Once refused, macOS doesn't ask again.
-        Need::Microphone => open_privacy("Privacy_Microphone"),
+        Need::Microphone => open_privacy("Privacy_Microphone"), // not translated
     }
 }
 
