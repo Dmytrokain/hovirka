@@ -214,19 +214,23 @@ impl Choosing {
     }
 }
 
-/// Caps Lock and Fn: macOS doesn't tell when they are let go, so they can't be held to dictate.
+/// Caps Lock and Fn: the event tap doesn't see them let go, so they can't be held to dictate.
 const CAPS_LOCK: u32 = 57;
 const FN: u32 = 63;
 
 /// Called in the event tap for every key while one is being chosen.
 fn pressed(code: u32, down: bool) {
+    // Fn is held to type F1 to F12 on a laptop: the key that comes with it is the one meant.
+    if code == FN {
+        return;
+    }
     {
         let mut c = CHOOSING.lock().unwrap();
         if c.done.is_some() {
             return;
         }
-        let pressed = if down && (code == CAPS_LOCK || code == FN) {
-            // As a key that Hovirka doesn't know, so that it says so.
+        let pressed = if down && code == CAPS_LOCK {
+            // As Fn, which Hovirka has no name for, so that it says it can't use this key.
             Pressed::Done(vec![FN])
         } else {
             c.keys.get_or_insert_default().event(code, down)
