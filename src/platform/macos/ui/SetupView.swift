@@ -10,20 +10,27 @@ struct SetupView: View {
     @State private var started = false
     @State private var why = false
     @State private var tryText = ""
+    @ObservedObject private var mic = MicCheck.shared
 
     // Asked for each time, so that they're in the language of now.
     private var titles: [String] {
-        [tr("Two permissions, then you’re ready"), tr("Choose your languages"), tr("Try it")]
+        // What the check of the microphone says is its title.
+        let check = mic.now.heard == "well" ? tr("You’re heard well") : mic.now.heard == "nothing" ? tr("You can’t be heard") : tr("Check the microphone")
+        return [tr("Two permissions, then you’re ready"), tr("Choose your languages"), check, tr("Try it")]
     }
     private var subtitles: [String] {
-        [
+        let check = mic.now.heard == "well" ? tr("You can go on.")
+            : mic.now.heard == "nothing" ? tr("Say something, or choose another microphone.")
+            : tr("Press “Test” and say a few words.")
+        return [
             tr("macOS asks you to allow these once. Your voice never leaves this Mac."),
             tr("Each language has its own key. Hold it, speak, release."),
+            check,
             tr("The words appear at the cursor, in any app."),
         ]
     }
     private var steps: [String] {
-        [tr("Permissions"), tr("Languages"), tr("Try it")]
+        [tr("Permissions"), tr("Languages"), tr("Microphone"), tr("Try it")]
     }
 
     var body: some View {
@@ -44,12 +51,13 @@ struct SetupView: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(tr("Step {n} of {all}", ["n": "\(step + 1)", "all": "3"]))
+            .accessibilityLabel(tr("Step {n} of {all}", ["n": "\(step + 1)", "all": "\(steps.count)"]))
 
             Group {
                 switch step {
                 case 0: permissions(s)
                 case 1: languages(s)
+                case 2: microphone
                 default: tryIt(s)
                 }
             }
@@ -62,13 +70,17 @@ struct SetupView: View {
                     Button(tr("Back")) { step -= 1 }
                 }
                 Spacer()
-                if step == 2 {
+                if step == 3 {
                     Button(tr("Not now"), action: done).buttonStyle(.link)
                 }
-                if step < 2 {
+                // Nobody is held back by a microphone.
+                if step == 2 {
+                    Button(tr("Skip")) { step += 1 }.buttonStyle(.link)
+                }
+                if step < 3 {
                     Button(tr("Continue")) { step += 1 }
                         .keyboardShortcut(.defaultAction)
-                        .disabled(step == 0 ? !(s?.permitted ?? false) : !(s?.languagesReady ?? false) || (s?.binds.isEmpty ?? true))
+                        .disabled(step == 0 ? !(s?.permitted ?? false) : step == 1 && (!(s?.languagesReady ?? false) || (s?.binds.isEmpty ?? true)))
                 } else {
                     Button(tr("See what else it can do")) {
                         done()
@@ -138,6 +150,26 @@ struct SetupView: View {
         }
         .sheet(isPresented: $adding) { LanguagePicker().environmentObject(core).modifier(Themed()) }
         .onDisappear { core.stopRecording() }
+    }
+
+    /// The check of the microphone. It's open only from the button, and closed with the step.
+    var microphone: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HeardWave(heard: mic.now.heard)
+            Card {
+                HStack {
+                    Text(verbatim: tr("Microphone"))
+                    Spacer()
+                    MicrophonePicker().labelsHidden().fixedSize()
+                }
+                .padding(.horizontal, 12)
+                .frame(minHeight: 40)
+                Divider().padding(.leading, 12)
+                MicCheckRow()
+            }
+            MicNotes()
+        }
+        .onDisappear { mic.forget() }
     }
 
     @ViewBuilder func tryIt(_ s: AppState?) -> some View {

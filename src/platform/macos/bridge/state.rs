@@ -51,8 +51,9 @@ pub extern "C" fn tad_state() -> *mut c_char {
                 None => ("failed", 0.0, tr("Unknown language").into()),
             };
             format!(
-                "{{\"index\":{i},\"keyName\":{},\"custom\":{},\"lang\":{},\"langName\":{},\"status\":\"{st}\",\"progress\":{progress:.3},\"error\":{},\"mb\":{}}}",
+                "{{\"index\":{i},\"key\":{},\"keyName\":{},\"custom\":{},\"lang\":{},\"langName\":{},\"status\":\"{st}\",\"progress\":{progress:.3},\"error\":{},\"mb\":{}}}",
                 js(&b.key.name()),
+                js(&b.key.shown()),
                 Hotkey::first(i).is_some_and(|first| first != b.key),
                 js(&b.lang),
                 js(tr(langs::name(&b.lang).unwrap_or("?"))),
@@ -64,12 +65,14 @@ pub extern "C" fn tad_state() -> *mut c_char {
     let all_ready = s.binds.len() == wanted.len() && wanted.iter().all(|m| m.is_some_and(|m| models::find(m).is_some()));
     let used: Vec<&Model> = wanted.iter().flatten().copied().collect();
     let more = state_of_new(&s);
+    // Only to show them: never to a file or a log.
+    let recent: Vec<String> = controller::recent().iter().map(|t| js(t)).collect();
     let keys = KEY.lock().unwrap();
     let key = &keys[s.service as usize];
     let guide = state_of_guide(&s, key.saved);
     let rows = words_tab::state(&s);
     give(format!(
-        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"greet\":{},\"lastText\":{},\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},{rows},{guide},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
+        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"greet\":{},\"recent\":[{}],\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},{rows},{guide},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
         listening && permitted && all_ready && !s.binds.is_empty(),
         controller::paused(),
         perms.join(","),
@@ -80,12 +83,12 @@ pub extern "C" fn tad_state() -> *mut c_char {
         js(s.mic.as_deref().unwrap_or("")),
         platform::autostart(),
         s.greet,
-        js(&controller::last_text()),
+        recent.join(","),
         models::unused(&used).len(),
         s.hands_free,
         s.commands,
         s.fillers,
-        js(&s.undo_key.map_or_else(String::new, |k| k.name())),
+        js(&s.undo_key.map_or_else(String::new, |k| k.shown())),
         s.cloud,
         key.saved.map_or("null", |on| if on { "true" } else { "false" }),
         key.busy,

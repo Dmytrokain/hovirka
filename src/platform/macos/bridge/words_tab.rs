@@ -2,8 +2,9 @@
 
 use std::ffi::c_char;
 
-use super::{arg, change, js};
-use crate::settings::Settings;
+use super::{arg, change, give, js};
+use crate::settings::{self, Settings};
+use crate::{learn, words};
 use crate::text::{rules, snippets};
 
 pub(super) fn state(s: &Settings) -> String {
@@ -62,4 +63,27 @@ pub extern "C" fn tad_switch_rule(app: *const c_char, rule: i32, on: bool) {
 pub extern "C" fn tad_remove_rule(app: *const c_char) {
     let app = arg(app);
     change(|s| rules::remove(&mut s.rules, &app));
+}
+
+/// What can be remembered from a correction of the last text, three at most: the entry, whether it's among the words
+/// already, and the other cases that aren't.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_suggest(typed: *const c_char, corrected: *const c_char) -> *mut c_char {
+    let s = settings::get();
+    let all: Vec<String> = learn::suggest(&arg(typed), &arg(corrected))
+        .into_iter()
+        .take(3)
+        .map(|e| {
+            let cases: Vec<String> = learn::forms(&e).iter().filter(|c| !s.words.contains(c)).map(|c| js(c)).collect();
+            format!("{{\"entry\":{},\"known\":{},\"cases\":[{}]}}", js(&e), s.words.contains(&e), cases.join(","))
+        })
+        .collect();
+    give(format!("[{}]", all.join(",")))
+}
+
+/// Adds these to the user's words, one in each line.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_add_words(text: *const c_char) {
+    let text = arg(text);
+    change(|s| s.words.extend(words::lines(&text)));
 }

@@ -44,6 +44,8 @@ enum Windows {
     }
 
     static func closed() {
+        // A check of the microphone ends with its window.
+        MicCheck.shared.forget()
         DispatchQueue.main.async {
             let open = [settings, setup, tour, news].contains { $0?.isVisible == true }
             if !open { NSApp.setActivationPolicy(.accessory) }
@@ -127,4 +129,9 @@ public func uiOpenNews() {
 @_cdecl("tad_ui_refresh")
 public func uiRefresh() {
     MainActor.assumeIsolated { Core.shared.refresh() }
+}
+
+@_cdecl("tad_ui_icon")
+public func uiIcon() {
+    MainActor.assumeIsolated { StatusBar.shared.update() }
 }

@@ -290,5 +290,5 @@ struct Chips: View {
 
 /// The key of the user's first language, which the stage shows.
 func stageKey(_ s: AppState?) -> String {
-    s?.binds.first?.keyName ?? "Right Option" // not translated
+    s?.binds.first?.keyName ?? tr("Right Option")
 }
