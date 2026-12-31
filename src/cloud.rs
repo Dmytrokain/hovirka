@@ -183,6 +183,9 @@ pub const TIMEOUT: Duration = Duration::from_secs(20);
 /// Longer for the user's own server, which may still be loading the model.
 pub const SERVER_TIMEOUT: Duration = Duration::from_secs(60);
 
+/// The most bytes of an answer: a server gone wrong mustn't fill the memory.
+const MOST: usize = 10_000_000;
+
 fn timeout(service: Service) -> Duration {
     match service {
         Service::Server => SERVER_TIMEOUT,
@@ -351,7 +354,7 @@ pub fn config(to: &Target, key: Option<&str>, body: &str) -> Result<String, Stri
     // and would see them unencrypted.
     let local = if to.place() == Place::Away { "" } else { "noproxy = \"*\"\n" };
     Ok(format!(
-        "url = {}\nproto = \"{proto}\"\ngloboff\n{local}silent\nconnect-timeout = 5\nmax-time = {}\n\
+        "url = {}\nproto = \"{proto}\"\ngloboff\n{local}silent\nconnect-timeout = 5\nmax-time = {}\nmax-filesize = {MOST}\n\
          {auth}header = \"content-type: application/json\"\ndata-raw = {}\nwrite-out = \"\\n%{{http_code}}\"\n",
         quoted(&url),
         timeout(to.service).as_secs(),
@@ -400,6 +403,7 @@ pub fn rewrite(to: &Target, key: Option<&str>, said: &str, request: &str) -> Res
             // The internet has nothing to do with a server this close.
             Some(5 | 6 | 7 | 28) if to.place() != Place::Away => "your server doesn't answer, is it running?".into(),
             Some(5 | 6 | 7 | 28) => format!("no connection to {who}, check the internet"),
+            Some(63) => format!("{who}'s answer is too long"),
             Some(35 | 60) => format!("no secure connection to {who}"),
             code => format!("the connection to {who} broke (curl error {})", code.unwrap_or(-1)),
         });

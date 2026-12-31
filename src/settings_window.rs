@@ -40,7 +40,7 @@ use crate::look::Windows;
 use crate::platform::{Access, NEWS_TITLE, Permission, SETTINGS_TITLE, TOUR_TITLE};
 use crate::settings::{self, NEWS, Settings, Slot, one_line as tidy};
 use crate::tour_window::Show;
-use crate::{api_key, audio, learn, platform, words};
+use crate::{api_key, audio, platform, words};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {

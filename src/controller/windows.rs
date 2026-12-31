@@ -98,8 +98,8 @@ pub fn greet() {
     }
 }
 
-/// Shows what's new, once after an update; otherwise only that the app is on. A new user has no news. Call it before any window is opened: they keep the
-/// settings as they found them.
+/// Shows what's new, once after an update; otherwise only that the app is on. A new user has no news. Call it before any
+/// window is opened: they keep the settings as they found them.
 #[cfg(not(target_os = "macos"))]
 pub fn show_news(first_run: bool) {
     let seen = || {
