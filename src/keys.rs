@@ -344,8 +344,10 @@ impl Keys {
         if let (true, Some(alone)) = (down, &mut self.undo_down) {
             *alone = false;
         }
-        // A combination may grow out of the key already held.
-        if down && !repeat && self.state != State::Locked && (self.state == State::Idle || self.key.code != Some(code)) {
+        // A combination may grow out of the key already held. With nothing held, what looks like a repeat is a press
+        // after a release that wasn't seen.
+        let fresh = !repeat || self.state == State::Idle;
+        if down && fresh && self.state != State::Locked && (self.state == State::Idle || self.key.code != Some(code)) {
             let combination = self.binds.iter().find(|b| b.key.with != 0 && self.completes(b.key, code));
             let alone = || self.binds.iter().find(|b| self.state == State::Idle && b.key == Hotkey::alone(code));
             if let Some(b) = combination.or_else(alone) {
@@ -695,6 +697,59 @@ mod tests {
         tap(&mut k, a);
         assert!(k.locked());
         assert!(k.unlock() && !k.locked());
+    }
+
+    #[test]
+    fn a_release_that_was_not_seen_is_made_up_for() {
+        let (ctrl, alt) = (code(FIRST[0]), code(FIRST[1]));
+        let mut k = keys(&[("F9", "de")]);
+        k.binds[0].key.with = CTRL;
+        k.event(ctrl, true);
+        // The system says it's up, so F9 alone is F9 again.
+        assert_eq!(k.missed(|_| Some(true)), Vec::<u32>::new());
+        assert_eq!(k.missed(|_| Some(false)), [ctrl]);
+        k.event(ctrl, false);
+        assert_eq!(k.event(code("F9"), true), (Action::None, false));
+        // And it's no undo.
+        k.undo_key = Some(Hotkey::alone(alt));
+        k.event(alt, true);
+        k.missed(|_| Some(false));
+        assert_eq!(k.event(alt, false), (Action::None, false));
+    }
+
+    #[test]
+    fn a_locked_combination_keeps_its_key_hidden() {
+        let (ctrl, f9) = (code(FIRST[0]), code("F9"));
+        let mut k = keys(&[("F9", "de")]);
+        k.binds[0].key.with = CTRL;
+        k.hands_free = true;
+        let t = Instant::now();
+        let at = |ms| t + Duration::from_millis(ms);
+        k.event_at(ctrl, true, at(0));
+        k.event_at(f9, true, at(10));
+        k.event_at(f9, false, at(20));
+        k.event_at(f9, true, at(30));
+        // Locked by letting go of the modifier, with the key still down and repeating.
+        assert_eq!(k.event_at(ctrl, false, at(40)), (Action::None, false));
+        assert!(k.locked());
+        assert_eq!(k.event_at(f9, true, at(50)), (Action::None, true));
+        assert_eq!(k.event_at(f9, false, at(60)), (Action::None, true));
+        // Its modifiers don't cancel; without them it's another key.
+        assert_eq!(k.event_at(ctrl, true, at(900)), (Action::None, false));
+        k.event_at(ctrl, false, at(910));
+        assert_eq!(k.event_at(f9, true, at(920)), (Action::Cancel, false));
+    }
+
+    #[test]
+    fn an_undo_combination_may_grow_out_of_a_dictation_key() {
+        let (ctrl, f9) = (code(FIRST[0]), code("F9"));
+        let mut k = keys(&[(FIRST[0], "en")]);
+        k.undo_key = Some(Hotkey { with: CTRL, code: Some(f9) });
+        assert_eq!(k.event(ctrl, true).0, start("en"));
+        assert_eq!(k.event(f9, true), (Action::Undo, true));
+        assert_eq!(k.event(ctrl, false), (Action::None, false));
+        assert_eq!(k.event(f9, false), (Action::None, true));
+        assert!(k.held().is_none());
     }
 
     #[test]

@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::Ordering::Relaxed;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{ConnectionExt as _, GetKeyboardMappingReply, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, KeyButMask, Window};
@@ -45,10 +45,12 @@ fn pause(ms: u64) {
     std::thread::sleep(Duration::from_millis(ms));
 }
 
-/// With Ctrl or Alt still down, letters would act as shortcuts, and Backspace would take whole words.
+/// With Ctrl or Alt still down, letters would act as shortcuts, and Backspace would take whole words. Not forever:
+/// a stuck key mustn't keep the words.
 fn wait_for_modifiers(conn: &RustConnection, root: Window) -> Any<()> {
     let held = KeyButMask::SHIFT | KeyButMask::CONTROL | KeyButMask::MOD1 | KeyButMask::MOD4 | KeyButMask::MOD5;
-    while u16::from(conn.query_pointer(root)?.reply()?.mask) & u16::from(held) != 0 {
+    let since = Instant::now();
+    while u16::from(conn.query_pointer(root)?.reply()?.mask) & u16::from(held) != 0 && since.elapsed() < Duration::from_secs(10) {
         pause(10);
     }
     Ok(())
