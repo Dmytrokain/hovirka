@@ -87,6 +87,10 @@ impl Window {
                 if searching {
                     return self.results(ui);
                 }
+                // What is out of sight isn't drawn, and the found row has to be, to be looked for.
+                if self.found.as_ref().is_some_and(|f| !f.scrolled) {
+                    ui.set_clip_rect(ui.clip_rect().expand2(vec2(0.0, 10_000.0)));
+                }
                 match self.tab {
                     Tab::Languages => self.languages_tab(ui),
                     Tab::Dictation => self.dictation_tab(ui),
@@ -590,6 +594,11 @@ mod tests {
             }
         }
         assert_eq!((w.tab, w.found.as_ref().map(|f| f.anchor)), (Tab::Dictation, Some("Hands-free")));
+        draw(&mut w, vec![]);
+        assert!(w.found.as_ref().is_some_and(|f| f.scrolled));
+        // Also a row that is below what one sees.
+        w.go(Tab::Dictation);
+        w.found = Some(Found { anchor: "Milestones", until: Instant::now() + SHOWN_FOR, scrolled: false });
         draw(&mut w, vec![]);
         assert!(w.found.as_ref().is_some_and(|f| f.scrolled));
     }
