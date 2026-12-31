@@ -26,6 +26,7 @@ use objc2_foundation::{NSLocale, NSPoint, NSRect, NSSize};
 use super::text::Text;
 use super::{APP, Access, Need, Permission, single};
 use crate::controller;
+use crate::settings::{self, NEWS};
 
 #[path = "macos_bridge.rs"]
 mod bridge;
@@ -65,12 +66,31 @@ pub fn run(first_run: bool) -> Result<(), String> {
         });
     }
     unsafe { bridge::tad_ui_start() };
+    let news = news(first_run);
+    if news {
+        bridge::updated();
+        unsafe { bridge::tad_ui_open_news() };
+    }
     // The setup asks for what's missing, and gets the languages ready.
     if first_run || !(listening && super::all_permitted()) {
         unsafe { bridge::tad_ui_open_setup() };
     }
     app.run();
     Ok(())
+}
+
+/// Whether to show what's new: once after an update. A new user has seen nothing older, so is just marked as told.
+fn news(first_run: bool) -> bool {
+    let mut s = settings::get();
+    let news = s.has_news(env!("CARGO_PKG_VERSION"));
+    if !(news || first_run) {
+        return false;
+    }
+    s.seen = NEWS.into();
+    if let Err(e) = settings::set(s) {
+        message(&format!("Can't save the settings: {e}"));
+    }
+    news && !first_run
 }
 
 fn quit() {

@@ -20,12 +20,28 @@ void tad_set_commands(bool on);
 void tad_set_fillers(bool on);
 void tad_set_undo_key(int32_t key);
 void tad_set_cloud(bool on);
+// Services are 0 Claude, 1 GPT, 2 the user's own server.
+void tad_set_service(int32_t service);
 void tad_read_key(void);
-void tad_save_key(const char *key);
-void tad_remove_key(void);
+void tad_save_key(int32_t service, const char *key);
+void tad_remove_key(int32_t service);
+void tad_set_server(const char *address);
+void tad_set_model(const char *model);
+void tad_test(const char *key);
+void tad_set_name(const char *name);
+void tad_say_name(const char *lang);
+bool tad_add_snippet(const char *phrase, const char *text);
+void tad_news_seen(void);
 bool tad_set_autostart(bool on);
 void tad_set_paused(bool on);
 void tad_retry(int32_t index);
 void tad_delete_unused(void);
 void tad_ask_permission(int32_t need);
 void tad_quit(void);
+
+// The stage of the tour (window 0) and of "What's new" (window 1).
+void tad_stage_open(int32_t window, int32_t group, bool still, bool fresh);
+void tad_stage_play(int32_t window, int32_t demo);
+void tad_stage_press(int32_t window);
+void tad_stage_release(int32_t window);
+char *tad_stage_view(int32_t window, const char *say, const char *types);

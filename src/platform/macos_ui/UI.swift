@@ -66,6 +66,32 @@ struct AppState: Decodable, Equatable {
     let keySaved: Bool?
     let keyBusy: Bool
     let keyError: String
+    // 0 Claude, 1 GPT, 2 the user's own server.
+    let service: Int
+    let server: String
+    let model: String
+    let urlError: String
+    let staysHere: Bool
+    let testing: Bool
+    let testOk: Bool
+    let testError: String
+    let name: String
+    let nameShort: Bool
+    let names: [HeardName]
+    // The language whose name is being listened for; empty for none.
+    let saying: String
+    let news: String
+    let fresh: Bool
+    let added: Int
+}
+
+/// How the name is heard in one language.
+struct HeardName: Decodable, Equatable, Identifiable {
+    let lang: String
+    let langName: String
+    let heard: String
+    let problem: String
+    var id: String { lang }
 }
 
 struct Language: Decodable, Identifiable {
@@ -217,8 +243,11 @@ final class StatusBar: NSObject {
 enum Windows {
     static var settings: NSWindow?
     static var setup: NSWindow?
+    static var tour: NSWindow?
+    static var news: NSWindow?
 
-    static func open(_ window: inout NSWindow?, title: String, plain: Bool, make: () -> AnyView) {
+    /// Without `activate` the window shows, but the keyboard stays where the user is.
+    static func open(_ window: inout NSWindow?, title: String, plain: Bool, activate: Bool = true, make: () -> AnyView) {
         StatusBar.shared.close()
         if window == nil {
             let host = NSHostingController(rootView: make())
@@ -241,13 +270,17 @@ enum Windows {
         }
         // In the Dock and app switcher while a window is open, like any app with one.
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        if activate {
+            NSApp.activate(ignoringOtherApps: true)
+            window?.makeKeyAndOrderFront(nil)
+        } else {
+            window?.orderFrontRegardless()
+        }
     }
 
     static func closed() {
         DispatchQueue.main.async {
-            let open = [settings, setup].contains { $0?.isVisible == true }
+            let open = [settings, setup, tour, news].contains { $0?.isVisible == true }
             if !open { NSApp.setActivationPolicy(.accessory) }
         }
     }
@@ -263,6 +296,25 @@ enum Windows {
         open(&setup, title: "Set Up Hovirka", plain: true) {
             AnyView(SetupView(done: { Windows.setup?.close() }).environmentObject(Core.shared))
         }
+    }
+
+    static func openTour() {
+        // From the start, unless it's only brought to the front.
+        if tour?.isVisible != true && tour?.isMiniaturized != true { StagePlayer.tour.go(0, fresh: true) }
+        open(&tour, title: "Hovirka", plain: false) {
+            AnyView(TourView(close: { Windows.tour?.close() }).environmentObject(Core.shared))
+        }
+        StagePlayer.tour.host = tour
+        StagePlayer.tour.watchKeys()
+    }
+
+    static func openNews(activate: Bool = true) {
+        if activate { Core.shared.then { tad_news_seen() } }
+        if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(5, fresh: true) }
+        open(&news, title: "Hovirka", plain: false, activate: activate) {
+            AnyView(NewsView(close: { Windows.news?.close() }).environmentObject(Core.shared))
+        }
+        StagePlayer.news.host = news
     }
 }
 
@@ -316,14 +368,36 @@ public func uiOpenSetup() {
     MainActor.assumeIsolated { Windows.openSetup() }
 }
 
+/// After an update, by itself.
+@_cdecl("tad_ui_open_news")
+public func uiOpenNews() {
+    MainActor.assumeIsolated { Windows.openNews(activate: false) }
+}
+
 // MARK: - Pieces
+
+extension Color {
+    /// One color for the light theme and another for the dark one.
+    static func themed(light: NSColor, dark: NSColor) -> Color {
+        Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light })
+    }
+
+    // The system's green is too pale to read on a light background.
+    static let ready = themed(light: NSColor(srgbRed: 0.07, green: 0.48, blue: 0.18, alpha: 1), dark: .systemGreen)
+}
+
+/// Opens a page in the user's browser.
+func browse(_ address: String) {
+    if let url = URL(string: address) { NSWorkspace.shared.open(url) }
+}
 
 /// The app's mark: the icon on a dark rounded square.
 struct AppMark: View {
     var size: CGFloat
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
-            .fill(Color(red: 0.11, green: 0.11, blue: 0.12))
+            // Lighter in the dark theme, where the square would be lost in the background.
+            .fill(Color.themed(light: NSColor(srgbRed: 0.11, green: 0.11, blue: 0.12, alpha: 1), dark: NSColor(srgbRed: 0.23, green: 0.23, blue: 0.24, alpha: 1)))
             .frame(width: size, height: size)
             .overlay(Image(nsImage: Icon.make(crossed: false)).renderingMode(.template).resizable().foregroundStyle(.white).frame(width: size * 0.62, height: size * 0.62))
             .accessibilityHidden(true)
@@ -353,7 +427,7 @@ struct LanguageStatus: View {
         switch bind.status {
         case "ready":
             HStack(spacing: 4) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.ready)
                 Text("Ready").foregroundStyle(.secondary)
             }
             .font(.callout)
@@ -442,7 +516,7 @@ struct PermissionButton: View {
     var body: some View {
         if p.granted {
             HStack(spacing: 4) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.ready)
                 Text("Allowed").foregroundStyle(.secondary)
             }
             .font(.callout)
@@ -484,7 +558,7 @@ struct PopoverView: View {
                 AppMark(size: 32)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Hovirka").font(.headline)
-                    Text(status(s)).font(.caption).foregroundStyle(s?.ready == true && s?.paused == false ? .green : .secondary)
+                    Text(status(s)).font(.caption).foregroundStyle(s?.ready == true && s?.paused == false ? Color.ready : Color.secondary)
                 }
                 Spacer()
                 Toggle("Dictation", isOn: Binding(
@@ -547,6 +621,8 @@ struct PopoverView: View {
 
             VStack(spacing: 0) {
                 Divider().padding(.horizontal, -14).padding(.bottom, 6)
+                MenuRow(title: "What’s new in \(s?.news ?? "")", shortcut: "", badge: s?.fresh ?? false) { Windows.openNews() }
+                MenuRow(title: "Take the tour", shortcut: "") { Windows.openTour() }
                 MenuRow(title: "Settings…", shortcut: "⌘,") { Windows.openSettings() }
                 if Updates.available {
                     MenuRow(title: "Check for Updates…", shortcut: "") { Updates.check() }
@@ -583,6 +659,7 @@ struct Card<Content: View>: View {
 struct MenuRow: View {
     let title: String
     let shortcut: String
+    var badge = false
     let action: () -> Void
     @State private var hover = false
 
@@ -590,6 +667,11 @@ struct MenuRow: View {
         Button(action: action) {
             HStack {
                 Text(title)
+                if badge {
+                    Text("New").font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Capsule().fill(Color.accentColor))
+                }
                 Spacer()
                 Text(shortcut).foregroundStyle(hover ? .white.opacity(0.85) : .secondary)
             }
@@ -657,12 +739,19 @@ struct SetupView: View {
                     Button("Back") { step -= 1 }
                 }
                 Spacer()
+                if step == 2 {
+                    Button("Not now", action: done).buttonStyle(.link)
+                }
                 if step < 2 {
                     Button("Continue") { step += 1 }
                         .keyboardShortcut(.defaultAction)
                         .disabled(step == 0 ? !(s?.permitted ?? false) : !(s?.languagesReady ?? false) || (s?.binds.isEmpty ?? true))
                 } else {
-                    Button("Done", action: done).keyboardShortcut(.defaultAction)
+                    Button("See what else it can do") {
+                        done()
+                        Windows.openTour()
+                    }
+                    .keyboardShortcut(.defaultAction)
                 }
             }
         }
@@ -740,7 +829,7 @@ struct SetupView: View {
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor)))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.15)))
             if !tryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Label("It works. Hovirka stays in the menu bar.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label("It works. Hovirka stays in the menu bar.", systemImage: "checkmark.circle.fill").foregroundStyle(Color.ready)
             } else {
                 Text("You can change keys and languages later in Settings.").font(.callout).foregroundStyle(.secondary)
             }
@@ -792,52 +881,281 @@ struct DictationSection: View {
     }
 }
 
-/// The switch for rewriting with Claude, and the user's API key.
+/// A field's text, and what of it has been saved.
+struct Draft {
+    var text = ""
+    var saved = ""
+
+    /// Takes the app's value, unless something else is being typed.
+    mutating func take(_ value: String) {
+        if text == saved { (text, saved) = (value, value) }
+    }
+
+    mutating func commit(_ save: (String) -> Void) {
+        if text != saved {
+            saved = text
+            save(text)
+        }
+    }
+}
+
+/// A field that is saved when the user has finished: on Return, or on going elsewhere.
+struct SavedField: View {
+    let title: String
+    var prompt = ""
+    let value: String
+    @Binding var draft: Draft
+    let save: (String) -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField(title, text: $draft.text, prompt: Text(verbatim: prompt))
+            .labelsHidden()
+            .textFieldStyle(.roundedBorder)
+            .focused($focused)
+            .onSubmit { draft.commit(save) }
+            .onChange(of: focused) { on in if !on { draft.commit(save) } }
+            // A click elsewhere in the window doesn't end the typing on a Mac, and neither does closing it.
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in draft.commit(save) }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in draft.commit(save) }
+            .onAppear { draft.take(value) }
+            .onChange(of: value) { new in draft.take(new) }
+    }
+}
+
+/// Who rewrites.
+struct ServicePicker: View {
+    @EnvironmentObject var core: Core
+
+    var body: some View {
+        Picker("Service", selection: Binding(
+            get: { core.state?.service ?? 0 },
+            set: { i in core.then { tad_set_service(Int32(i)) } }
+        )) {
+            Text("Claude").tag(0)
+            Text("GPT").tag(1)
+            Text("Other server").tag(2)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+}
+
+/// The app's messages are written to follow other words.
+func sentence(_ text: String) -> String {
+    text.prefix(1).uppercased() + text.dropFirst()
+}
+
+/// Rewriting with Claude, GPT or a server of the user's own, and what the user calls the app.
 struct RewritingSection: View {
     @EnvironmentObject var core: Core
     @State private var key = ""
+    @State private var address = Draft()
+    @State private var model = Draft()
+    @State private var name = Draft()
 
     var body: some View {
         let s = core.state
+        let service = s?.service ?? 0
         Section {
-            Explained(note: "End what you dictate with “Hovirka, make it friendlier”. The text of that dictation is then sent to Anthropic, with your API key and at your cost. Everything else stays on this Mac.") {
-                Toggle("Ask Claude to rewrite", isOn: Binding(
+            Explained(note: "End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this Mac.") {
+                Toggle("Rewrite with AI", isOn: Binding(
                     get: { s?.cloud ?? false },
                     set: { on in core.then { tad_set_cloud(on) } }
                 ))
             }
-            HStack {
-                Text("API key")
+            HStack(spacing: 8) {
+                AppMark(size: 24)
+                Text(verbatim: "Hovirka + \(["Claude", "GPT", "your server"][min(max(service, 0), 2)])").fontWeight(.semibold)
                 Spacer()
-                if s?.keySaved == true {
-                    Text("Saved").foregroundStyle(.secondary)
-                    Button("Remove") { core.then { tad_remove_key() } }
-                } else {
-                    SecureField("API key", text: $key)
-                        .labelsHidden()
-                        .frame(width: 220)
-                        .onSubmit(save)
-                    Button("Save", action: save)
-                        .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                ServicePicker()
+            }
+            if service == 2 {
+                field("Address", prompt: "http://localhost:11434/v1", value: s?.server ?? "", draft: $address, save: setAddress)
+                field("Model", prompt: "llama3.2", value: s?.model ?? "", draft: $model, save: setModel)
+                if let e = s?.urlError, !e.isEmpty {
+                    Text(verbatim: sentence(e)).font(.caption).foregroundStyle(.red)
                 }
             }
-            .disabled(s?.keyBusy ?? false)
-            if let problem = s?.keyError, !problem.isEmpty {
-                Text(verbatim: problem).font(.caption).foregroundStyle(.red)
-            }
+            keyRow(s, service)
+            if service == 2 { testRow(s) }
+            nameRows(s)
         } header: {
             Text("Rewriting")
         } footer: {
-            Text(verbatim: "Get a key at platform.claude.com. You can ask in English, Ukrainian, Russian, Polish, German, Spanish or French, as “Говірка, коротше”.").font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: footer(s, service)).font(.caption).foregroundStyle(.secondary)
         }
+        // A key typed for one service must not go to another.
+        .onChange(of: service) { _ in key = "" }
         // Kept while it isn't saved, so that it can be tried again.
         .onChange(of: s?.keySaved) { saved in
             if saved == true { key = "" }
         }
     }
 
-    func save() {
-        core.then { key.withCString { tad_save_key($0) } }
+    func field(_ title: String, prompt: String, value: String, draft: Binding<Draft>, save: @escaping (String) -> Void) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            SavedField(title: title, prompt: prompt, value: value, draft: draft, save: save).frame(width: 280)
+        }
+    }
+
+    @ViewBuilder func keyRow(_ s: AppState?, _ service: Int) -> some View {
+        let empty = key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        HStack {
+            Text("API key")
+            Spacer()
+            if s?.keySaved == true {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.ready)
+                Text("Saved").foregroundStyle(.secondary)
+                Button("Remove") { core.then { tad_remove_key(Int32(service)) } }
+            } else {
+                SecureField("API key", text: $key, prompt: Text(verbatim: service == 2 ? "Only if the server asks for one" : "sk-..."))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 240)
+                    .onSubmit { saveKey(service) }
+                // A server of one's own mostly needs none.
+                if service != 2 || !empty {
+                    Button("Save") { saveKey(service) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(empty)
+                }
+            }
+        }
+        .disabled(s?.keyBusy ?? false)
+        if let problem = s?.keyError, !problem.isEmpty {
+            Text(verbatim: problem).font(.caption).foregroundStyle(.red)
+        }
+    }
+
+    @ViewBuilder func testRow(_ s: AppState?) -> some View {
+        HStack {
+            if s?.testing == true {
+                ProgressView().controlSize(.small)
+                Text("Testing…").foregroundStyle(.secondary)
+            } else if s?.testOk == true {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.ready)
+                Text("It answers").foregroundStyle(.secondary)
+            } else if let e = s?.testError, !e.isEmpty {
+                Text(verbatim: sentence(e)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Button("Test") {
+                // What is still being typed counts too.
+                address.commit(setAddress)
+                model.commit(setModel)
+                let typed = key
+                if !typed.isEmpty { saveKey(2) }
+                core.then { typed.withCString { tad_test($0) } }
+            }
+            .disabled(s?.testing == true || s?.keyBusy == true || address.text.isEmpty)
+        }
+    }
+
+    @ViewBuilder func nameRows(_ s: AppState?) -> some View {
+        Explained(note: "What you call it when you ask. “Hovirka” always works too.") {
+            HStack {
+                Text("Its name")
+                Spacer()
+                SavedField(title: "Its name", prompt: "Hovirka", value: s?.name ?? "", draft: $name, save: setName).frame(width: 150)
+            }
+        }
+        if s?.nameShort == true {
+            Text("At least three letters, or it would be heard by chance.").font(.caption).foregroundStyle(.secondary)
+        }
+        ForEach(s?.names ?? []) { n in
+            HStack {
+                Text(n.langName)
+                Spacer()
+                if s?.saying == n.lang {
+                    ProgressView().controlSize(.small)
+                    Text("Listening…").foregroundStyle(.secondary)
+                } else {
+                    if !n.problem.isEmpty {
+                        Text(verbatim: n.problem).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Group {
+                        if n.heard.isEmpty {
+                            Button("Say it") { say(n.lang) }
+                        } else {
+                            Button { say(n.lang) } label: {
+                                HStack(spacing: 6) {
+                                    Circle().fill(Color.ready).frame(width: 8, height: 8)
+                                    Text(verbatim: "Heard “\(n.heard)”").foregroundStyle(.secondary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .help("Say it again")
+                        }
+                    }
+                    .disabled(s?.saying.isEmpty == false)
+                }
+            }
+        }
+        if s?.names.isEmpty == false {
+            Text("Say the name once in each of your languages, and Hovirka learns how it’s heard.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    /// Where the text goes, honestly.
+    func footer(_ s: AppState?, _ service: Int) -> String {
+        if service == 0 { return "The text of that dictation goes to Anthropic, with your API key and at your cost. Get a key at platform.claude.com." }
+        if service == 1 { return "The text of that dictation goes to OpenAI, with your API key and at your cost. Get a key at platform.openai.com." }
+        let what = "For any server that understands OpenAI’s format, such as Ollama."
+        guard let s, !s.server.isEmpty else { return what }
+        if s.staysHere { return what + " This address is on your Mac, so the text stays there." }
+        return s.urlError.isEmpty ? what + " The text of that dictation goes to the server at this address." : what
+    }
+
+    func saveKey(_ service: Int) {
+        core.then { key.withCString { tad_save_key(Int32(service), $0) } }
+    }
+
+    func setAddress(_ text: String) {
+        core.then { text.withCString { tad_set_server($0) } }
+    }
+
+    func setModel(_ text: String) {
+        core.then { text.withCString { tad_set_model($0) } }
+    }
+
+    func setName(_ text: String) {
+        core.then { text.withCString { tad_set_name($0) } }
+    }
+
+    func say(_ lang: String) {
+        name.commit(setName)
+        core.then { lang.withCString { tad_say_name($0) } }
+    }
+}
+
+/// The tour, the news, and a way to reach the authors.
+struct HelpSection: View {
+    @EnvironmentObject var core: Core
+
+    var body: some View {
+        Section("Help") {
+            HStack {
+                Text("What Hovirka can do")
+                Spacer()
+                Button("Take the tour") { Windows.openTour() }
+            }
+            HStack {
+                Text(verbatim: "What’s new in \(core.state?.news ?? "")")
+                Spacer()
+                Button("Show") { Windows.openNews() }
+            }
+            Explained(note: "A question, an idea or a problem: @jstginger on Telegram. It opens in your browser, and nothing is sent by itself.") {
+                HStack {
+                    Text("Write to us")
+                    Spacer()
+                    Button("Open Telegram") { browse("https://t.me/jstginger") }
+                }
+            }
+        }
     }
 }
 
@@ -880,6 +1198,8 @@ struct SettingsView: View {
                     .font(.body)
                     .frame(height: 84)
                     .onChange(of: snippets) { text in core.then { text.withCString { tad_set_snippets($0) } } }
+                    // One added in the tour, which the text here would otherwise overwrite.
+                    .onChange(of: s?.added) { _ in snippets = core.state?.snippets ?? "" }
             } header: {
                 Text("Snippets")
             } footer: {
@@ -943,6 +1263,8 @@ struct SettingsView: View {
                 }
             }
 
+            HelpSection()
+
             Section {
                 VStack(spacing: 4) {
                     Text("Changes are saved right away. Your voice never leaves this Mac.")
@@ -964,5 +1286,589 @@ struct SettingsView: View {
             rules = core.state?.rules ?? ""
         }
         .sheet(isPresented: $adding) { LanguagePicker().environmentObject(core) }
+    }
+}
+
+// MARK: - The stage of the tour and of "What's new"
+
+struct StageWord: Decodable, Equatable {
+    let text: String
+    // 0 plain, 1 a command, 2 may still change, 3 won't be typed.
+    let look: Int
+}
+
+/// What the stage shows at one moment: `demo::View`.
+struct StagePicture: Decodable, Equatable {
+    let demo: Int
+    let typed: String
+    let words: [StageWord]
+    let lang: String
+    let lit: Bool
+    let loud: Double
+    let hint: String
+    let moving: Bool
+}
+
+/// Asks the app what to draw, about 30 times a second while something moves and the window can be seen.
+@MainActor
+final class StagePlayer: ObservableObject {
+    static let tour = StagePlayer(window: 0)
+    static let news = StagePlayer(window: 1)
+
+    let window: Int32
+    @Published private(set) var picture: StagePicture?
+    /// For the wave.
+    @Published private(set) var time = 0.0
+    @Published private(set) var step = 0
+    /// The user's own snippet, as they type it.
+    var say = ""
+    var types = ""
+    weak var host: NSWindow?
+    private var timer: Timer?
+    private var keys: Any?
+
+    init(window: Int32) {
+        self.window = window
+    }
+
+    /// The tour's step, or 5 for the news. `fresh` when the window opens.
+    func go(_ to: Int, fresh: Bool = false) {
+        step = to
+        tad_stage_open(window, Int32(to), NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, fresh)
+        look()
+    }
+
+    func play(_ demo: Int) {
+        tad_stage_play(window, Int32(demo))
+        look()
+    }
+
+    func press(_ down: Bool) {
+        if down { tad_stage_press(window) } else { tad_stage_release(window) }
+        look()
+    }
+
+    func look() {
+        picture = take(say.withCString { s in types.withCString { t in tad_stage_view(window, s, t) } })
+        if picture?.moving != true {
+            timer?.invalidate()
+            timer = nil
+        } else if timer == nil {
+            let t = Timer(timeInterval: 1.0 / 30, repeats: true) { _ in
+                MainActor.assumeIsolated { self.tick() }
+            }
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
+        }
+    }
+
+    private func tick() {
+        // Closed: nothing to draw until it opens again, which starts over.
+        if let w = host, !w.isVisible, !w.isMiniaturized, !NSApp.isHidden {
+            timer?.invalidate()
+            timer = nil
+            return
+        }
+        if host?.occlusionState.contains(.visible) == false { return }
+        time = Date.timeIntervalSinceReferenceDate
+        look()
+    }
+
+    /// Space and Return press the key on the stage, in the steps that have one.
+    func watchKeys() {
+        if keys != nil { return }
+        keys = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
+            let taken = MainActor.assumeIsolated { StagePlayer.tour.takes(event) }
+            return taken ? nil : event
+        }
+    }
+
+    private func takes(_ event: NSEvent) -> Bool {
+        // Space, Return and Enter, without a shortcut's modifiers.
+        guard let host, event.window === host, step < 2, [49, 36, 76].contains(Int(event.keyCode)),
+              event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+        if event.type == .keyUp {
+            press(false)
+        } else if !event.isARepeat {
+            press(true)
+        }
+        return true
+    }
+}
+
+/// The stage is dark in both themes.
+enum StageColor {
+    static let night = Color(red: 10 / 255, green: 22 / 255, blue: 48 / 255)
+    static let text = Color(red: 250 / 255, green: 250 / 255, blue: 252 / 255)
+    static let pale = Color(red: 170 / 255, green: 188 / 255, blue: 222 / 255)
+    static let wave = Color(red: 90 / 255, green: 200 / 255, blue: 250 / 255)
+    static let chip = Color(red: 23 / 255, green: 38 / 255, blue: 74 / 255)
+    static let line = Color(red: 42 / 255, green: 59 / 255, blue: 99 / 255)
+    static let ink = Color(red: 0.1, green: 0.1, blue: 0.1)
+    static let caret = Color(red: 0, green: 0.4, blue: 0.75)
+}
+
+struct Wave: Shape {
+    let loud: Double
+    let time: Double
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let t = time * 1000
+        for k in 0...60 {
+            let x = Double(k) / 60
+            let envelope = pow(max(sin(Double.pi * x), 0), 1.6)
+            let swing = 0.75 * sin(x * 21 - t / 90) + 0.25 * sin(x * 9 + t / 140)
+            let point = CGPoint(x: rect.minX + CGFloat(x) * rect.width, y: rect.midY - CGFloat(envelope * loud * 10 * swing))
+            if k == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        return path
+    }
+}
+
+/// The program's text box, the words and the wave, with the key or the choices under them.
+struct StageBoard<Under: View>: View {
+    @ObservedObject var player: StagePlayer
+    let keyName: String
+    @ViewBuilder var under: Under
+
+    var body: some View {
+        let p = player.picture
+        VStack(spacing: 0) {
+            (Text(verbatim: p?.typed ?? "") + Text(verbatim: "|").foregroundColor(StageColor.caret))
+                .font(.system(size: 15))
+                .foregroundStyle(StageColor.ink)
+                .lineLimit(4)
+                .frame(width: 332, alignment: .topLeading)
+                .frame(minHeight: 44, alignment: .topLeading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(RoundedRectangle(cornerRadius: 9).fill(StageColor.text))
+                .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            VStack(spacing: 6) {
+                line(p?.words ?? [])
+                    .font(.system(size: 19, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .frame(minHeight: 26)
+                HStack(spacing: 12) {
+                    Text(verbatim: p?.lang ?? "")
+                    Wave(loud: p?.loud ?? 0, time: player.time)
+                        .stroke(LinearGradient(stops: [
+                            .init(color: StageColor.wave.opacity(0), location: 0),
+                            .init(color: StageColor.wave, location: 0.2),
+                            .init(color: StageColor.wave, location: 0.8),
+                            .init(color: StageColor.wave.opacity(0), location: 1),
+                        ], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        .frame(width: 200, height: 24)
+                    Text(verbatim: keyName).foregroundStyle((p?.loud ?? 0) >= 0.2 ? StageColor.wave : StageColor.pale)
+                }
+                .font(.system(size: 13))
+                .foregroundStyle(StageColor.pale)
+            }
+            .foregroundStyle(StageColor.text)
+            .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            under.frame(height: 44)
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 24)
+        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity)
+        .frame(height: 300)
+        .background(StageColor.night)
+    }
+
+    func line(_ words: [StageWord]) -> Text {
+        var all = Text(verbatim: "")
+        for (i, w) in words.enumerated() {
+            let color = w.look == 1 ? StageColor.wave : w.look == 0 ? StageColor.text : StageColor.pale
+            all = all + Text(verbatim: i == 0 ? w.text : " " + w.text).foregroundColor(color).strikethrough(w.look == 3)
+        }
+        return all
+    }
+}
+
+/// The key drawn on the stage, held with the mouse.
+struct StageKey: View {
+    let name: String
+    let lit: Bool
+    let press: (Bool) -> Void
+    @State private var held = false
+
+    var body: some View {
+        Text(verbatim: name)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(lit ? StageColor.night : StageColor.text)
+            .padding(.horizontal, 16)
+            .frame(minWidth: 120, minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: 9).fill(lit ? StageColor.wave : StageColor.chip))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(lit ? StageColor.wave : StageColor.line))
+            .offset(y: lit ? 2 : 0)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !held {
+                        held = true
+                        press(true)
+                    }
+                }
+                .onEnded { _ in
+                    held = false
+                    press(false)
+                })
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction {
+                press(true)
+                press(false)
+            }
+    }
+}
+
+struct Chip: Identifiable {
+    let id: Int
+    let label: String
+}
+
+/// The choice of what the stage plays.
+struct Chips: View {
+    @ObservedObject var player: StagePlayer
+    let chips: [Chip]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(chips) { c in
+                let on = player.picture?.demo == c.id
+                Button {
+                    player.play(c.id)
+                } label: {
+                    Text(c.label)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(on ? StageColor.night : StageColor.text)
+                        .padding(.horizontal, 13)
+                        .frame(height: 32)
+                        .background(Capsule().fill(on ? StageColor.wave : StageColor.chip))
+                        .overlay(Capsule().strokeBorder(on ? StageColor.wave : StageColor.line))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// A switch of the app's, with its name and what it does.
+struct SwitchRow: View {
+    let title: String
+    var note = ""
+    let isOn: Binding<Bool>
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(note.isEmpty ? .regular : .semibold)
+                if !note.isEmpty { Text(note).font(.callout).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(minHeight: 40)
+    }
+}
+
+/// The key of the user's first language, which the stage shows.
+func stageKey(_ s: AppState?) -> String {
+    s?.binds.first?.keyName ?? "Right Option"
+}
+
+// MARK: - The tour
+
+struct TourView: View {
+    @EnvironmentObject var core: Core
+    @ObservedObject private var player = StagePlayer.tour
+    let close: () -> Void
+    @State private var phrase = ""
+    @State private var full = ""
+    // What "Add" added last, so that it isn't added twice.
+    @State private var added = ""
+    @State private var callIt = Draft()
+
+    private let titles = ["Hold, speak, let go", "Or keep your hands free", "Say the line breaks too", "Teach it your words", "Rewrite with AI"]
+
+    var body: some View {
+        let s = core.state
+        let step = player.step
+        VStack(spacing: 0) {
+            StageBoard(player: player, keyName: stageKey(s)) {
+                if step < 2 {
+                    HStack(spacing: 8) {
+                        StageKey(name: stageKey(s), lit: player.picture?.lit ?? false) { down in player.press(down) }
+                        Text(verbatim: player.picture?.hint ?? "")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(StageColor.pale)
+                            .frame(width: 190, alignment: .leading)
+                    }
+                } else {
+                    Chips(player: player, chips: chips(step))
+                }
+            }
+            VStack(spacing: 14) {
+                VStack(spacing: 8) {
+                    Text(titles[min(max(step, 0), 4)]).font(.system(size: 20, weight: .bold))
+                    Text(verbatim: subtitle(step, s)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .frame(maxWidth: 380)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                card(step, s)
+                Spacer(minLength: 0)
+                footer(step)
+            }
+            .padding(24)
+            .frame(height: 330)
+        }
+        .frame(width: 560)
+        // What is switched or chosen here, or in the settings, is played.
+        .onChange(of: s?.commands) { _ in
+            if player.step == 2 { player.play(player.picture?.demo == 4 ? 4 : 2) }
+        }
+        .onChange(of: s?.fillers) { _ in
+            if player.step == 2 { player.play(3) }
+        }
+        .onChange(of: s?.name) { _ in replay() }
+        .onChange(of: s?.service) { _ in replay() }
+        .onChange(of: phrase) { text in
+            player.say = text
+            if player.step == 3 { player.play(7) }
+        }
+        .onChange(of: full) { text in
+            player.types = text
+            if player.step == 3 { player.play(7) }
+        }
+        // The release of a held key goes elsewhere with the focus.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in player.press(false) }
+    }
+
+    func replay() {
+        if player.step == 4, let demo = player.picture?.demo { player.play(demo) }
+    }
+
+    func chips(_ step: Int) -> [Chip] {
+        switch step {
+        case 2: return [Chip(id: 2, label: "New line"), Chip(id: 3, label: "Um"), Chip(id: 4, label: "Undo that")]
+        case 3: return [Chip(id: 5, label: "A name"), Chip(id: 6, label: "A snippet"), Chip(id: 7, label: "Yours")]
+        default: return [Chip(id: 8, label: "Friendlier"), Chip(id: 9, label: "Shorter"), Chip(id: 10, label: "In English")]
+        }
+    }
+
+    func subtitle(_ step: Int, _ s: AppState?) -> String {
+        switch step {
+        case 0: return "Hold \(stageKey(s)) in any app and talk. Your words are typed at the cursor when you let go."
+        case 1: return "Tap the key twice and talk without holding it. One more press finishes."
+        case 2: return "“New line”, “new paragraph” and “undo that” do what they say. “Um” can be left out."
+        case 3: return "Names it should know, and short phrases that stand for longer texts. Add one of yours."
+        default: return "End with a request, and call it any name you like: Hovirka, Jarvis, Max."
+        }
+    }
+
+    @ViewBuilder func card(_ step: Int, _ s: AppState?) -> some View {
+        switch step {
+        case 0:
+            if let b = s?.binds.first {
+                Card {
+                    HStack(spacing: 10) {
+                        KeyCap(bind: b)
+                        Text(b.langName)
+                        Spacer()
+                        LanguageStatus(bind: b)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 40)
+                }
+            }
+        case 1:
+            Card {
+                SwitchRow(title: "Hands-free", isOn: Binding(
+                    get: { s?.handsFree ?? false },
+                    set: { on in core.then { tad_set_hands_free(on) } }
+                ))
+            }
+        case 2:
+            Card {
+                SwitchRow(title: "Spoken commands", isOn: Binding(
+                    get: { s?.commands ?? false },
+                    set: { on in core.then { tad_set_commands(on) } }
+                ))
+                Divider().padding(.leading, 12)
+                SwitchRow(title: "Leave out “um”", isOn: Binding(
+                    get: { s?.fillers ?? false },
+                    set: { on in core.then { tad_set_fillers(on) } }
+                ))
+            }
+        case 3:
+            snippetCard
+        default:
+            rewriteCard(s)
+        }
+    }
+
+    var snippetCard: some View {
+        Card {
+            HStack(spacing: 8) {
+                TextField("Phrase", text: $phrase, prompt: Text("my address"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 140)
+                Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Text", text: $full, prompt: Text("12 Garden Street, Kyiv"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                Button("Add") {
+                    let ok = phrase.withCString { p in full.withCString { f in tad_add_snippet(p, f) } }
+                    if ok {
+                        added = phrase + "\n" + full
+                        core.refresh()
+                        player.play(7)
+                    }
+                }
+                .disabled(phrase.trimmingCharacters(in: .whitespaces).isEmpty || phrase.contains("=")
+                    || full.trimmingCharacters(in: .whitespaces).isEmpty || added == phrase + "\n" + full)
+            }
+            .padding(12)
+        }
+    }
+
+    func rewriteCard(_ s: AppState?) -> some View {
+        let service = s?.service ?? 0
+        let note: String
+        if service == 2 {
+            note = s?.staysHere == true
+                ? "The text of that dictation stays on this Mac, and your voice too."
+                : "Only the text of that dictation goes to your server, never your voice."
+        } else {
+            note = "Needs your own API key. Only the text of that dictation goes to \(service == 1 ? "OpenAI" : "Anthropic"), never your voice."
+        }
+        return Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    ServicePicker()
+                    Spacer()
+                    Button("Set it up…") { Windows.openSettings() }
+                }
+                HStack {
+                    Text("Call it")
+                    Spacer()
+                    SavedField(title: "Call it", prompt: "Hovirka", value: s?.name ?? "", draft: $callIt, save: { text in
+                        core.then { text.withCString { tad_set_name($0) } }
+                    })
+                    .frame(width: 160)
+                }
+                Text(verbatim: note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+        }
+    }
+
+    func footer(_ step: Int) -> some View {
+        ZStack {
+            HStack(spacing: 7) {
+                ForEach(0..<5, id: \.self) { i in
+                    Capsule().fill(i == step ? Color.accentColor : Color.primary.opacity(0.2)).frame(width: i == step ? 16 : 7, height: 7)
+                }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Step \(step + 1) of 5")
+            HStack {
+                if step < 4 {
+                    Button("Skip", action: close).buttonStyle(.link)
+                }
+                Spacer()
+                if step > 0 {
+                    Button("Back") { player.go(step - 1) }
+                }
+                // Not the window's default button, as Return presses the key on the stage.
+                Button(step < 4 ? "Next" : "Done") {
+                    if step < 4 { player.go(step + 1) } else { close() }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+}
+
+// MARK: - What's new
+
+struct NewsView: View {
+    @EnvironmentObject var core: Core
+    let close: () -> Void
+
+    var body: some View {
+        let s = core.state
+        VStack(spacing: 0) {
+            StageBoard(player: StagePlayer.news, keyName: stageKey(s)) {
+                Chips(player: StagePlayer.news, chips: [
+                    Chip(id: 8, label: "Rewrite"), Chip(id: 1, label: "Hands-free"), Chip(id: 2, label: "New line"),
+                    Chip(id: 4, label: "Undo"), Chip(id: 6, label: "Snippet"),
+                ])
+            }
+            VStack(spacing: 16) {
+                VStack(spacing: 8) {
+                    Text(verbatim: "New in Hovirka \(s?.news ?? "")").font(.system(size: 20, weight: .bold))
+                    Text("End a dictation with a request, and it’s rewritten or translated. Everything here is off until you want it.")
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .frame(maxWidth: 400)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Card {
+                    row("Rewrite with AI", "With Claude, GPT or a server of your own.", "Set it up…")
+                    Divider().padding(.leading, 12)
+                    SwitchRow(title: "Hands-free", note: "Tap the key twice, then speak without holding it.", isOn: Binding(
+                        get: { s?.handsFree ?? false },
+                        set: { on in core.then { tad_set_hands_free(on) } }
+                    ))
+                    Divider().padding(.leading, 12)
+                    SwitchRow(title: "Spoken commands", note: "Say “new line”, “new paragraph” or “undo that”.", isOn: Binding(
+                        get: { s?.commands ?? false },
+                        set: { on in core.then { tad_set_commands(on) } }
+                    ))
+                    Divider().padding(.leading, 12)
+                    row("Undo key", "One press takes back what was just dictated.", "Choose a key…")
+                    Divider().padding(.leading, 12)
+                    row("Snippets and app rules", "A phrase for a longer text; a style for each app.", "Add some…")
+                }
+                HStack(spacing: 14) {
+                    Button("All changes") { browse("https://github.com/Dmytrokain/hovirka/releases") }.buttonStyle(.link)
+                    Button("Take the tour") {
+                        Windows.openTour()
+                        close()
+                    }
+                    .buttonStyle(.link)
+                    Spacer()
+                    Button("Got it", action: close).keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(24)
+        }
+        .frame(width: 560)
+        .onChange(of: s?.commands) { _ in
+            if let demo = StagePlayer.news.picture?.demo, demo == 2 || demo == 4 { StagePlayer.news.play(demo) }
+        }
+    }
+
+    /// Something that is set up in the settings.
+    func row(_ title: String, _ note: String, _ button: String) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.semibold)
+                Text(note).font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(button) { Windows.openSettings() }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 }
