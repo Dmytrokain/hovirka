@@ -14,8 +14,9 @@ use crate::cloud::{self, Service, Target};
 use crate::keys::{Bind, HOTKEYS};
 use crate::langs::{self, Model};
 use crate::platform::{Access, Permission, SETTINGS_TITLE};
-use crate::settings::{self, Settings};
+use crate::settings::{self, NEWS, Settings};
 use crate::text::ask;
+use crate::tour_window::Show;
 use crate::{audio, hear, learn, models, platform, words};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -31,13 +32,18 @@ pub enum Mode {
 
 /// Opens another of the app's windows, from any of its processes.
 pub fn open(arg: &str) -> Result<(), String> {
-    std::env::current_exe().and_then(|e| std::process::Command::new(e).arg(arg).spawn()).map(|_| ()).map_err(|e| format!("Can't open the window: {e}"))
+    std::env::current_exe().and_then(|e| std::process::Command::new(e).arg(arg).spawn()).map(reap).map_err(|e| format!("Can't open the window: {e}"))
+}
+
+/// Waits for a started program on the side: on Linux it would otherwise stay as a zombie while this one runs.
+fn reap(mut child: std::process::Child) {
+    std::thread::spawn(move || child.wait());
 }
 
 /// Opens a web page. Not `ctx.open_url`, which does nothing without eframe's "links" feature.
 pub(crate) fn browse(url: &str) -> Result<(), String> {
     let opener = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    std::process::Command::new(opener).arg(url).spawn().map(|_| ()).map_err(|e| format!("Can't open the browser: {e}"))
+    std::process::Command::new(opener).arg(url).spawn().map(reap).map_err(|e| format!("Can't open the browser: {e}"))
 }
 
 const HELP_URL: &str = "https://t.me/jstginger";
@@ -48,13 +54,16 @@ pub fn run(mode: Mode) -> Result<(), String> {
         Mode::Settings => [560.0, 660.0],
         Mode::Setup => [600.0, 580.0],
         Mode::Panel => [PANEL_WIDTH, 360.0],
-        Mode::Tour => [600.0, 640.0],
-        Mode::News => [560.0, 830.0],
+        Mode::Tour => [600.0, 590.0],
+        Mode::News => [560.0, 795.0],
     };
     let mut viewport = egui::ViewportBuilder::default().with_inner_size(size).with_resizable(false).with_maximize_button(false).with_icon(icon).with_app_id("hovirka");
     if mode == Mode::Panel {
         // Like the system's own flyouts: no frame, above the others, gone when you click elsewhere.
         viewport = viewport.with_decorations(false).with_always_on_top().with_taskbar(false).with_title("Hovirka");
+    } else if matches!(mode, Mode::Tour | Mode::News) {
+        // Not the settings' title, by which Windows looks for that window.
+        viewport = viewport.with_title("Hovirka");
     } else {
         viewport = viewport.with_title(SETTINGS_TITLE);
     }
@@ -261,6 +270,11 @@ pub(crate) fn accent_button(ui: &mut Ui, text: &str, enabled: bool) -> Response 
     ui.add_enabled(enabled, b)
 }
 
+/// The accent as text, readable on either theme.
+pub(crate) fn accent_text(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode { Color32::from_rgb(0x99, 0xEB, 0xFF) } else { ACCENT }
+}
+
 /// Closer lines for the lists that open.
 pub(crate) fn compact(ui: &mut Ui) {
     ui.spacing_mut().item_spacing.y = 2.0;
@@ -364,7 +378,7 @@ pub(crate) fn segments(ui: &mut Ui, names: &[&str], chosen: usize) -> Option<usi
 }
 
 /// A box for one line, as tall as a button.
-fn field<'a>(text: &'a mut String, hint: &'a str, width: f32) -> egui::TextEdit<'a> {
+pub(crate) fn field<'a>(text: &'a mut String, hint: &'a str, width: f32) -> egui::TextEdit<'a> {
     egui::TextEdit::singleline(text).desired_width(width).margin(Margin::symmetric(10, 7)).hint_text(hint)
 }
 
@@ -481,19 +495,19 @@ fn tidy(typed: &str) -> String {
     typed.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-struct Window {
-    mode: Mode,
+pub(crate) struct Window {
+    pub(crate) mode: Mode,
     /// In the order of `Service::ALL`, so that one's key never reaches another.
     keys: [ApiKey; 3],
     /// The server's address and model and the app's name as typed, until the user is done.
     address: String,
     model: String,
-    name: String,
+    pub(crate) name: String,
     trial: Option<Trial>,
     listening: Option<Listening>,
     /// The language whose name couldn't be heard, and why.
     unheard: Option<(String, String)>,
-    s: Settings,
+    pub(crate) s: Settings,
     mics: Vec<(String, String)>,
     langs: Vec<(&'static str, &'static str)>,
     search: String,
@@ -506,7 +520,7 @@ struct Window {
     saved: Option<SystemTime>,
     autostart: bool,
     downloads: HashMap<&'static str, Arc<Download>>,
-    problem: Option<String>,
+    pub(crate) problem: Option<String>,
     permissions: Vec<Permission>,
     checked: Instant,
     /// The setup's step: the permissions (if the system has any), the languages, a try.
@@ -522,10 +536,12 @@ struct Window {
     height: f32,
     frames: u32,
     was_focused: bool,
+    /// The tour's and the news' own; taken out while it draws.
+    pub(crate) show: Option<Show>,
 }
 
 impl Window {
-    fn new(mode: Mode) -> Window {
+    pub(crate) fn new(mode: Mode) -> Window {
         let permissions = platform::permissions();
         let step = if permissions.iter().all(|p| p.access == Access::Granted) { 1 } else { 0 };
         let last = std::env::var("HOVIRKA_LAST_TEXT").unwrap_or_default();
@@ -544,7 +560,7 @@ impl Window {
             rules: s.rules.join("\n"),
             s,
             saved: None,
-            mics: if mode == Mode::Panel { Vec::new() } else { audio::microphones() },
+            mics: if matches!(mode, Mode::Settings | Mode::Setup) { audio::microphones() } else { Vec::new() },
             langs: langs::all(),
             search: String::new(),
             autostart: platform::autostart(),
@@ -561,6 +577,7 @@ impl Window {
             paused: std::env::var_os("HOVIRKA_PAUSED").is_some(),
             frames: 0,
             was_focused: false,
+            show: matches!(mode, Mode::Tour | Mode::News).then(|| Show::new(mode)),
         }
     }
 
@@ -578,7 +595,7 @@ impl Window {
         self.take(settings::get());
     }
 
-    fn take(&mut self, s: Settings) {
+    pub(crate) fn take(&mut self, s: Settings) {
         // A box keeps what is typed, with its empty lines, unless the list really changed.
         for (text, list) in [(&mut self.words, &s.words), (&mut self.snippets, &s.snippets), (&mut self.rules, &s.rules)] {
             if words::lines(text) != *list {
@@ -599,7 +616,7 @@ impl Window {
         self.s = s;
     }
 
-    fn wanted(&self) -> Vec<Option<&'static Model>> {
+    pub(crate) fn wanted(&self) -> Vec<Option<&'static Model>> {
         langs::models_for(&self.s.binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>())
     }
 
@@ -623,7 +640,7 @@ impl Window {
     }
 
     /// Whether the language is ready to use; downloads what's missing.
-    fn status(&mut self, ui: &mut Ui, m: &'static Model, download: bool) {
+    pub(crate) fn status(&mut self, ui: &mut Ui, m: &'static Model, download: bool) {
         let c = colors(ui);
         if models::find(m).is_some() {
             ui.label(RichText::new("Ready").size(12.5).color(c.quiet));
@@ -734,7 +751,7 @@ impl Window {
     fn add_button(&mut self, ui: &mut Ui) {
         let free = free_key(&self.s);
         let c = colors(ui);
-        let text = RichText::new("+  Add a language").color(if ui.visuals().dark_mode { Color32::from_rgb(0x99, 0xEB, 0xFF) } else { ACCENT });
+        let text = RichText::new("+  Add a language").color(accent_text(ui));
         let button = ui.add_enabled(free.is_some(), egui::Button::new(text).frame(false));
         if button.clicked() {
             self.search.clear();
@@ -877,7 +894,7 @@ impl Window {
     }
 
     /// Takes the name the user is done typing. What was heard belongs to the old one.
-    fn rename(&mut self) {
+    pub(crate) fn rename(&mut self) {
         let mut name = tidy(&self.name);
         // Its own name always works.
         if name.to_lowercase() == "hovirka" {
@@ -1277,8 +1294,10 @@ impl Window {
                 true
             }
         };
-        ui.add_space(14.0);
+        // At the bottom of the window.
+        ui.add_space((ui.available_height() - 32.0).max(14.0));
         ui.horizontal(|ui| {
+            ui.set_min_height(32.0);
             if self.step > first && ui.button("Back").clicked() {
                 self.step -= 1;
             }
@@ -1287,11 +1306,22 @@ impl Window {
                     if accent_button(ui, "Continue", can_go_on).clicked() {
                         self.step += 1;
                     }
-                } else if accent_button(ui, "Done", true).clicked() {
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                } else {
+                    if accent_button(ui, "See what else it can do", true).clicked() {
+                        match open("--tour") {
+                            Ok(()) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
+                            Err(e) => self.problem = Some(e),
+                        }
+                    }
+                    if ui.add(egui::Button::new(RichText::new("Not now").color(accent_text(ui))).frame(false)).clicked() {
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
                 }
             });
         });
+        if let Some(p) = &self.problem {
+            ui.colored_label(c.bad, p);
+        }
     }
 
     // ---- The panel ----
@@ -1376,19 +1406,29 @@ impl Window {
         ui.add_space(4.0);
         line(ui);
         ui.add_space(2.0);
+        let news = format!("What’s new in {NEWS}");
+        if menu_row(ui, &news, self.s.has_news(env!("CARGO_PKG_VERSION"))) {
+            self.leave_for(ui, "--news");
+        }
+        if menu_row(ui, "Take the tour", false) {
+            self.leave_for(ui, "--tour");
+        }
         for (title, tell) in [("Settings…", Some(platform::Tell::Settings)), ("Quit Hovirka", None)] {
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
-            if resp.hovered() {
-                ui.painter().rect_filled(r, 5.0, c.hover);
-            }
-            ui.painter().text(pos2(r.left() + 10.0, r.center().y), egui::Align2::LEFT_CENTER, title, FontId::proportional(14.0), c.text);
-            if resp.clicked() {
+            if menu_row(ui, title, false) {
                 match tell {
                     Some(t) => platform::tell_running(t),
                     None => platform::quit_running(),
                 }
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
+        }
+    }
+
+    /// Opens another window from the panel, which then has done its part.
+    fn leave_for(&mut self, ui: &Ui, window: &str) {
+        match open(window) {
+            Ok(()) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
+            Err(e) => self.problem = Some(e),
         }
     }
 
@@ -1437,10 +1477,45 @@ impl Window {
     }
 }
 
+/// A row of the panel's menu, with a mark if there's something new behind it. True if clicked.
+fn menu_row(ui: &mut Ui, title: &str, new: bool) -> bool {
+    let c = colors(ui);
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+    if resp.hovered() || resp.has_focus() {
+        ui.painter().rect_filled(r, 5.0, c.hover);
+    }
+    let text = ui.painter().text(pos2(r.left() + 10.0, r.center().y), egui::Align2::LEFT_CENTER, title, FontId::proportional(14.0), c.text);
+    if new {
+        let mark = egui::Rect::from_min_size(pos2(text.right() + 8.0, r.center().y - 9.0), vec2(36.0, 18.0));
+        ui.painter().rect_filled(mark, 9.0, ACCENT);
+        ui.painter().text(mark.center(), egui::Align2::CENTER_CENTER, "New", FontId::new(11.0, bold()), Color32::WHITE);
+    }
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+    resp.clicked()
+}
+
+impl Window {
+    /// The tour and the news are taller than a low screen, where they become as high as it allows and scroll.
+    fn fit(&self, ctx: &egui::Context) {
+        let (monitor, inner) = ctx.input(|i| (i.viewport().monitor_size, i.viewport().inner_rect));
+        let (Some(m), Some(inner)) = (monitor, inner) else { return };
+        // The title bar and the taskbar.
+        let room = m.y - 88.0;
+        if self.frames == 2 && inner.height() > room {
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(inner.width(), room)));
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos2((m.x - inner.width()) / 2.0, 0.0)));
+        }
+    }
+}
+
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         self.reread(); // before anything can change them
         let before = self.s.clone();
+        // Seen once shown, however it was opened.
+        if self.mode == Mode::News && self.s.has_news(NEWS) {
+            self.s.seen = NEWS.into();
+        }
         self.frames += 1;
         // The user gives permissions in the system's settings, and the running app may change things.
         if self.checked.elapsed() >= CHECK_EVERY {
@@ -1459,6 +1534,12 @@ impl eframe::App for Window {
                 });
                 height = ui.cursor().top() - top;
             }
+            Mode::Tour | Mode::News => {
+                if let Some(mut show) = self.show.take() {
+                    show.draw(self, ui);
+                    self.show = Some(show);
+                }
+            }
             mode => {
                 let margin = Frame::new().inner_margin(Margin::symmetric(24, 18));
                 ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
@@ -1469,8 +1550,15 @@ impl eframe::App for Window {
         if self.mode == Mode::Panel {
             self.place_panel(ui.ctx(), height);
         }
-        if self.mode == Mode::Settings && ui.input(|i| i.viewport().close_requested()) {
-            self.keep_typed();
+        if matches!(self.mode, Mode::Tour | Mode::News) {
+            self.fit(ui.ctx());
+        }
+        if ui.input(|i| i.viewport().close_requested()) {
+            match self.mode {
+                Mode::Settings => self.keep_typed(),
+                Mode::Tour => self.rename(), // a name may still be in its box
+                _ => {}
+            }
         }
         if self.s != before {
             self.problem = settings::set(self.s.clone()).err().map(|e| format!("Can't save the settings: {e}"));

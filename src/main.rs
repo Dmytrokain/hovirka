@@ -19,6 +19,7 @@ mod recog;
 mod settings;
 mod settings_window;
 mod text;
+mod tour_window;
 mod undo;
 mod words;
 
