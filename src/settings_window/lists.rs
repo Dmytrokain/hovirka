@@ -399,7 +399,7 @@ fn word_chip(ui: &mut Ui, at: usize, entry: &str, room: f32) -> bool {
     }
     let text = ui.painter().layout_job(job);
     let (rect, r) = ui.allocate_exact_size(vec2(text.size().x + 44.0, 30.0), Sense::hover());
-    ui.painter().rect_filled(rect, 15.0, c.control);
+    ui.painter().rect(rect, 15.0, c.control, Stroke::new(1.0, c.line), StrokeKind::Inside);
     let elided = text.elided;
     ui.painter().galley(pos2(rect.left() + 12.0, rect.center().y - text.size().y / 2.0), text, c.text);
     let name = sounds.map_or_else(|| word.clone(), |s| format!("{word} · {s}"));
