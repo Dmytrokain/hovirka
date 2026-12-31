@@ -4,7 +4,6 @@ pub type Rgb = [u8; 3];
 
 pub struct Theme {
     pub id: &'static str,
-    #[allow(dead_code)] // until the windows use it
     pub name: &'static str,
     /// Behind the words on screen.
     pub back: Rgb,
@@ -14,7 +13,6 @@ pub struct Theme {
     /// For the wave, and the words that will be followed, not typed.
     pub accent: Rgb,
     /// For buttons and switches in the windows, with white on it.
-    #[allow(dead_code)] // until the windows use it
     pub button: Rgb,
 }
 

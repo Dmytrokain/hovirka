@@ -23,7 +23,6 @@ use super::{APP, single};
 use crate::keys::{ALT, CTRL, KEYS, META, SHIFT};
 use crate::{controller, settings};
 pub use single::quit_running;
-#[allow(unused_imports)] // until the windows use it
 pub use record::{record, recording_elsewhere};
 pub use typing::{backspace, type_text};
 

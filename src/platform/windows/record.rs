@@ -8,6 +8,7 @@ use std::sync::mpsc::channel;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+use windows_sys::Win32::UI::Input::{RAWINPUTDEVICE, RIDEV_REMOVE, RegisterRawInputDevices};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::super::{Recorded, Recording};
@@ -16,8 +17,8 @@ use super::{ALTGR_FAKE_CTRL, typing};
 // Windows calls a hook on the thread that installed it.
 thread_local!(static RECORDED: RefCell<Option<Recorded>> = const { RefCell::new(None) });
 
-#[allow(dead_code)] // until the windows use it
 pub fn record(mut on_key: impl FnMut(u32, bool) + Send + 'static) -> Result<Recording, String> {
+    give_up_raw_keys();
     // The fake Left Ctrl is hidden with AltGr, but says nothing about what was pressed.
     let (recorded, recording) = Recorded::new(move |code, down| {
         if code != FAKE {
@@ -47,6 +48,13 @@ pub fn record(mut on_key: impl FnMut(u32, bool) + Send + 'static) -> Result<Reco
         Ok(true) => Ok(recording),
         _ => Err("Could not listen to the keyboard.".into()),
     }
+}
+
+/// The window's library asks for the keyboard's raw input. While a process has that, Windows may not call its low-level
+/// hook when one of its windows is in front, which is where a key is chosen. Nothing here reads raw input.
+fn give_up_raw_keys() {
+    let keyboard = RAWINPUTDEVICE { usUsagePage: 1, usUsage: 6, dwFlags: RIDEV_REMOVE, hwndTarget: null_mut() };
+    unsafe { RegisterRawInputDevices(&keyboard, 1, size_of::<RAWINPUTDEVICE>() as u32) };
 }
 
 /// The code under which the fake Left Ctrl of AltGr is taken; no real key has it.

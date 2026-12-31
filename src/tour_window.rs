@@ -8,11 +8,11 @@ use eframe::egui::{self, Align, Color32, FontId, Frame, Layout, Margin, PointerB
 use crate::cloud::{Service, Target};
 use crate::demo::{Demo, Look, Options, Stage, View};
 use crate::keys::Hotkey;
-use crate::settings::NEWS;
-use crate::settings_window::{ACCENT, Mode, Window, accent_button, bold, browse, card, colors, field, keycap, line, open, row, segments, switch, switch_row};
+use crate::settings::Slot;
+use crate::settings_window::{Mode, Window, accent, accent_button, bold, card, colors, field, line, link, open_tab, row, segments, switch_row};
 use crate::{langs, words};
 
-const CHANGES_URL: &str = "https://github.com/Dmytrokain/hovirka/releases";
+pub(crate) const CHANGES_URL: &str = "https://github.com/Dmytrokain/hovirka/releases";
 
 /// What each step of the tour plays, and what the news play.
 const STEPS: [&[Demo]; 5] = [
@@ -47,7 +47,7 @@ pub(crate) struct Show {
     full: String,
     added: String,
     /// Whether the user has changed these switches here. Until then the stage plays with them on, to show what they do.
-    commands_chosen: bool,
+    pub(crate) commands_chosen: bool,
     fillers_chosen: bool,
     /// The stage's key is held by the keyboard, or by the mouse.
     by_key: bool,
@@ -245,7 +245,7 @@ impl Show {
         }
         let p = ui.painter().with_clip_rect(all.intersect(ui.clip_rect()));
         p.rect_filled(all, 0.0, NIGHT);
-        let box_bottom = paper(&p, all, &v.typed);
+        let box_bottom = paper(&p, all, &v.typed, accent(ui));
         words_and_wave(&p, all, &v, key_name, (box_bottom + under.top()) / 2.0, now);
 
         if let Some((rect, name, focused)) = key {
@@ -316,7 +316,7 @@ impl Show {
         for i in 0..5 {
             let width = if i == step { 16.0 } else { 7.0 };
             let dot = Rect::from_min_size(pos2(x, footer.center().y - 3.5), vec2(width, 7.0));
-            ui.painter().rect_filled(dot, 3.5, if i == step { ACCENT } else { c.quiet.gamma_multiply(0.45) });
+            ui.painter().rect_filled(dot, 3.5, if i == step { accent(ui) } else { c.quiet.gamma_multiply(0.45) });
             x += width + 7.0;
         }
         let mut left = ui.new_child(UiBuilder::new().max_rect(footer).layout(Layout::left_to_right(Align::Center)));
@@ -344,14 +344,19 @@ impl Show {
         let (Some(b), Some(model)) = (w.s.binds.first().cloned(), w.wanted().first().copied()) else { return };
         card(ui, |ui| {
             row(ui, |ui| {
-                keycap(ui, &b.key.name());
-                ui.label(langs::name(&b.lang).unwrap_or("?"));
+                // The key can be chosen right here.
+                w.key_button(ui, Slot::Lang(0));
+                w.reset_link(ui, Slot::Lang(0));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if let Some(m) = model {
                         w.status(ui, m, false);
                     }
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        ui.add(egui::Label::new(langs::name(&b.lang).unwrap_or("?")).truncate());
+                    });
                 });
             });
+            w.key_note(ui, Slot::Lang(0));
         });
     }
 
@@ -396,7 +401,7 @@ impl Show {
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.button("Set it up…").clicked() {
-                        w.problem = open("--settings").err();
+                        w.problem = open_tab("ai").err();
                     }
                 });
             });
@@ -418,56 +423,6 @@ impl Show {
             ui.add_space(6.0);
         });
     }
-
-    // ---- What's new ----
-
-    fn news(&mut self, w: &mut Window, ui: &mut Ui) {
-        let c = colors(ui);
-        centered(ui, &format!("New in Hovirka {NEWS}"), FontId::new(22.0, bold()), c.text, 500.0);
-        ui.add_space(8.0);
-        centered(ui, "End a dictation with a request, and it’s rewritten or translated. Everything here is off until you want it.", FontId::proportional(14.0), c.quiet, 340.0);
-        ui.add_space(20.0);
-        let mut settings = false;
-        card(ui, |ui| {
-            let mut set_up = |ui: &mut Ui, button: &str| settings |= ui.button(button).clicked();
-            item(ui, "Rewrite with AI", "With Claude, GPT or a server of your own.", |ui| set_up(ui, "Set it up…"));
-            line(ui);
-            item(ui, "Hands-free", "Tap the key twice, then speak without holding it.", |ui| _ = switch(ui, &mut w.s.hands_free, "Hands-free"));
-            line(ui);
-            item(ui, "Spoken commands", "Say “new line”, “new paragraph” or “undo that”.", |ui| {
-                self.commands_chosen |= switch(ui, &mut w.s.commands, "Spoken commands");
-            });
-            line(ui);
-            item(ui, "Undo key", "One press takes back what was just dictated.", |ui| set_up(ui, "Choose a key…"));
-            line(ui);
-            item(ui, "Snippets and app rules", "A phrase for a longer text; a style for each app.", |ui| set_up(ui, "Add some…"));
-        });
-        if settings {
-            w.problem = open("--settings").err();
-        }
-        if let Some(p) = &w.problem {
-            ui.add(egui::Label::new(RichText::new(p).size(12.5).color(c.bad)).wrap());
-        }
-        ui.add_space((ui.available_height() - 32.0 - 18.0).max(14.0));
-        ui.horizontal(|ui| {
-            ui.set_min_height(32.0);
-            ui.spacing_mut().item_spacing.x = 18.0;
-            if link(ui, "All changes").clicked() {
-                w.problem = browse(CHANGES_URL).err();
-            }
-            if link(ui, "Take the tour").clicked() {
-                match open("--tour") {
-                    Ok(()) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
-                    Err(e) => w.problem = Some(e),
-                }
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if accent_button(ui, "Got it", true).clicked() {
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-            });
-        });
-    }
 }
 
 /// The dictation key as egui knows it, if it does.
@@ -487,7 +442,7 @@ fn snippet(phrase: &str, text: &str) -> Option<String> {
 }
 
 /// The program's text box with its cursor. Returns its bottom.
-fn paper(p: &egui::Painter, all: Rect, typed: &str) -> f32 {
+fn paper(p: &egui::Painter, all: Rect, typed: &str, cursor: Color32) -> f32 {
     let mut job = LayoutJob::simple(typed.into(), FontId::proportional(15.0), INK, 332.0);
     job.wrap.max_rows = 4;
     job.sections.iter_mut().for_each(|s| s.format.line_height = Some(22.0));
@@ -498,7 +453,7 @@ fn paper(p: &egui::Painter, all: Rect, typed: &str) -> f32 {
     let end = text.pos_from_cursor(egui::text::CCursor::new(typed.chars().count()));
     p.galley(at, text, INK);
     let caret = Rect::from_min_size(at + vec2(end.left() + 1.0, end.top() + 2.0), vec2(2.0, 18.0));
-    p.rect_filled(caret, 0.0, ACCENT);
+    p.rect_filled(caret, 0.0, cursor);
     rect.bottom()
 }
 
@@ -556,32 +511,13 @@ fn wave(p: &egui::Painter, from: Pos2, loud: f32, now: Duration) {
 }
 
 /// A paragraph in the middle, no wider than `width`.
-fn centered(ui: &mut Ui, text: &str, font: FontId, color: Color32, width: f32) {
+pub(crate) fn centered(ui: &mut Ui, text: &str, font: FontId, color: Color32, width: f32) {
     let mut job = LayoutJob::simple(text.into(), font, color, width.min(ui.available_width()));
     job.halign = Align::Center;
     let galley = ui.painter().layout_job(job);
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), galley.size().y), Sense::hover());
     ui.painter().galley(pos2(r.center().x, r.top()), galley, color);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
-}
-
-fn link(ui: &mut Ui, text: &str) -> egui::Response {
-    let color = if ui.visuals().dark_mode { Color32::from_rgb(0x99, 0xEB, 0xFF) } else { ACCENT };
-    ui.add(egui::Button::new(RichText::new(text).color(color)).frame(false))
-}
-
-/// A feature's row in the news: its name, what it does, and what switches or sets it up.
-fn item(ui: &mut Ui, title: &str, note: &str, control: impl FnOnce(&mut Ui)) {
-    let c = colors(ui);
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 61.0), Sense::hover());
-    let mut right = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::right_to_left(Align::Center)));
-    control(&mut right);
-    let room = rect.with_max_x(right.min_rect().left() - 10.0);
-    let mut left = ui.new_child(UiBuilder::new().max_rect(room).layout(Layout::top_down(Align::Min)));
-    left.spacing_mut().item_spacing.y = 2.0;
-    left.add_space(11.0);
-    left.label(RichText::new(title).family(bold()));
-    left.add(egui::Label::new(RichText::new(note).size(12.5).color(c.quiet)).truncate());
 }
 
 #[cfg(test)]

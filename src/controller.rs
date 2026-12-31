@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 
 use crate::audio::{self, Cmd};
 use crate::cloud::Target;
-use crate::keys::{self, Action, Keys};
+use crate::keys::{self, Action, Bind, Keys};
+use crate::recog::{self, Job, Outcome};
 use crate::recog::{self, Job, Outcome};
 use crate::label::{self, Mood};
 use crate::text::{self, Typed};
@@ -411,13 +412,13 @@ fn watch_settings(jobs: Sender<Job>) {
 }
 
 /// The language as shown beside the wave: its first part, in capitals.
-fn tag(lang: &str) -> String {
+pub fn tag(lang: &str) -> String {
     lang.split('-').next().unwrap_or(lang).to_uppercase()
 }
 
 /// The key held for this language, as short as it can be said.
-fn key_tag(lang: &str) -> String {
-    let Some(b) = settings::get().binds.into_iter().find(|b| b.lang == lang) else { return String::new() };
+pub fn key_tag(binds: &[Bind], lang: &str) -> String {
+    let Some(b) = binds.iter().find(|b| b.lang == lang) else { return String::new() };
     let name = b.key.name();
     if b.key.with != 0 {
         return name; // all of a combination has to be said
@@ -508,7 +509,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 }
                 _ = audio.send(Cmd::Start(lang.clone(), at));
                 platform::hotkey_pressed();
-                label::tags(&tag(&lang), &key_tag(&lang));
+                label::tags(&tag(&lang), &key_tag(&settings::get().binds, &lang));
                 label.listening = Some((lang, at));
                 label.live.clear();
                 label.visible = false; // whatever is still shown gives way to this
@@ -519,7 +520,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
             Ok(Msg::UndoModifier) => platform::hotkey_pressed(),
             Ok(Msg::Locked) => {
                 if let Some((lang, _)) = &label.listening {
-                    label::tags(&tag(lang), &format!("{} to stop", key_tag(lang)));
+                    label::tags(&tag(lang), &format!("{} to stop", key_tag(&settings::get().binds, lang)));
                 }
             }
             Ok(Msg::Key(Action::Stop, at)) => {

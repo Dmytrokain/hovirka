@@ -181,7 +181,6 @@ fn too_short(name: &str) -> bool {
 }
 
 /// What to tell the user about a style of their own as they set it up, if something is wrong with it.
-#[allow(dead_code)]
 pub fn style_error(name: &str, how: &str) -> Option<&'static str> {
     if too_short(name) {
         Some("Give the style a name of at least three letters or digits")
@@ -228,7 +227,7 @@ fn only(words: &[(usize, usize, String)], name: &[(usize, usize, String)], pleas
 }
 
 /// The request, with what the user means by each style of theirs that it names.
-pub(super) fn explain(request: &str, entries: &[String]) -> String {
+pub fn explain(request: &str, entries: &[String]) -> String {
     let said = words(request);
     let styles = styles(entries);
     let named: Vec<(Range<usize>, &Style)> = styles

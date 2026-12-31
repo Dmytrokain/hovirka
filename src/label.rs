@@ -158,7 +158,6 @@ fn run<S: Screen>(mut screen: S, rx: Receiver<Message>) {
 
 /// The label as it looks once all of it is there, for the settings page. `screen` only measures: its `show` isn't
 /// called. `tags` are the language and the key beside the wave, and the wave moves as `time` does, in seconds.
-#[allow(dead_code)] // until the settings page uses it
 pub fn preview(screen: &mut impl Screen, look: &Look, text: &str, marks: &[Range<usize>], tags: [&str; 2], time: f32) -> Frame {
     let mut label = Label::default();
     label.set(screen, look, Mood::Live, text, marks);
