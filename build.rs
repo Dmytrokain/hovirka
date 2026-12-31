@@ -13,7 +13,7 @@ fn main() {
 /// the Swift libraries that every Mac has.
 fn macos_ui() {
     use std::process::Command;
-    let dir = "src/platform/macos_ui";
+    let dir = "src/platform/macos/ui";
     println!("cargo:rerun-if-changed={dir}");
     let out = std::env::var("OUT_DIR").unwrap();
     let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").unwrap().as_str() {
@@ -32,11 +32,14 @@ fn macos_ui() {
     let sdk = run(Command::new("xcrun").args(["--sdk", "macosx", "--show-sdk-path"]));
     let swiftc = run(Command::new("xcrun").args(["--sdk", "macosx", "-f", "swiftc"]));
     let lib = format!("{out}/libtadui.a");
+    let mut sources = Vec::new();
+    swift_files(dir.as_ref(), &mut sources);
+    sources.sort();
     run(Command::new(&swiftc).args([
-        "-emit-library", "-static", "-parse-as-library", "-O", "-swift-version", "5",
+        "-emit-library", "-static", "-parse-as-library", "-O", "-whole-module-optimization", "-swift-version", "5",
         "-module-name", "TADUI", "-target", &target, "-sdk", &sdk,
-        "-I", dir, "-o", &lib, &format!("{dir}/UI.swift"),
-    ]));
+        "-I", dir, "-o", &lib,
+    ]).args(&sources));
     println!("cargo:rustc-link-search=native={out}");
     println!("cargo:rustc-link-lib=static=tadui");
     // The Swift runtime is part of macOS; the compatibility pieces come with the compiler.
@@ -50,5 +53,16 @@ fn macos_ui() {
     println!("cargo:rustc-link-lib=static=clang_rt.osx");
     for f in ["SwiftUI", "AppKit", "AVFoundation", "Combine"] {
         println!("cargo:rustc-link-lib=framework={f}");
+    }
+}
+
+fn swift_files(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            swift_files(&path, found);
+        } else if path.extension().is_some_and(|e| e == "swift") {
+            found.push(path);
+        }
     }
 }

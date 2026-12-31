@@ -38,7 +38,7 @@ mod linux;
 pub use linux::*;
 
 #[cfg_attr(windows, path = "windows/secret.rs")]
-#[cfg_attr(target_os = "macos", path = "macos_secret.rs")]
+#[cfg_attr(target_os = "macos", path = "macos/secret.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/secret.rs")]
 mod secrets;
 pub use secrets::{secret, set_secret};
