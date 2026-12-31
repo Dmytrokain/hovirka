@@ -10,7 +10,7 @@ pub mod snippets;
 use std::ops::Range;
 
 use crate::settings::Settings;
-use crate::words;
+use crate::{slang, words};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Typed {
@@ -66,10 +66,10 @@ fn meant(t: &str, lang: &str, s: &Settings) -> Meant {
     }
 }
 
-/// The spoken line breaks, and the user's own words.
+/// The spoken line breaks, the slang and the user's own words.
 fn own(text: &str, lang: &str, s: &Settings) -> String {
     let t = if s.commands { commands::apply(text, lang) } else { text.to_string() };
-    words::fix(&t, &s.words)
+    words::fix(&t, &slang::entries(s, lang))
 }
 
 /// The last steps, for a rewritten text too.

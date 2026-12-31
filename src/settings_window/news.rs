@@ -30,6 +30,8 @@ impl Show {
             line(ui);
             item(ui, "Undo key", "One press takes back what was just dictated.", |ui| set_up(ui, "Choose a key…", "languages"));
             line(ui);
+            item(ui, "Slang", "Ready words for IT, games, friends and more.", |ui| set_up(ui, "Choose…", "words"));
+            line(ui);
             item(ui, "Snippets and app rules", "A phrase for a longer text; a style for each app.", |ui| set_up(ui, "Add some…", "words"));
             line(ui);
             item(ui, "Make it yours", "Themes, colours and keys of your own.", |ui| set_up(ui, "Choose…", "look"));

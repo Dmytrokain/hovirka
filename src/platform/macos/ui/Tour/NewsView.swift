@@ -41,10 +41,14 @@ struct NewsView: View {
                     }
                     Divider().padding(.leading, 12)
                     row("Undo key", "One press takes back what was just dictated.", "Choose a key…", .languages)
-                    Divider().padding(.leading, 12)
-                    row("Snippets and app rules", "A phrase for a longer text; a style for each app.", "Add some…", .words)
-                    Divider().padding(.leading, 12)
-                    row("Make it yours", "Themes, colours and keys of your own.", "Choose…", .look)
+                    Group {
+                        Divider().padding(.leading, 12)
+                        row("Slang", "Ready words for IT, games, friends and more.", "Choose…", .words)
+                        Divider().padding(.leading, 12)
+                        row("Snippets and app rules", "A phrase for a longer text; a style for each app.", "Add some…", .words)
+                        Divider().padding(.leading, 12)
+                        row("Make it yours", "Themes, colours and keys of your own.", "Choose…", .look)
+                    }
                 }
                 HStack(spacing: 14) {
                     Button("All changes") { browse("https://github.com/Dmytrokain/hovirka/releases") }.buttonStyle(.link)

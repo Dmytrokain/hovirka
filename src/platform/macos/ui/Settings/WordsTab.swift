@@ -1,4 +1,4 @@
-// Settings: the user's own words, snippets and rules.
+// Settings: the user's own words, the slang, snippets and rules.
 
 import SwiftUI
 import TADCore
@@ -9,8 +9,20 @@ struct WordsTab: View {
     @State private var words = ""
     @State private var snippets = ""
     @State private var rules = ""
+    // The set of slang that is opened, and the language whose sets are shown.
+    @State private var opened: String?
+    @State private var language = ""
 
     var body: some View {
+        if let opened {
+            SlangSetView(id: opened) { self.opened = nil }
+        } else {
+            form
+        }
+    }
+
+    @ViewBuilder
+    var form: some View {
         let s = core.state
         Form {
             if s?.permitted == false { PermissionsSection() }
@@ -24,6 +36,8 @@ struct WordsTab: View {
             } footer: {
                 Text("Names and terms to listen for, one per line. Or how it sounds = how to write it, like: гітхаб = GitHub").font(.caption).foregroundStyle(.secondary)
             }
+
+            SlangSection(opened: $opened, language: $language)
 
             Section {
                 TextEditor(text: $snippets)

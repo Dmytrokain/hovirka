@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, RecvError};
 use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Options, Session, Transcription, Word};
 
 use crate::text::ask;
-use crate::{langs, models, settings, words};
+use crate::{langs, models, settings, slang, words};
 
 pub enum Job {
     /// Start hearing the language with this code.
@@ -160,8 +160,10 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                 let s = settings::get();
                 let names = if s.cloud { ask::own_names(&s, &lang) } else { Vec::new() };
                 let cloud = s.cloud;
-                own = s.words;
-                let mut hints = words::hints(&own);
+                own = slang::entries(&s, &lang);
+                let added = slang::own_hints(&s, &lang);
+                let mut hints = words::hints(&s.words);
+                hints.extend(added.iter().map(String::as_str));
                 if cloud {
                     // So that the app's name is heard when it's asked something. The user's words matter more, then the
                     // name they gave it.
@@ -169,6 +171,8 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                     hints.extend(ask::names(&lang));
                     hints.extend(s.styles.iter().filter_map(|e| Some(e.split_once('=')?.0.trim())).filter(|n| !n.is_empty()));
                 }
+                // Last, as there are many, and the model takes about 60.
+                hints.extend(slang::hints(&s, &lang));
                 match models.get(&lang).and_then(|m| Ok((m, Transcription::new(m, &lang, DEFAULT_BEAM)?))) {
                     Ok((m, mut t)) => {
                         t.set_context_phrases(&hints, HINT_STRENGTH);

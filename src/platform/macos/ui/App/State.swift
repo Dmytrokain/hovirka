@@ -129,6 +129,7 @@ struct AppState: Decodable, Equatable {
     let cloud: Bool
     let styles: [Style]
     let trial: Trial?
+    let slang: [SlangSet]
     // The slot whose key is being chosen, what is held so far, and what there is to say.
     let recording: Int32?
     let holding: String

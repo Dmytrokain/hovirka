@@ -154,6 +154,12 @@ In the settings, under **Words**, list names and terms the app gets wrong, one p
 
 Listening for a word is a hint, not a guarantee. If it still comes out wrong, see what the app types instead, and put that on the left of an `=`. Other forms of a word, such as plurals or Ukrainian cases, need lines of their own. On Windows you can also correct the last text in the tray panel: it offers to remember the word, and its Ukrainian cases. The app listens for about 60 words, the last ones in the list first; the spelling works for all of them.
 
+### Slang
+
+Ready lists of words, under **Words** too: IT, games, youth and internet, and military for Ukrainian; tech, games, internet and business for English. All are off until you switch one on, and each works only while its language is dictated.
+
+Open a set to see its words, leave some out, or add your own, which work while the set is on. In the Ukrainian IT and games sets you choose how borrowed words are written: `пул-реквест` or `pull request`. If a word is also in your own list, your list wins. The words of the sets share the 60 that the app listens for, after yours, so one or two sets at a time work best.
+
 ### Snippets and app rules
 
 In the same place, one per line:
@@ -263,6 +269,7 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 | `src/recog.rs` | Loading models, the live pass and the final pass |
 | `src/langs.rs`, `src/models.rs` | The list of languages; downloading, checking and updating models |
 | `src/words.rs` | Your own words: hints for the model, and their spelling |
+| `src/slang.rs`, `res/slang/` | The ready sets of slang, and what the user chose in them |
 | `src/text.rs`, `src/text/` | What happens to the text before it's typed: hesitation, spoken commands, snippets, app rules |
 | `src/undo.rs`, `src/learn.rs` | Taking back the last text; learning words from corrections |
 | `src/cloud.rs` | Rewriting with Claude, GPT or a server of your own: the only place that sends what you said |
