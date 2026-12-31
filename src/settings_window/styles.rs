@@ -150,10 +150,15 @@ impl Window {
         let Some(d) = self.styles.drafts.get_mut(i) else { return };
         let error = ask::style_error(&d.name, &d.how);
         let (mut remove, mut start) = (false, false);
+        // As wide for both, so that the boxes are in line.
+        let label = |ui: &mut Ui, text: &str| {
+            let (r, _) = ui.allocate_exact_size(vec2(80.0, 32.0), Sense::hover());
+            ui.put(r, |ui: &mut Ui| ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.label(text)).inner);
+        };
         ui.add_space(4.0);
         card(ui, |ui| {
             row(ui, |ui| {
-                ui.allocate_ui(vec2(80.0, 32.0), |ui| ui.label("When I say"));
+                label(ui, "When I say");
                 let width = ui.available_width();
                 if ui.add(field(&mut d.name, "for customers", width).id(egui::Id::unique("style name"))).changed() {
                     d.keep();
@@ -161,7 +166,7 @@ impl Window {
             });
             ui.add_space(4.0);
             ui.horizontal_top(|ui| {
-                ui.allocate_ui(vec2(80.0, 32.0), |ui| ui.label("Write it"));
+                label(ui, "Write it");
                 let edit = egui::TextEdit::multiline(&mut d.how).id(egui::Id::unique("style how")).desired_rows(3).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7)).hint_text("Politely and short. Keep names and dates.");
                 if ScrollArea::vertical().id_salt("style how").max_height(96.0).show(ui, |ui| ui.add(edit)).inner.changed() {
                     d.keep();

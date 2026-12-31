@@ -25,7 +25,6 @@ fn start(lang: &str) -> Action {
 
 /// Ctrl + Alt + Space, with either Ctrl and either Alt.
 #[test]
-#[ignore = "1.1"]
 fn a_combination_is_held() {
     for right in [false, true] {
         let mut k = keys(&[(both(CTRL | ALT, "Space"), "uk")]);
@@ -49,7 +48,6 @@ fn a_combination_is_held() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn only_exactly_that_combination() {
     let mut k = keys(&[(both(CTRL | ALT, "Space"), "uk")]);
     let (ctrl, alt, shift, space) = (side(CTRL, false), side(ALT, false), side(SHIFT, false), code("Space"));
@@ -63,7 +61,6 @@ fn only_exactly_that_combination() {
 
 /// Such as Ctrl + Win.
 #[test]
-#[ignore = "1.1"]
 fn modifiers_alone_make_a_combination() {
     let mut k = keys(&[(Hotkey { with: CTRL | META, code: None }, "en")]);
     let (ctrl, win) = (side(CTRL, false), side(META, false));
@@ -81,7 +78,6 @@ fn modifiers_alone_make_a_combination() {
 
 /// Right Ctrl begins Ctrl + Alt + Space too.
 #[test]
-#[ignore = "1.1"]
 fn one_hotkey_may_grow_into_another() {
     let mut k = keys(&[(Hotkey::alone(side(CTRL, true)), "en"), (both(CTRL | ALT, "Space"), "uk")]);
     let (ctrl, alt, space) = (side(CTRL, true), side(ALT, false), code("Space"));
@@ -98,7 +94,6 @@ fn one_hotkey_may_grow_into_another() {
 
 /// Only the key, or all of it.
 #[test]
-#[ignore = "1.1"]
 fn two_taps_work_with_a_combination() {
     let (ctrl, alt, space) = (side(CTRL, false), side(ALT, false), code("Space"));
     let whole = [(ctrl, true), (alt, true), (space, true), (space, false), (alt, false), (ctrl, false)];
@@ -118,7 +113,6 @@ fn two_taps_work_with_a_combination() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn undo_by_a_combination() {
     let mut k = keys(&[]);
     k.undo_key = Some(both(CTRL | ALT, "Delete"));
@@ -135,7 +129,6 @@ fn undo_by_a_combination() {
 
 /// Shows what is held, and is done when the first key is let go.
 #[test]
-#[ignore = "1.1"]
 fn records_what_is_pressed() {
     let mut r = Recorder::default();
     let (ctrl, alt, space) = (side(CTRL, false), side(ALT, false), code("Space"));
@@ -159,7 +152,6 @@ fn records_what_is_pressed() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn says_which_keys_cannot_be_used() {
     let (ctrl, shift) = (side(CTRL, false), side(SHIFT, false));
     let letter = judge(&[code("D")]).unwrap_err();
@@ -174,7 +166,6 @@ fn says_which_keys_cannot_be_used() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn says_what_to_know_about_a_key() {
     // Held for shortcuts all day long.
     assert!(judge(&[side(CTRL, false)]).unwrap().note.is_some());

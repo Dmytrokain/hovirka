@@ -3,7 +3,6 @@ use crate::look::{Look, PLACES, THEMES, contrast};
 
 /// The colors the user chose are kept as they are, if they can be read.
 #[test]
-#[ignore = "1.1"]
 fn a_readable_color_stays_as_chosen() {
     for (theme, color) in [(0, [111, 220, 154]), (0, [255, 255, 255]), (3, [0, 80, 160]), (4, [255, 143, 168])] {
         assert_eq!(Look { theme, color: Some(color), ..Look::FIRST }.accent(), color);
@@ -14,7 +13,6 @@ fn a_readable_color_stays_as_chosen() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn no_color_makes_the_words_unreadable() {
     for (theme, t) in THEMES.iter().enumerate() {
         for n in 0..512u32 {
@@ -27,7 +25,6 @@ fn no_color_makes_the_words_unreadable() {
 
 /// A dark green on the dark forest is still a green.
 #[test]
-#[ignore = "1.1"]
 fn a_corrected_color_keeps_its_hue() {
     let [r, g, b] = Look { theme: 2, color: Some([0, 60, 20]), ..Look::FIRST }.accent();
     assert!(g > r && g > b, "{r} {g} {b}");
@@ -35,7 +32,6 @@ fn a_corrected_color_keeps_its_hue() {
 
 /// The words are at the same distance from the edges everywhere, and nothing is drawn on the next screen.
 #[test]
-#[ignore = "1.1"]
 fn stands_where_it_was_put() {
     for (scale, area) in [(1.0f32, [0, 0, 1920, 1040]), (2.0, [-3840, 100, 3840, 2060])] {
         let gap = (36.0 * scale) as i32;

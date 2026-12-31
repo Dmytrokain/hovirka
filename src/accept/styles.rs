@@ -18,7 +18,6 @@ fn asks(t: &str, lang: &str, s: &Settings) -> Option<(String, String)> {
 
 /// What is sent is how to write it, not only its name.
 #[test]
-#[ignore = "1.1"]
 fn a_style_is_asked_for_by_its_name() {
     let s = ours();
     for t in ["The report is late. Hovirka, for customers.", "The report is late, Hovirka. For customers!", "The report is late. Hovirka, for customers, please."] {
@@ -34,7 +33,6 @@ fn a_style_is_asked_for_by_its_name() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn also_within_a_request() {
     let (_, request) = asks("The report is late. Hovirka, make it for customers and in Ukrainian.", "en", &ours()).unwrap();
     assert!(request.contains("in Ukrainian") && request.contains("Politely and short."), "{request}");
@@ -44,7 +42,6 @@ fn also_within_a_request() {
 
 /// The user's own comes before what the app would do by itself.
 #[test]
-#[ignore = "1.1"]
 fn a_style_may_be_named_like_a_request() {
     let (_, request) = asks("The report is late. Hovirka, shorter.", "en", &with(&["shorter = In five words."])).unwrap();
     assert!(request.contains("In five words."), "{request}");
@@ -52,7 +49,6 @@ fn a_style_may_be_named_like_a_request() {
 
 /// Only what was asked is sent anywhere.
 #[test]
-#[ignore = "1.1"]
 fn talking_is_no_request() {
     for (t, lang) in [
         ("Послухай. Говірка для клієнтів безкоштовна.", "uk"),
@@ -70,7 +66,6 @@ fn talking_is_no_request() {
 
 /// As while it's being typed in the settings.
 #[test]
-#[ignore = "1.1"]
 fn an_unfinished_style_does_nothing() {
     let s = with(&["= Politely.", "for customers", "for customers =", " = ", "!!! = Loudly."]);
     for t in ["The report is late. Hovirka, for customers.", "The report is late. Hovirka, politely.", "The report is late. Hovirka!!!", "The report is late. Hovirka."] {
@@ -82,7 +77,6 @@ fn an_unfinished_style_does_nothing() {
 
 /// Blue on screen, like every request.
 #[test]
-#[ignore = "1.1"]
 fn a_style_is_blue() {
     let marked = |t: &str, lang: &str| commands_in(t, lang, &ours()).into_iter().map(|r| t[r].to_string()).collect::<Vec<_>>();
     assert!(marked("Звіт завтра. Говірка, для", "uk").is_empty());

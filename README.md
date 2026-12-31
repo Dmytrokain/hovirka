@@ -112,14 +112,16 @@ On first start you choose your languages. Each one is downloaded once, 30 to 40 
 
 **Hold** the key of a language, **speak**, **release**. That's all.
 
-| | First key | Second key | Others to choose from |
-|---|---|---|---|
-| **macOS** | Right Option ⌥ | Right Command ⌘ | Right Control, F1–F12 |
-| **Windows, Linux** | Right Ctrl | Right Alt | Menu, Insert, Scroll Lock, F1–F12 |
+| | First key | Second key |
+|---|---|---|
+| **macOS** | Right Option ⌥ | Right Command ⌘ |
+| **Windows, Linux** | Right Ctrl | Right Alt |
+
+**To choose another**, click a key in the settings, under **Languages**, and press the one you want, or several together, such as Ctrl + Alt + Space. The app says if a key can't be used, or if another language has it.
 
 <p align="center"><img src="docs/label.png" width="640" alt="Two lines of dictated text on a soft navy cloud, with a cyan wave and the language and key beside it"></p>
 
-- **While you speak** the words show at the bottom of the screen. The newest line is the larger one, and its last word stays dim while it may still change. What the app will follow instead of typing, such as "new line", turns blue. The wave moves with your voice, so you can see the microphone hears you. What gets typed is a second, more accurate pass.
+- **While you speak** the words show at the bottom of the screen. The newest line is the larger one, and its last word stays dim while it may still change. What the app will follow instead of typing, such as "new line", is in another color. The wave moves with your voice, so you can see the microphone hears you. What gets typed is a second, more accurate pass.
 - **Pressing another key** while holding cancels, so shortcuts and AltGr characters keep working.
 - **The menu bar or tray icon** has the languages, the last text, a switch to pause, the settings, and a **tour** that plays every feature and lets you try it.
 
@@ -132,7 +134,7 @@ On first start you choose your languages. Each one is downloaded once, 30 to 40 
 
 ### More ways to dictate
 
-All of these are off until you switch them on in the settings, under **Dictation**:
+All of these are off until you switch them on in the settings, under **Dictation**; the undo key is under **Languages**:
 
 | | What it does |
 |---|---|
@@ -143,7 +145,7 @@ All of these are off until you switch them on in the settings, under **Dictation
 
 ### Your own words
 
-In the settings, under **Your words**, list names and terms the app gets wrong, one per line:
+In the settings, under **Words**, list names and terms the app gets wrong, one per line:
 
 | You write | What it does |
 |---|---|
@@ -154,7 +156,7 @@ Listening for a word is a hint, not a guarantee. If it still comes out wrong, se
 
 ### Snippets and app rules
 
-Also in the settings, one per line:
+In the same place, one per line:
 
 | | You write | What it does |
 |---|---|---|
@@ -165,7 +167,7 @@ A program goes by the name of its `.exe` on Windows, its app name on macOS, and 
 
 ### Rewriting with AI
 
-Off until you switch it on under **Rewriting** and choose who rewrites:
+Off until you switch it on in the settings, under **AI**, and choose who rewrites:
 
 | | What it needs | Where the text goes |
 |---|---|---|
@@ -181,12 +183,21 @@ Then end a dictation with a request:
 | «Звіт буде завтра. **Говірка, переклади англійською.**» | The report will be ready tomorrow. |
 
 - You can ask for a tone, a shorter text, corrections or a translation, in the same seven languages as the spoken commands.
+- **Your own styles.** Give a way of writing a name, such as "for customers", and describe it: "Politely and short. Keep names and dates." Then say "Hovirka, for customers". **Try it** shows what the service makes of an example. A name works in the language you wrote it in.
 - **You can call the app something else**, such as Jarvis: write it under **Its name**, and say it once in each of your languages, so that the app learns how it's heard. Choose a name that doesn't come up in ordinary talk. "Hovirka" keeps working.
 - **Only that dictation's text is sent**, and with Claude or GPT you pay them for it. The app looks for the request on your computer, and only at the end of what you say. Snippets are left out of what is sent.
 - The undo key brings back what you said; pressed again, it deletes that too.
 - If there is no answer, what you said is typed, and the app tells you why. If you switch windows meanwhile, nothing is typed there: the text is kept as the last text.
 - A server on the internet needs an `https://` address. Plain `http://` works only on your computer and in your own network.
-- The keys are kept by the system, a separate one for each service: in the Credential Manager, the Keychain, or on Linux the Secret Service, which needs `secret-tool` (the package `libsecret-tools` or `libsecret`).
+- The keys are kept by the system, a separate one for each service: in the Credential Manager, the Keychain, or on Linux the Secret Service, which needs `secret-tool` (the package `libsecret-tools` or `libsecret`). The key of your own server is only ever sent to the address you saved it for.
+
+### Make it yours
+
+In the settings, under **Look**, with a preview of every change:
+
+- **Theme**: Night, Ember, Forest, Paper or High contrast. It colors the words on screen, and the buttons in the app's windows.
+- **Words on screen**: the color, the size, one to three lines, a soft or a solid background, and one of six places. The wave, and the language and key beside it, can be left out.
+- **Windows**: light, dark or like the system.
 
 **It keeps itself up to date.** Once a day the app asks GitHub whether there is a new version of it: macOS and Windows ask before installing it, and on Linux you get a message with the address. Updates are signed, so the app installs only ones made here. Newer speech models come only with a new version of the app, which then downloads them and checks their SHA-256; a short note on screen tells you when that happened.
 
@@ -244,21 +255,24 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 
 | File | What it does |
 |---|---|
-| `src/controller.rs` | What happens when, the same on every system |
+| `src/controller.rs`, `src/controller/` | What happens when, the same on every system: typing and undoing, what the label shows, opening the windows |
 | `src/keys.rs` | Hold-to-talk and hands-free logic, and the available hotkeys |
 | `src/audio.rs` | Microphone and resampling |
-| `src/label.rs` | Drawing and animating the label, the same on every system |
+| `src/label.rs`, `src/label/` | Drawing and animating the label, the same on every system |
+| `src/look.rs` | The themes, and how the label looks |
 | `src/recog.rs` | Loading models, the live pass and the final pass |
 | `src/langs.rs`, `src/models.rs` | The list of languages; downloading, checking and updating models |
 | `src/words.rs` | Your own words: hints for the model, and their spelling |
 | `src/text.rs`, `src/text/` | What happens to the text before it's typed: hesitation, spoken commands, snippets, app rules |
 | `src/undo.rs`, `src/learn.rs` | Taking back the last text; learning words from corrections |
 | `src/cloud.rs` | Rewriting with Claude, GPT or a server of your own: the only place that sends what you said |
+| `src/api_key.rs` | The API keys, and which address each may go to |
 | `src/hear.rs` | Learning how the name you gave the app is heard |
 | `src/demo.rs`, `src/tour_window.rs` | What the tour plays, the same on every system; its window on Windows and Linux |
 | `src/accept/` | Tests that say what version 1.1 must do |
-| `src/settings.rs`, `src/settings_window.rs` | The settings file, and its window on Windows and Linux |
-| `src/platform/` | Everything that differs between systems; `macos_ui/` is the SwiftUI part |
+| `src/settings.rs` | The settings file |
+| `src/settings_window.rs`, `src/settings_window/` | The windows on Windows and Linux, a file for each tab |
+| `src/platform/` | Everything that differs between systems; `macos_ui/` is the SwiftUI part, and `macos_bridge.rs` what it asks of the app |
 | `src/cli.rs` | Checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
 
 Keys, microphone, recognition and the label each have their own thread, so none holds up another. The label is redrawn 60 times a second (30 on Linux), only while it is visible. On Windows and Linux the settings window is a separate process: it saves a file, and the running app notices.
