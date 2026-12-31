@@ -152,8 +152,9 @@ impl Window {
         let (mut remove, mut start) = (false, false);
         // As wide for both, so that the boxes are in line.
         let label = |ui: &mut Ui, text: &str| {
-            let (r, _) = ui.allocate_exact_size(vec2(80.0, 32.0), Sense::hover());
-            ui.put(r, |ui: &mut Ui| ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.label(text)).inner);
+            let (r, resp) = ui.allocate_exact_size(vec2(80.0, 32.0), Sense::hover());
+            ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, text, egui::TextStyle::Body.resolve(ui.style()), c.text);
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
         };
         ui.add_space(4.0);
         card(ui, |ui| {
