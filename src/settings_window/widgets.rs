@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{self, Align, Color32, CornerRadius, FontData, FontFamily, FontId, Frame, Layout, Margin, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextStyle, Theme, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Align, Color32, CornerRadius, FontData, FontFamily, FontId, Frame, Layout, Margin, Response, RichText, Sense, Stroke, StrokeKind, TextStyle, Theme, Ui, Vec2, pos2, vec2};
 
 use crate::look::{self, Look};
 use crate::platform;
