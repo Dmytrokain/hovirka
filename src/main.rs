@@ -9,7 +9,6 @@ mod cli;
 mod cloud;
 mod controller;
 mod demo;
-#[allow(dead_code)] // until the windows use it
 mod features;
 mod hear;
 mod keys;
