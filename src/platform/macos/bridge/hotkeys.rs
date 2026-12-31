@@ -113,7 +113,7 @@ pub(super) fn offer(slot: Slot, hotkey: Hotkey, tip: Option<String>) {
                 Slot::Lang(i) => tr(s.binds.get(i).and_then(|b| langs::name(&b.lang)).unwrap_or("?")),
                 Slot::Undo => tr("The undo key"),
             };
-            let text = fill("{who} uses {key} already.", &[("who", who), ("key", &hotkey.name())]);
+            let text = fill("{who} uses {key} already.", &[("who", who), ("key", &hotkey.shown())]);
             Some(Note { slot, text, bad: true, swap: Some(hotkey) })
         }
         None => {

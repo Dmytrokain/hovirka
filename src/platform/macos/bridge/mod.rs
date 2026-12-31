@@ -4,6 +4,8 @@
 mod hotkeys;
 mod languages;
 mod look_tab;
+mod menubar;
+mod mic;
 mod name;
 mod service;
 mod slang;
@@ -15,6 +17,7 @@ mod words_tab;
 use std::ffi::{CStr, CString, c_char};
 use std::sync::atomic::Ordering::Relaxed;
 
+pub use menubar::show_state;
 use stage::{COMMANDS_CHOSEN, FILLERS_CHOSEN};
 
 use super::{Need, Recording};
@@ -30,6 +33,8 @@ unsafe extern "C" {
     pub fn tad_ui_open_news();
     /// Reads the state again at once, not at the next half second.
     fn tad_ui_refresh();
+    /// Draws the menu bar icon for the new state.
+    fn tad_ui_icon();
 }
 
 /// A JSON string.

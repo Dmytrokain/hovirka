@@ -14,6 +14,7 @@ mod typing;
 
 #[allow(unused_imports)]
 pub use apps::open_apps;
+pub use bridge::show_state;
 use std::process::Command;
 use std::time::Duration;
 
@@ -39,9 +40,6 @@ use permissions::trusted;
 
 /// Regular and bold, for the settings window.
 pub const UI_FONTS: (&str, &str) = ("/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/SFNS.ttf");
-
-/// The menu bar icon is SwiftUI's, which doesn't move yet: the `macside` task fills this in.
-pub fn show_state(_state: crate::icon::State) {}
 
 /// Whether the user asked for less motion.
 pub fn still() -> bool {

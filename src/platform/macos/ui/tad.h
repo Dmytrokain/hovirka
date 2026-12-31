@@ -15,6 +15,13 @@ void tad_close_tip(const char *id);
 void tad_add_language(const char *code);
 void tad_remove_language(int32_t index);
 void tad_set_mic(const char *id);
+// The check of the microphone: it's open only from start to stop or forget, 20 seconds at most. Forget drops what was told.
+void tad_mic_start(void);
+void tad_mic_stop(void);
+void tad_mic_forget(void);
+char *tad_mic(void);
+// The menu bar icon now, size by size pixels of RGBA. 0 at rest, 1 paused (nothing drawn), 2 drawn, 3 drawn and moving.
+int32_t tad_icon(uint8_t *pixels, int32_t size, bool dark);
 void tad_set_live(bool on);
 void tad_set_words(const char *text);
 void tad_set_hands_free(bool on);
@@ -51,6 +58,10 @@ void tad_remove_snippet(const char *entry);
 bool tad_add_rule(const char *app);
 void tad_switch_rule(const char *app, int32_t rule, bool on);
 void tad_remove_rule(const char *app);
+
+// What can be remembered from a corrected text, and words to add, one in each line.
+char *tad_suggest(const char *typed, const char *corrected);
+void tad_add_words(const char *text);
 
 // The user's own styles, "name = how" in each line.
 void tad_set_styles(const char *text);
