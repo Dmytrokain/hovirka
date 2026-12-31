@@ -11,8 +11,8 @@ use super::{INPUTS, KEYS};
 #[cfg(windows)]
 use super::{last_text, paused};
 #[cfg(not(target_os = "macos"))]
-use crate::{settings, settings_window};
-use crate::platform;
+use crate::settings_window;
+use crate::{platform, settings};
 
 /// This long without a key or a click, and a window may open by itself.
 #[cfg(not(target_os = "macos"))]
@@ -89,7 +89,16 @@ pub fn close_settings() {
     }
 }
 
-/// Shows what's new, once after an update. A new user has no news. Call it before any window is opened: they keep the
+/// Shows for a moment that the app is on, and how to use it. Call it once the keys are listened to.
+pub fn greet() {
+    let s = settings::get();
+    if s.greet {
+        let note = s.binds.first().map_or_else(String::new, |b| format!("Hold {} to speak", b.key.name()));
+        crate::label::hello("Hovirka is on", &note);
+    }
+}
+
+/// Shows what's new, once after an update; otherwise only that the app is on. A new user has no news. Call it before any window is opened: they keep the
 /// settings as they found them.
 #[cfg(not(target_os = "macos"))]
 pub fn show_news(first_run: bool) {
@@ -101,7 +110,7 @@ pub fn show_news(first_run: bool) {
         return seen();
     }
     if !settings::get().has_news(env!("CARGO_PKG_VERSION")) {
-        return;
+        return greet();
     }
     std::thread::spawn(move || {
         // Not while the user is typing or dictating: the window would take the keys from where they go.

@@ -19,6 +19,7 @@ const DEFAULT: Settings = Settings {
     words: Vec::new(),
     hands_free: false,
     undo_key: None,
+    greet: true,
     fillers: false,
     commands: false,
     snippets: Vec::new(),
@@ -51,6 +52,8 @@ pub struct Settings {
     pub hands_free: bool,
     /// Takes back the last text.
     pub undo_key: Option<Hotkey>,
+    /// Show for a moment, as the app starts, that it's on.
+    pub greet: bool,
     /// Leave out sounds of hesitation.
     pub fillers: bool,
     /// Follow spoken commands such as "new line".
@@ -219,6 +222,7 @@ fn format(s: &Settings) -> String {
     out += &format!("microphone={}\nlive_text={}\n", one_line(s.mic.as_deref().unwrap_or("")), s.live as u8);
     out += &format!("hands_free={}\nfillers={}\ncommands={}\ncloud={}\n", s.hands_free as u8, s.fillers as u8, s.commands as u8, s.cloud as u8);
     out += &format!("service={}\nserver={}\nmodel={}\nname={}\nseen={}\n", s.service.id(), one_line(&s.server), one_line(&s.model), one_line(&s.name), s.seen);
+    out += &format!("greet={}\n", s.greet as u8);
     if let Some(k) = s.undo_key {
         out += &format!("undo_key={}\n", k.name());
     }
@@ -241,6 +245,7 @@ fn parse(text: &str) -> Settings {
             "microphone" => s.mic = (!value.is_empty()).then(|| value.to_string()),
             "live_text" => s.live = value != "0",
             "hands_free" => s.hands_free = value == "1",
+            "greet" => s.greet = value != "0",
             "fillers" => s.fillers = value == "1",
             "commands" => s.commands = value == "1",
             "cloud" => s.cloud = value == "1",
@@ -281,7 +286,7 @@ mod tests {
     fn survives_saving() {
         for s in [
             Settings { binds: vec![bind(0, "en"), bind(1, "no-Bokmål"), bind(5, "zh-Hant")], ..DEFAULT },
-            Settings { mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false, words: vec!["GitHub".into(), "a = b=c".into()], ..DEFAULT },
+            Settings { mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false, greet: false, words: vec!["GitHub".into(), "a = b=c".into()], ..DEFAULT },
             Settings { hands_free: true, undo_key: Hotkey::named("Space").map(|k| Hotkey { with: 3, ..k }), fillers: true, commands: true, snippets: vec![r"sig = A,\nB".into()], rules: vec!["telegram = no-period".into()], cloud: true, ..DEFAULT },
             Settings { service: Service::Server, server: "http://localhost:11434/v1".into(), model: "llama3.2".into(), name: "Джарвіс".into(), heard: vec!["en=Jarvis".into()], seen: "1.1".into(), ..DEFAULT },
             Settings { styles: vec!["для клієнтів = Ввічливо, a = b.".into()], ..DEFAULT },

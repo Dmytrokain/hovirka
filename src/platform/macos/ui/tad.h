@@ -17,6 +17,7 @@ void tad_set_rules(const char *text);
 void tad_set_hands_free(bool on);
 void tad_set_commands(bool on);
 void tad_set_fillers(bool on);
+void tad_set_greet(bool on);
 void tad_set_cloud(bool on);
 // Services are 0 Claude, 1 GPT, 2 the user's own server.
 void tad_set_service(int32_t service);

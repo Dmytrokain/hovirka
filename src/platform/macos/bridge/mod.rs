@@ -134,6 +134,11 @@ pub extern "C" fn tad_set_fillers(on: bool) {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn tad_set_greet(on: bool) {
+    change(|s| s.greet = on);
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn tad_set_cloud(on: bool) {
     change(|s| s.cloud = on);
 }

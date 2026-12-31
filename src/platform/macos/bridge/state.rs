@@ -66,7 +66,7 @@ pub extern "C" fn tad_state() -> *mut c_char {
     let keys = KEY.lock().unwrap();
     let key = &keys[s.service as usize];
     give(format!(
-        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"lastText\":{},\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},\"snippets\":{},\"rules\":{},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
+        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"greet\":{},\"lastText\":{},\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},\"snippets\":{},\"rules\":{},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
         listening && permitted && all_ready && !s.binds.is_empty(),
         controller::paused(),
         perms.join(","),
@@ -76,6 +76,7 @@ pub extern "C" fn tad_state() -> *mut c_char {
         js(&s.words.join("\n")),
         js(s.mic.as_deref().unwrap_or("")),
         platform::autostart(),
+        s.greet,
         js(&controller::last_text()),
         models::unused(&used).len(),
         s.hands_free,

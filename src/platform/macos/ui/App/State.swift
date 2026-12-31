@@ -117,6 +117,7 @@ struct AppState: Decodable, Equatable {
     let words: String
     let mic: String
     let autostart: Bool
+    let greet: Bool
     let lastText: String
     let unused: Int
     let handsFree: Bool

@@ -101,6 +101,10 @@ impl Screen for Label {
         Place { scale: scale as f32, width: (width * scale) as f32, glass: true }
     }
 
+    fn tray(&mut self) -> (Place, bool) {
+        (self.place(), true)
+    }
+
     fn width(&mut self, text: &str, scale: f32) -> f32 {
         self.text.width(text, scale)
     }

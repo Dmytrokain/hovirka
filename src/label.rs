@@ -6,6 +6,7 @@
 //! It's drawn here, the same for every system, on a thread of its own so that neither the keys nor the recognition
 //! wait for it. The system only turns lines into pictures and puts the result on screen (`Screen`).
 
+mod card;
 mod lines;
 mod paint;
 
@@ -87,6 +88,10 @@ pub trait Screen {
     const FPS: u32;
     /// Finds the screen the user is working on. Called whenever the text changes.
     fn place(&mut self) -> Place;
+    /// The same for the screen with the tray, and whether that is at the top.
+    fn tray(&mut self) -> (Place, bool) {
+        (self.place(), false)
+    }
     /// How wide a line of text is.
     fn width(&mut self, text: &str, scale: f32) -> f32;
     fn line(&mut self, text: &str, scale: f32) -> Mask;
@@ -94,8 +99,13 @@ pub trait Screen {
     fn hide(&mut self);
 }
 
-/// What to show: the mood, the text, and the parts of it to color. None hides.
-type Message = Option<(Mood, String, Vec<Range<usize>>)>;
+enum Message {
+    /// The mood, the text, and the parts of it to color.
+    Text(Mood, String, Vec<Range<usize>>),
+    /// A card by the tray icon, with a title and a note. It goes by itself.
+    Card(String, String),
+    Hide,
+}
 
 static LABEL: OnceLock<Sender<Message>> = OnceLock::new();
 /// What is shown at the two ends of the wave: the language, and the key that is held.
@@ -117,25 +127,31 @@ pub fn start<S: Screen>(screen: impl FnOnce() -> Result<S, String> + Send + 'sta
 }
 
 pub fn show(mood: Mood, text: &str) {
-    _ = LABEL.get().map(|l| l.send(Some((mood, text.into(), Vec::new()))));
+    _ = LABEL.get().map(|l| l.send(Message::Text(mood, text.into(), Vec::new())));
 }
 
 /// The words so far, with the parts that will be followed, not typed, in the accent color. `marks` are bytes of `text`, in order:
 /// see `text::commands_in`.
 pub fn show_live(text: &str, marks: Vec<Range<usize>>) {
-    _ = LABEL.get().map(|l| l.send(Some((Mood::Live, text.into(), marks))));
+    _ = LABEL.get().map(|l| l.send(Message::Text(Mood::Live, text.into(), marks)));
+}
+
+/// Shows for a moment, by the tray icon, that the app is on. A dictation takes its place.
+pub fn hello(title: &str, note: &str) {
+    _ = LABEL.get().map(|l| l.send(Message::Card(title.into(), note.into())));
 }
 
 pub fn hide() {
-    _ = LABEL.get().map(|l| l.send(None));
+    _ = LABEL.get().map(|l| l.send(Message::Hide));
 }
 
 fn run<S: Screen>(mut screen: S, rx: Receiver<Message>) {
     let mut label = Label::default();
+    let mut card: Option<card::Card> = None;
     let mut last = Instant::now();
     loop {
         // Nothing runs while the label is hidden.
-        let mut msg = if label.idle() {
+        let mut msg = if label.idle() && card.is_none() {
             let Ok(m) = rx.recv() else { return };
             last = Instant::now();
             Some(m)
@@ -147,18 +163,30 @@ fn run<S: Screen>(mut screen: S, rx: Receiver<Message>) {
             msg = Some(m);
         }
         match msg {
-            Some(Some((mood, text, marks))) => label.set(&mut screen, &settings::get().look, mood, &text, &marks),
-            Some(None) => label.leaving = true,
+            Some(Message::Text(mood, text, marks)) => {
+                card = None;
+                label.set(&mut screen, &settings::get().look, mood, &text, &marks);
+            }
+            Some(Message::Card(title, note)) if label.idle() => card = Some(card::Card::new(&mut screen, &settings::get().look, &title, &note)),
+            Some(Message::Card(..)) => {} // a dictation matters more
+            Some(Message::Hide) => (label.leaving, card) = (true, None),
             None => {}
         }
         let now = Instant::now();
-        label.step((now - last).as_secs_f32().min(0.1), audio::level());
+        let dt = (now - last).as_secs_f32().min(0.1);
         last = now;
-        if label.idle() {
+        label.step(dt, audio::level());
+        if card.as_mut().is_some_and(|c| !c.step(dt)) {
+            card = None;
+        }
+        if let Some(c) = &card {
+            screen.show(&c.draw());
+        } else if label.idle() {
             screen.hide();
             continue;
+        } else {
+            screen.show(&label.draw());
         }
-        screen.show(&label.draw());
         std::thread::sleep(Duration::from_secs(1).div_f32(S::FPS as f32).saturating_sub(now.elapsed()));
     }
 }
@@ -595,6 +623,8 @@ pub fn demo(text: &str) {
             std::thread::sleep(Duration::from_millis(30));
         }
     };
+    hello("Hovirka is on", "Hold Right Ctrl to speak");
+    wait(4300);
     show(Mood::Listening, "Listening · Ukrainian");
     wait(1500);
     let words: Vec<&str> = text.split(' ').collect();
