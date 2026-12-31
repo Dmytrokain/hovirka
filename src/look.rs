@@ -2,6 +2,16 @@
 
 pub type Rgb = [u8; 3];
 
+/// The colors offered besides a theme's own and one of the user's.
+pub const SWATCHES: [(&str, Rgb); 6] = [
+    ("Sky", [0x5A, 0xC8, 0xFA]),
+    ("Green", [0x6F, 0xDC, 0x9A]),
+    ("Orange", [0xFF, 0xB0, 0x66]),
+    ("Pink", [0xFF, 0x8F, 0xA8]),
+    ("Violet", [0xC4, 0xA5, 0xFF]),
+    ("Yellow", [0xFF, 0xD6, 0x0A]),
+];
+
 pub struct Theme {
     pub id: &'static str,
     pub name: &'static str,

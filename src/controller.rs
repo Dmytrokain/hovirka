@@ -18,7 +18,7 @@ use crate::recog::{self, Job, Outcome};
 use crate::label::{self, Mood};
 use crate::text::{self, Typed};
 use crate::undo::Undo;
-use crate::{cloud, langs, platform, settings};
+use crate::{api_key, cloud, langs, platform, settings};
 #[cfg(not(target_os = "macos"))]
 use crate::settings_window;
 
@@ -138,7 +138,7 @@ fn send_text(t: &str, original: Option<&str>, focus: Option<u64>) {
 
 /// Calls the service with its key from the system. Only the user's own server may need none.
 pub fn ask_cloud(to: &Target, said: &str, request: &str) -> Result<String, String> {
-    let key = platform::secret(to.service.key());
+    let key = api_key::read(to);
     // `cloud` would refuse too, but without saying which key it means.
     if key.as_deref().is_none_or(str::is_empty) && to.service != cloud::Service::Server {
         return Err(format!("there is no {}, add one in the settings", to.service.key()));
@@ -326,9 +326,9 @@ pub fn toggle_panel() {
         Ok(e) => std::process::Command::new(e),
         Err(e) => return platform::message(&format!("Can't open the panel: {e}")),
     };
-    c.arg("--panel").env("HOVIRKA_LAST_TEXT", last_text());
+    c.arg("--panel").env(settings_window::LAST_TEXT, last_text());
     if paused() {
-        c.env("HOVIRKA_PAUSED", "1");
+        c.env(settings_window::PAUSED, "1");
     }
     match c.spawn() {
         Ok(child) => *p = Some(child),

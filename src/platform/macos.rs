@@ -199,7 +199,6 @@ fn modifier_bit(code: u32) -> Option<u64> {
 }
 
 /// Takes the keys for the caller: see `platform`.
-#[allow(dead_code)] // until the windows use it
 pub fn record(on_key: impl FnMut(u32, bool) + Send + 'static) -> Result<Recording, String> {
     if !listening() {
         return Err(format!("Allow {APP} under Accessibility in System Settings first."));

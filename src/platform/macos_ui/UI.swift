@@ -1297,6 +1297,8 @@ struct RewritingSection: View {
     }
 
     func saveKey(_ service: Int) {
+        // The key is kept for the address, which may still be in its field.
+        if service == 2 { address.commit(setAddress) }
         core.then { key.withCString { tad_save_key(Int32(service), $0) } }
     }
 

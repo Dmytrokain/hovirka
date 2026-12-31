@@ -3,6 +3,7 @@
 
 #[cfg(test)]
 mod accept;
+mod api_key;
 mod audio;
 mod cli;
 mod cloud;

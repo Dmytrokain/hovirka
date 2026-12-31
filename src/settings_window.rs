@@ -38,7 +38,7 @@ use crate::look::Windows;
 use crate::platform::{Access, NEWS_TITLE, Permission, SETTINGS_TITLE, TOUR_TITLE};
 use crate::settings::{self, NEWS, Settings, Slot};
 use crate::tour_window::Show;
-use crate::{audio, platform, words};
+use crate::{api_key, audio, platform, words};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -62,7 +62,18 @@ pub(crate) fn open_tab(tab: &str) -> Result<(), String> {
 }
 
 fn open_with(args: &[&str]) -> Result<(), String> {
-    std::env::current_exe().and_then(|e| std::process::Command::new(e).args(args).spawn()).map(reap).map_err(|e| format!("Can't open the window: {e}"))
+    std::env::current_exe().and_then(|e| program(e).args(args).spawn()).map(reap).map_err(|e| format!("Can't open the window: {e}"))
+}
+
+/// What the running app gives the panel, in its environment: the last text, and whether dictation is paused.
+pub const LAST_TEXT: &str = "HOVIRKA_LAST_TEXT";
+pub const PAUSED: &str = "HOVIRKA_PAUSED";
+
+/// To start a program that isn't given what the panel was: the last text is no business of the browser's.
+fn program(path: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+    let mut c = std::process::Command::new(path);
+    c.env_remove(LAST_TEXT).env_remove(PAUSED);
+    c
 }
 
 /// Waits for a started program on the side: on Linux it would otherwise stay as a zombie while this one runs.
@@ -73,7 +84,7 @@ fn reap(mut child: std::process::Child) {
 /// Opens a web page. Not `ctx.open_url`, which does nothing without eframe's "links" feature.
 pub(crate) fn browse(url: &str) -> Result<(), String> {
     let opener = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    std::process::Command::new(opener).arg(url).spawn().map(reap).map_err(|e| format!("Can't open the browser: {e}"))
+    program(opener).arg(url).spawn().map(reap).map_err(|e| format!("Can't open the browser: {e}"))
 }
 
 pub fn run(mode: Mode) -> Result<(), String> {
@@ -193,7 +204,7 @@ impl Window {
     pub(crate) fn new(mode: Mode) -> Window {
         let permissions = platform::permissions();
         let step = if permissions.iter().all(|p| p.access == Access::Granted) { 1 } else { 0 };
-        let last = std::env::var("HOVIRKA_LAST_TEXT").unwrap_or_default();
+        let last = std::env::var(LAST_TEXT).unwrap_or_default();
         let s = settings::get();
         let styles = Styles::of(&s.styles);
         Window {
@@ -224,7 +235,7 @@ impl Window {
             last,
             suggested: Vec::new(),
             height: 0.0,
-            paused: std::env::var_os("HOVIRKA_PAUSED").is_some(),
+            paused: std::env::var_os(PAUSED).is_some(),
             frames: 0,
             was_focused: false,
             show: matches!(mode, Mode::Tour | Mode::News).then(|| Show::new(mode)),
@@ -281,6 +292,7 @@ impl Window {
         self.s = s;
     }
 
+    /// Takes the name the user is done typing. What was heard belongs to the old one.
     pub(crate) fn rename(&mut self) {
         let mut name = tidy(&self.name);
         // Its own name always works.
@@ -304,7 +316,7 @@ impl Window {
         let key = self.keys[Service::Server as usize].typed.trim();
         // Not on a thread, which would end with the window.
         if !key.is_empty() {
-            _ = platform::set_secret(Service::Server.key(), Some(key));
+            _ = api_key::save(&self.server(), Some(key));
         }
     }
 

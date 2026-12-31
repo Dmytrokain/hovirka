@@ -4,16 +4,7 @@ use eframe::egui::{self, Align, Color32, CornerRadius, FontId, Layout, Rect, Ric
 
 use super::*;
 use crate::controller;
-use crate::look::{Look, PLACES, Rgb, THEMES, Theme, Windows};
-
-const SWATCHES: [(&str, Rgb); 6] = [
-    ("Sky", [0x5A, 0xC8, 0xFA]),
-    ("Green", [0x6F, 0xDC, 0x9A]),
-    ("Orange", [0xFF, 0xB0, 0x66]),
-    ("Pink", [0xFF, 0x8F, 0xA8]),
-    ("Violet", [0xC4, 0xA5, 0xFF]),
-    ("Yellow", [0xFF, 0xD6, 0x0A]),
-];
+use crate::look::{Look, PLACES, Rgb, SWATCHES, THEMES, Theme, Windows};
 
 fn color([r, g, b]: Rgb) -> Color32 {
     Color32::from_rgb(r, g, b)
@@ -122,6 +113,9 @@ impl Window {
                     }
                 });
             });
+            if look.color.is_some_and(|c| c != look.accent()) {
+                note_below(ui, "Made a little easier to read on this background.");
+            }
             line(ui);
             if let Some(i) = choice(ui, "Size", &["S", "M", "L", "XL"], look.size) {
                 look.size = i;

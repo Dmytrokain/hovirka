@@ -15,7 +15,7 @@ use crate::langs::{self, Model};
 use crate::look::{self, Look, Rgb};
 use crate::settings::{self, NEWS, Settings, Slot};
 use crate::text::{self, Typed, ask};
-use crate::{audio, cloud, controller, hear, models, words};
+use crate::{api_key, audio, cloud, controller, hear, models, words};
 
 unsafe extern "C" {
     pub fn tad_ui_start();
@@ -127,8 +127,9 @@ fn ask_store(service: Service, change: Option<Option<String>>) {
         forget_test();
     }
     std::thread::spawn(move || {
-        let r = change.map_or(Ok(()), |v| crate::platform::set_secret(service.key(), v.as_deref()));
-        let saved = Some(crate::platform::secret(service.key()).is_some());
+        let of = Target { service, ..Target::of(&settings::get()) };
+        let r = change.map_or(Ok(()), |v| api_key::save(&of, v.as_deref()));
+        let saved = Some(api_key::read(&of).is_some());
         KEY.lock().unwrap()[i] = ApiKey { saved, busy: false, problem: r.err().unwrap_or_default() };
     });
 }
@@ -428,16 +429,6 @@ pub extern "C" fn tad_set_styles(text: *const c_char) {
 
 // ---- The look ----
 
-/// The colors offered besides a theme's own and one of the user's.
-const SWATCHES: [(&str, Rgb); 6] = [
-    ("Sky", [90, 200, 250]),
-    ("Green", [111, 220, 154]),
-    ("Orange", [255, 176, 102]),
-    ("Pink", [255, 143, 168]),
-    ("Violet", [196, 165, 255]),
-    ("Yellow", [255, 214, 10]),
-];
-
 fn hex([r, g, b]: Rgb) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
@@ -454,7 +445,7 @@ pub extern "C" fn tad_looks() -> *mut c_char {
             )
         })
         .collect();
-    let swatches: Vec<String> = SWATCHES.iter().map(|(name, c)| format!("{{\"name\":{},\"color\":{}}}", js(name), js(&hex(*c)))).collect();
+    let swatches: Vec<String> = look::SWATCHES.iter().map(|(name, c)| format!("{{\"name\":{},\"color\":{}}}", js(name), js(&hex(*c)))).collect();
     let places: Vec<String> = look::PLACES.iter().map(|p| js(p)).collect();
     let sizes: Vec<String> = look::SIZES.iter().map(|z| z.to_string()).collect();
     give(format!("{{\"themes\":[{}],\"swatches\":[{}],\"places\":[{}],\"sizes\":[{}]}}", themes.join(","), swatches.join(","), places.join(","), sizes.join(",")))
@@ -786,6 +777,8 @@ pub extern "C" fn tad_set_server(address: *const c_char) {
     let address = arg(address).trim().to_string();
     forget_test();
     change(|s| s.server = address);
+    // The key is for the address it was given with.
+    ask_store(Service::Server, None);
 }
 
 #[unsafe(no_mangle)]
@@ -807,7 +800,7 @@ pub extern "C" fn tad_test(key: *const c_char) {
         t.round
     };
     std::thread::spawn(move || {
-        let key = if typed.is_empty() { crate::platform::secret(to.service.key()) } else { Some(typed) };
+        let key = if typed.is_empty() { api_key::read(&to) } else { Some(typed) };
         let r = cloud::test(&to, key.as_deref());
         let mut t = TEST.lock().unwrap();
         if t.round == round {

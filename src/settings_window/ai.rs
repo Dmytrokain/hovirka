@@ -7,7 +7,7 @@ use eframe::egui::{self, Align, Layout, RichText, Ui};
 use super::*;
 use crate::cloud::{self, Service, Target};
 use crate::text::ask;
-use crate::{hear, langs, models, platform};
+use crate::{api_key, hear, langs, models};
 
 // ---- The keys ----
 
@@ -19,6 +19,8 @@ pub(super) struct ApiKey {
     pub(super) typed: String,
     /// Whether one is kept; None until the store has answered.
     pub(super) saved: Option<bool>,
+    /// The address that is about, for the user's own server.
+    origin: Option<String>,
     /// The box for another one is open, though one is kept.
     changing: bool,
     /// The answer on its way.
@@ -28,14 +30,14 @@ pub(super) struct ApiKey {
 
 impl ApiKey {
     /// Saves or removes the key, if asked, then looks whether there is one.
-    fn ask_store(&mut self, service: Service, change: Option<Option<String>>, ctx: &egui::Context) {
+    fn ask_store(&mut self, of: Target, change: Option<Option<String>>, ctx: &egui::Context) {
         let (tx, rx) = channel();
         self.waiting = Some(rx);
-        (self.problem, self.changing) = (None, false);
+        (self.problem, self.changing, self.origin) = (None, false, of.origin());
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let r = change.map_or(Ok(()), |v| platform::set_secret(service.key(), v.as_deref()));
-            _ = tx.send((platform::secret(service.key()).is_some(), r));
+            let r = change.map_or(Ok(()), |v| api_key::save(&of, v.as_deref()));
+            _ = tx.send((api_key::read(&of).is_some(), r));
             ctx.request_repaint();
         });
     }
@@ -126,7 +128,7 @@ impl Window {
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             // One that is still being saved is still in the box.
-            let key = if typed.is_empty() { platform::secret(Service::Server.key()) } else { Some(typed) };
+            let key = if typed.is_empty() { api_key::read(&to) } else { Some(typed) };
             _ = tx.send(cloud::test(&to, key.as_deref()));
             ctx.request_repaint();
         });
@@ -143,7 +145,6 @@ impl Window {
         });
     }
 
-    /// Takes the name the user is done typing. What was heard belongs to the old one.
     pub(super) fn ai_tab(&mut self, ui: &mut Ui) {
         self.rewriting(ui);
         self.styles_section(ui);
@@ -153,10 +154,15 @@ impl Window {
         self.hear_answers();
         let c = colors(ui);
         let service = self.s.service;
+        let of = Target::of(&self.s);
         let key = &mut self.keys[service as usize];
+        // Another address has another key.
+        if key.waiting.is_none() && key.origin != of.origin() {
+            key.saved = None;
+        }
         // The store is asked only about the service on screen, and only by the real window: it may ask the user first.
         if self.real && self.mode == Mode::Settings && key.saved.is_none() && key.waiting.is_none() {
-            key.ask_store(service, None, ui.ctx());
+            key.ask_store(of, None, ui.ctx());
         }
         let server = service == Service::Server;
         section(ui, "Rewriting");
@@ -223,6 +229,7 @@ impl Window {
     pub(super) fn key_row(&mut self, ui: &mut Ui, service: Service) {
         let c = colors(ui);
         let server = service == Service::Server;
+        let of = Target { service, ..Target::of(&self.s) };
         let key = &mut self.keys[service as usize];
         let trial = &mut self.trial;
         let real = self.real;
@@ -239,7 +246,7 @@ impl Window {
                     return;
                 }
                 if key.changing && ui.add_enabled(free, egui::Button::new("Remove")).clicked() && real {
-                    key.ask_store(service, Some(None), ui.ctx());
+                    key.ask_store(of.clone(), Some(None), ui.ctx());
                     if server {
                         *trial = None;
                     }
@@ -262,7 +269,7 @@ impl Window {
                 // The server's has no button until something is typed, so leaving the box saves it too.
                 let done = r.lost_focus() && (server || ui.input(|i| i.key_pressed(egui::Key::Enter)));
                 if (save || done) && free && real && !typed.is_empty() {
-                    key.ask_store(service, Some(Some(typed)), ui.ctx());
+                    key.ask_store(of, Some(Some(typed)), ui.ctx());
                 }
             });
         });

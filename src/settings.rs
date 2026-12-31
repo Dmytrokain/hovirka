@@ -159,7 +159,20 @@ pub fn set(s: Settings) -> Result<(), String> {
     let (p, new) = (path(), path().with_extension("new"));
     std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
     // In one step, so the running app never reads half a file.
-    std::fs::write(&new, text).and_then(|_| std::fs::rename(&new, &p)).map_err(|e| e.to_string())
+    write_private(&new, &text).and_then(|_| std::fs::rename(&new, &p)).map_err(|e| e.to_string())
+}
+
+/// For this user only: snippets can have an address or a phone number in them.
+fn write_private(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    let mut open = std::fs::OpenOptions::new();
+    open.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        // One left behind by an older version would keep its permissions.
+        _ = std::fs::remove_file(path);
+        std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
+    }
+    std::io::Write::write_all(&mut open.open(path)?, text.as_bytes())
 }
 
 pub fn path() -> PathBuf {

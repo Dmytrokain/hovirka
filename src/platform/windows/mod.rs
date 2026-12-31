@@ -27,7 +27,6 @@ use crate::controller;
 use tray::Choice;
 pub use typing::{backspace, mask_alt as hotkey_pressed, type_text};
 use win::w;
-#[allow(unused_imports)] // until the windows use it
 pub use record::record;
 
 const CLASS: &str = "hovirka";

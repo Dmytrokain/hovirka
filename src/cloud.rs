@@ -48,7 +48,7 @@ impl Service {
         }
     }
 
-    /// The key's name in `platform::secret`.
+    /// The key's name in the system's store. See `api_key`.
     pub const fn key(self) -> &'static str {
         match self {
             Service::Claude => "Claude API key",
@@ -81,6 +81,14 @@ impl Target {
             Service::Server if self.model.trim().is_empty() => Err("no model is named for your server".into()),
             Service::Server => server_address(&self.address).map(|(url, _)| url),
         }
+    }
+
+    /// The scheme, host and port of the user's own server, if the address can be used: whom its key is for.
+    pub fn origin(&self) -> Option<String> {
+        let (url, _) = server_address(&self.address).ok().filter(|_| self.service == Service::Server)?;
+        let host = url.find("://")? + 3;
+        let end = url[host..].find('/').map_or(url.len(), |i| host + i);
+        Some(url[..end].to_ascii_lowercase())
     }
 
     /// Whether the text never leaves this computer.
