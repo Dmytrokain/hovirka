@@ -12,11 +12,12 @@ enum Windows {
     static var news: NSWindow?
 
     /// Without `activate` the window shows, but the keyboard stays where the user is.
-    static func open(_ window: inout NSWindow?, title: String, plain: Bool, activate: Bool = true, make: () -> AnyView) {
+    /// A `tall` window keeps its width, and its height is the user's.
+    static func open(_ window: inout NSWindow?, title: String, plain: Bool, tall: Bool = false, activate: Bool = true, make: () -> AnyView) {
         StatusBar.shared.close()
         if window == nil {
             let host = NSHostingController(rootView: make().modifier(Themed()))
-            host.sizingOptions = .preferredContentSize
+            host.sizingOptions = tall ? [] : .preferredContentSize
             let w = NSWindow(contentViewController: host)
             w.title = title
             w.styleMask = [.titled, .closable, .miniaturizable]
@@ -25,6 +26,13 @@ enum Windows {
                 w.titlebarAppearsTransparent = true
                 w.titleVisibility = .hidden
                 w.isMovableByWindowBackground = true
+            }
+            if tall {
+                w.styleMask.insert(.resizable)
+                w.contentMinSize = NSSize(width: 860, height: 560)
+                w.contentMaxSize = NSSize(width: 860, height: CGFloat.greatestFiniteMagnitude)
+                let room = (NSScreen.main?.visibleFrame.height ?? 800) - 60
+                w.setContentSize(NSSize(width: 860, height: max(560, min(720, room))))
             }
             w.isReleasedWhenClosed = false
             w.center()
@@ -58,14 +66,13 @@ enum Windows {
         setup?.title = tr("Set Up Hovirka")
     }
 
-    /// `slang` opens that set on the Words tab.
+    /// `slang` opens that set in its section.
     static func openSettings(tab: SettingsTab? = nil, slang: String? = nil) {
         if let tab {
-            Tabs.shared.tab = tab
-            Tabs.shared.slang = slang
+            Tabs.shared.go(tab, slang: slang)
         }
         tad_read_key()
-        open(&settings, title: tr("Hovirka Settings"), plain: false) {
+        open(&settings, title: tr("Hovirka Settings"), plain: false, tall: true) {
             AnyView(SettingsView().environmentObject(Core.shared))
         }
     }

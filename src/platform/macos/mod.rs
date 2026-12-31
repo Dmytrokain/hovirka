@@ -12,7 +12,6 @@ mod permissions;
 mod places;
 mod typing;
 
-#[allow(unused_imports)]
 pub use apps::open_apps;
 pub use bridge::show_state;
 use std::process::Command;

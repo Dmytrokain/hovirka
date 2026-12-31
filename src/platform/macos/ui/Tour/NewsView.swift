@@ -24,7 +24,7 @@ struct NewsView: View {
                 Card {
                     row(tr("Rewrite with AI"), tr("With Claude, GPT or a server of your own."), tr("Set it up…")) { Windows.openSettings(tab: .ai) }
                     Divider().padding(.leading, 12)
-                    row(tr("Slang"), tr("Ready words for IT, games, friends and more."), tr("Choose…")) { Windows.openSettings(tab: .words) }
+                    row(tr("Slang"), tr("Ready words for IT, games, friends and more."), tr("Choose…")) { Windows.openSettings(tab: .slang) }
                     Divider().padding(.leading, 12)
                     SwitchRow(title: tr("Hands-free"), note: tr("Tap the key twice, then speak without holding it."), isOn: Binding(
                         get: { s?.handsFree ?? false },

@@ -5,7 +5,6 @@ use objc2_app_kit::{NSApplicationActivationPolicy, NSWorkspace};
 
 /// Their names as `active_app` gives them, each once, in alphabetical order, without this one. Empty if the system
 /// can't tell. May take a while: not for a window's frame.
-#[allow(dead_code)]
 pub fn open_apps() -> Vec<String> {
     // As in `active_app`, for threads of our own.
     let mut apps: Vec<String> = autoreleasepool(|_| {

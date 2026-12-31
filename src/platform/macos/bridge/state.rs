@@ -72,17 +72,19 @@ pub extern "C" fn tad_state() -> *mut c_char {
     let guide = state_of_guide(&s, key.saved);
     let rows = words_tab::state(&s);
     give(format!(
-        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"words\":{},\"mic\":{},\"autostart\":{},\"greet\":{},\"recent\":[{}],\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},{rows},{guide},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
+        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"mic\":{},\"autostart\":{},\"greet\":{},\"sounds\":{},\"moving\":{},\"milestones\":{},\"recent\":[{}],\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},{rows},{guide},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
         listening && permitted && all_ready && !s.binds.is_empty(),
         controller::paused(),
         perms.join(","),
         binds.join(","),
         s.free_key().is_some(),
         s.live,
-        js(&s.words.join("\n")),
         js(s.mic.as_deref().unwrap_or("")),
         platform::autostart(),
         s.greet,
+        s.sounds as usize,
+        s.moving,
+        s.milestones,
         recent.join(","),
         models::unused(&used).len(),
         s.hands_free,
@@ -108,11 +110,11 @@ fn state_of_guide(s: &Settings, key: Option<bool>) -> String {
                 State::Sets(n) => ("sets", n),
                 State::NeedsKey => ("key", 0),
             };
-            let tab = f.tab().map_or("null".into(), js);
+            let tab = f.section().map_or("null".into(), js);
             format!("{{\"id\":{},\"name\":{},\"about\":{},\"tab\":{tab},\"state\":\"{state}\",\"sets\":{sets}}}", js(f.id()), js(f.name()), js(f.about()))
         })
         .collect();
-    let tip = features::tip(s).map_or("null".into(), |(f, text)| format!("{{\"id\":{},\"text\":{},\"tab\":{}}}", js(f.id()), js(text), f.tab().map_or("null".into(), js)));
+    let tip = features::tip(s).map_or("null".into(), |(f, text)| format!("{{\"id\":{},\"text\":{},\"tab\":{}}}", js(f.id()), js(text), f.section().map_or("null".into(), js)));
     let chosen = s.ui.map_or("", tr::Ui::code);
     format!("\"ui\":{},\"uiChosen\":{},\"features\":[{}],\"tip\":{tip}", js(tr::now().code()), js(chosen), all.join(","))
 }
