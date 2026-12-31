@@ -11,11 +11,7 @@ struct NewsView: View {
         let s = core.state
         VStack(spacing: 0) {
             StageBoard(player: StagePlayer.news, keyName: stageKey(s)) {
-                Chips(player: StagePlayer.news, chips: [
-                    // The slang of the user's first language that has any.
-                    Chip(id: 8, label: tr("Rewrite")), Chip(id: s?.slang.first?.demo ?? 11, label: tr("Slang")),
-                    Chip(id: 1, label: tr("Hands-free")), Chip(id: 2, label: tr("New line")), Chip(id: 6, label: tr("Snippet")),
-                ])
+                Chips(player: StagePlayer.news, chips: chips(s))
             }
             VStack(spacing: 12) {
                 VStack(spacing: 8) {
@@ -63,6 +59,13 @@ struct NewsView: View {
         .onChange(of: s?.commands) { _ in
             StagePlayer.news.play(StagePlayer.news.picture?.demo == 4 ? 4 : 2)
         }
+    }
+
+    /// The slang is that of the user's first language that has any.
+    func chips(_ s: AppState?) -> [Chip] {
+        let slang = (s?.slang ?? []).prefix(1).map { Chip(id: $0.demo, label: tr("Slang")) }
+        let rest = [Chip(id: 1, label: tr("Hands-free")), Chip(id: 2, label: tr("New line")), Chip(id: 6, label: tr("Snippet"))]
+        return [Chip(id: 8, label: tr("Rewrite"))] + slang + rest
     }
 
     /// Something with a place of its own.

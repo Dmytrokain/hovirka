@@ -68,7 +68,9 @@ struct WordsTab: View {
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 140)
                     .onSubmit(addSnippet)
-                TextField(tr("Type this"), text: $full, prompt: Text(verbatim: tr("type this")))
+                // Option and Return start a new line in it.
+                TextField(tr("Type this"), text: $full, prompt: Text(verbatim: tr("type this")), axis: .vertical)
+                    .lineLimit(1...4)
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(addSnippet)

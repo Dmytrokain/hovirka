@@ -155,11 +155,8 @@ struct StageBoard<Under: View>: View {
 
     var body: some View {
         let p = player.picture
-        let typed = (p?.typed ?? []).reduce(Text(verbatim: "")) { all, part in
-            all + Text(verbatim: part.text).fontWeight(part.slang ? .semibold : .regular).foregroundColor(part.slang ? StageColor.slang : StageColor.ink)
-        }
         VStack(spacing: 0) {
-            (typed + Text(verbatim: "|").foregroundColor(StageColor.caret))
+            (text(p?.typed ?? []) + Text(verbatim: "|").foregroundColor(StageColor.caret))
                 .font(.system(size: 15))
                 .lineLimit(4)
                 .frame(width: 332, alignment: .topLeading)
@@ -201,6 +198,15 @@ struct StageBoard<Under: View>: View {
         .frame(maxWidth: .infinity)
         .frame(height: 300)
         .background(StageColor.night)
+    }
+
+    func text(_ parts: [StagePart]) -> Text {
+        var all = Text(verbatim: "")
+        for part in parts {
+            let color = part.slang ? StageColor.slang : StageColor.ink
+            all = all + Text(verbatim: part.text).fontWeight(part.slang ? .semibold : .regular).foregroundColor(color)
+        }
+        return all
     }
 
     func line(_ words: [StageWord]) -> Text {

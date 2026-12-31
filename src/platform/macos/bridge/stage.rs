@@ -25,7 +25,8 @@ pub(super) const GROUPS: [&[Demo]; 8] = [
 
 const NEWS_GROUP: i32 = 7;
 
-/// The news for who has English slang and no Ukrainian one before it.
+/// The news for who has no slang, and for who has English slang and no Ukrainian one before it.
+const NEWS_WITHOUT_SLANG: &[Demo] = &[Demo::Friendlier, Demo::Free, Demo::Line, Demo::Snippet];
 const NEWS_IN_ENGLISH: &[Demo] = &[Demo::Friendlier, Demo::Slang(4), Demo::Free, Demo::Line, Demo::Snippet];
 
 /// Where the sentences of the sets begin in `DEMOS`, in the order of `slang::SETS`.
@@ -77,8 +78,12 @@ pub(super) fn on_stage<T>(window: i32, f: impl FnOnce(&mut Stage) -> T) -> Optio
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_stage_open(window: i32, group: i32, still: bool, fresh: bool) {
     let Some(mut demos) = GROUPS.get(group as usize).copied() else { return };
-    if group == NEWS_GROUP && slang::first_lang(&settings::get()) == Some("en") {
-        demos = NEWS_IN_ENGLISH;
+    if group == NEWS_GROUP {
+        demos = match slang::first_lang(&settings::get()) {
+            None => NEWS_WITHOUT_SLANG,
+            Some("en") => NEWS_IN_ENGLISH,
+            Some(_) => demos,
+        };
     }
     if fresh {
         COMMANDS_CHOSEN.store(false, Relaxed);
