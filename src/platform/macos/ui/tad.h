@@ -23,11 +23,14 @@ char *tad_mic(void);
 // The menu bar icon now, size by size pixels of RGBA. 0 at rest, 1 paused (nothing drawn), 2 drawn, 3 drawn and moving.
 int32_t tad_icon(uint8_t *pixels, int32_t size, bool dark);
 void tad_set_live(bool on);
-void tad_set_words(const char *text);
 void tad_set_hands_free(bool on);
 void tad_set_commands(bool on);
 void tad_set_fillers(bool on);
 void tad_set_greet(bool on);
+// One of the four sets of sounds, which is played once.
+void tad_set_sounds(int32_t set);
+void tad_set_moving(bool on);
+void tad_set_milestones(bool on);
 void tad_set_cloud(bool on);
 // Services are 0 Claude, 1 GPT, 2 the user's own server.
 void tad_set_service(int32_t service);
@@ -52,7 +55,18 @@ void tad_record_stop(void);
 void tad_swap_keys(void);
 void tad_reset_key(int32_t slot);
 
-// The rows of the Words tab. Rules are 0 no full stop, 1 no capital, 2 in one line.
+// The settings with these words, as JSON.
+char *tad_find(const char *typed);
+
+// The words. A removed one gives its place, to be brought back to; -1 if it wasn't there.
+bool tad_add_word(const char *word, const char *sounds);
+bool tad_paste_words(const char *text);
+int32_t tad_remove_word(const char *entry);
+void tad_restore_word(const char *entry, int32_t at);
+// The open programs that have no rules yet. It may take a while: not on the main thread.
+char *tad_open_apps(void);
+
+// The snippets and the app rules. Rules are 0 no full stop, 1 no capital, 2 in one line.
 bool tad_add_snippet(const char *phrase, const char *text);
 void tad_remove_snippet(const char *entry);
 bool tad_add_rule(const char *app);

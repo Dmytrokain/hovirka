@@ -61,21 +61,18 @@ struct SlangSection: View {
         let sets = all.filter { codes.indices.contains(chosen) && $0.lang == codes[chosen] }
         let names = codes.map { code in all.first { $0.lang == code }?.langName ?? code }
         if !sets.isEmpty {
-            Section {
-                ForEach(sets) { set in row(set) }
-            } header: {
-                HStack {
-                    Text(verbatim: tr("Slang"))
-                    Spacer()
-                    if names.count > 1 {
-                        Segments(label: tr("Language of the slang"), options: names, chosen: chosen) { language = codes[$0] }
-                    }
+            let note = sets.filter(\.on).count > 2
+                ? tr("The app listens closely for only about 60 words, yours first. One or two sets at a time work best.")
+                : tr("Ready lists for the way you talk. Open one to see its words, to leave some out or to add yours.")
+            Block(title: tr("Slang"), note: note, trailing: {
+                if names.count > 1 {
+                    Segments(label: tr("Language of the slang"), options: names, chosen: chosen) { language = codes[$0] }
                 }
-            } footer: {
-                Text(sets.filter(\.on).count > 2
-                    ? tr("The app listens closely for only about 60 words, yours first. One or two sets at a time work best.")
-                    : tr("Ready lists for the way you talk. Open one to see its words, to leave some out or to add yours."))
-                    .font(.caption).foregroundStyle(.secondary)
+            }) {
+                ForEach(sets) { set in
+                    row(set).cardRow()
+                    if set.id != sets.last?.id { Line() }
+                }
             }
         }
     }
@@ -107,7 +104,7 @@ struct SlangSection: View {
     }
 }
 
-/// One set, in place of the tab.
+/// One set, in place of the section.
 struct SlangSetView: View {
     @EnvironmentObject var core: Core
     @Environment(\.themeColor) private var themeColor
@@ -119,7 +116,7 @@ struct SlangSetView: View {
     var body: some View {
         let set = core.state?.slang.first { $0.id == id }
         VStack(alignment: .leading, spacing: 10) {
-            Button(action: back) { Label(tr("Words"), systemImage: "chevron.left") }.buttonStyle(.link)
+            Button(action: back) { Label(tr("Slang"), systemImage: "chevron.left") }.buttonStyle(.link)
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: tr(set?.name ?? "")).font(.system(size: 20, weight: .bold))

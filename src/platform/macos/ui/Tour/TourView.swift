@@ -233,7 +233,7 @@ struct TourView: View {
                 HStack {
                     slangPicker(s)
                     Spacer()
-                    Button(tr("All the words…")) { Windows.openSettings(tab: .words, slang: shown.id) }
+                    Button(tr("All the words…")) { Windows.openSettings(tab: .slang, slang: shown.id) }
                 }
                 .padding(12)
             }

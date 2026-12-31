@@ -1,10 +1,11 @@
-//! The snippets and the app rules as rows. An entry of the settings that isn't understood is neither shown nor lost.
+//! The words as chips, the snippets and the app rules as rows. An entry of the settings that isn't understood is neither shown nor lost.
 
 use std::ffi::c_char;
 
 use super::{arg, change, give, js};
 use crate::settings::{self, Settings};
-use crate::{learn, words};
+use crate::settings_window::lists::{add_word, word_parts};
+use crate::{learn, platform, words};
 use crate::text::{rules, snippets};
 
 pub(super) fn state(s: &Settings) -> String {
@@ -17,7 +18,74 @@ pub(super) fn state(s: &Settings) -> String {
         .iter()
         .map(|(name, on)| format!("{{\"name\":{},\"on\":[{},{},{}]}}", js(name), on[0], on[1], on[2]))
         .collect();
-    format!("\"snippets\":[{}],\"rules\":[{}]", phrases.join(","), apps.join(","))
+    let words: Vec<String> = s
+        .words
+        .iter()
+        .map(|e| {
+            let (word, sounds) = word_parts(e);
+            format!("{{\"entry\":{},\"word\":{},\"sounds\":{}}}", js(e), js(&word), js(&sounds.unwrap_or_default()))
+        })
+        .collect();
+    format!("\"words\":[{}],\"snippets\":[{}],\"rules\":[{}]", words.join(","), phrases.join(","), apps.join(","))
+}
+
+/// Adds a finished word, and how it sounds if that is given. False if there is nothing to add, or it is there already.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_add_word(word: *const c_char, sounds: *const c_char) -> bool {
+    let (word, sounds) = (arg(word), arg(sounds));
+    let mut added = false;
+    // Nothing is saved for nothing.
+    if add_word(&mut settings::get().words, &word, &sounds) {
+        change(|s| added = add_word(&mut s.words, &word, &sounds));
+    }
+    added
+}
+
+/// A pasted list, added whole. False if it's one line, which stays in its box.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_paste_words(text: *const c_char) -> bool {
+    let all = words::lines(&arg(text).replace('\r', "\n"));
+    if all.len() < 2 {
+        return false;
+    }
+    change(|s| {
+        for (word, sounds) in all.iter().map(|l| word_parts(l)) {
+            add_word(&mut s.words, &word, sounds.as_deref().unwrap_or(""));
+        }
+    });
+    true
+}
+
+/// Its place, to bring it back to; -1 if it wasn't there.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_remove_word(entry: *const c_char) -> i32 {
+    let entry = arg(entry);
+    let mut at = -1;
+    change(|s| {
+        if let Some(i) = s.words.iter().position(|e| *e == entry) {
+            s.words.remove(i);
+            at = i as i32;
+        }
+    });
+    at
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_restore_word(entry: *const c_char, at: i32) {
+    let entry = arg(entry);
+    change(|s| {
+        if !s.words.contains(&entry) {
+            s.words.insert((at.max(0) as usize).min(s.words.len()), entry);
+        }
+    });
+}
+
+/// The open programs that have no rules yet. May take a while, so not for the main thread.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_open_apps() -> *mut c_char {
+    let has = settings::get().rules;
+    let all: Vec<String> = platform::open_apps().iter().filter(|name| rules::add(&mut has.clone(), name)).map(|name| js(name)).collect();
+    give(format!("[{}]", all.join(",")))
 }
 
 /// Adds the user's own snippet. False if it can't be one.

@@ -148,12 +148,16 @@ struct AppState: Decodable, Equatable {
     // Whether there is a key left for another language.
     let canAdd: Bool
     let live: Bool
-    let words: String
+    let words: [AppWord]
     let mic: String
     let autostart: Bool
     // The language of the windows as chosen: empty for the system's.
     let uiChosen: String
     let greet: Bool
+    // Which of the four sets of sounds, the icon that moves, and the cards of how much was dictated.
+    let sounds: Int
+    let moving: Bool
+    let milestones: Bool
     // The last texts typed, the newest first. In memory only.
     let recent: [String]
     let unused: Int
