@@ -14,7 +14,7 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 use windows_sys::Win32::Foundation::*;
-use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+use windows_sys::Win32::Globalization::{GetUserDefaultLocaleName, GetUserDefaultUILanguage};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::System::Threading::*;
@@ -311,6 +311,13 @@ pub fn locale() -> Option<String> {
     let mut b = [0u16; 85];
     let n = unsafe { GetUserDefaultLocaleName(b.as_mut_ptr(), b.len() as i32) };
     (n > 1).then(|| String::from_utf16_lossy(&b[..n as usize - 1]))
+}
+
+/// The language of Windows itself. `locale` says how it writes dates, which may be another one.
+pub fn ui_language() -> Option<String> {
+    const UKRAINIAN: u16 = 0x22;
+    let primary = unsafe { GetUserDefaultUILanguage() } & 0x3ff;
+    Some(if primary == UKRAINIAN { "uk" } else { "en" }.into())
 }
 
 pub fn curl() -> Command {

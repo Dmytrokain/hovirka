@@ -23,6 +23,11 @@ pub fn locale() -> Option<String> {
     NSLocale::preferredLanguages().firstObject().map(|l| l.to_string())
 }
 
+/// The language of macOS itself.
+pub fn ui_language() -> Option<String> {
+    locale()
+}
+
 pub fn curl() -> Command {
     Command::new("/usr/bin/curl")
 }

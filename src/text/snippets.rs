@@ -2,6 +2,18 @@
 
 use crate::words;
 
+/// An entry's phrase and its text, with real line breaks. None if it isn't one yet.
+#[allow(dead_code)] // until the windows use it
+pub fn pair(_entry: &str) -> Option<(String, String)> {
+    todo!()
+}
+
+/// The entry for a phrase and a text as the user typed them. None if they can't be one.
+#[allow(dead_code)]
+pub fn entry(_phrase: &str, _text: &str) -> Option<String> {
+    todo!()
+}
+
 /// The model's marks around a phrase, which don't count.
 fn bare(s: &str) -> &str {
     s.trim_matches(|c: char| c != '\n' && (c.is_whitespace() || ".,!?…;:¿¡。！？、，".contains(c)))

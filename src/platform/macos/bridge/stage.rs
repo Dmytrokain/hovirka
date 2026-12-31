@@ -89,12 +89,12 @@ pub extern "C" fn tad_stage_view(window: i32, say: *const c_char, types: *const 
     let s = settings::get();
     let commands = s.commands || !COMMANDS_CHOSEN.load(Relaxed);
     let fillers = s.fillers || !FILLERS_CHOSEN.load(Relaxed);
-    let o = Options { commands, fillers, name: s.name, service: s.service, say: arg(say), types: arg(types) };
+    let o = Options { commands, fillers, name: s.name, service: s.service, say: arg(say), types: arg(types), slang: s.slang };
     let Some(v) = on_stage(window, |stage| stage.view(&o, now())) else { return give(String::new()) };
     let words: Vec<String> = v.words.iter().map(|w| format!("{{\"text\":{},\"look\":{}}}", js(&w.text), w.look as i32)).collect();
     give(format!(
         "{{\"demo\":{},\"typed\":{},\"words\":[{}],\"lang\":{},\"lit\":{},\"loud\":{:.2},\"hint\":{},\"moving\":{}}}",
-        v.demo as i32,
+        DEMOS.iter().position(|d| *d == v.demo).unwrap_or(0),
         js(&v.typed),
         words.join(","),
         js(v.lang),

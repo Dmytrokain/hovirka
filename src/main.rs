@@ -9,6 +9,8 @@ mod cli;
 mod cloud;
 mod controller;
 mod demo;
+#[allow(dead_code)] // until the windows use it
+mod features;
 mod hear;
 mod keys;
 mod label;
@@ -23,6 +25,8 @@ mod settings_window;
 mod slang;
 mod text;
 mod tour_window;
+#[allow(dead_code)] // until everything is translated
+mod tr;
 mod undo;
 mod words;
 

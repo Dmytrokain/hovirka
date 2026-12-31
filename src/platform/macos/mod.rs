@@ -26,7 +26,7 @@ pub use front::{active_app, focus};
 pub use keys::{hotkey_pressed, hotkeys_changed, is_down, listening, record};
 pub use label::label;
 pub use permissions::{ask_permission, permissions};
-pub use places::{autostart, curl, data_dir, locale, set_autostart, settings_dir};
+pub use places::{autostart, curl, data_dir, locale, ui_language, set_autostart, settings_dir};
 pub use single::quit_running;
 pub use typing::{backspace, type_text};
 

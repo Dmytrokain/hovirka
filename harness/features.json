@@ -420,6 +420,164 @@
         {"text": "Нічого не зламано", "test": "accept::hotkeys::records_what_is_pressed"},
         {"text": "Збирається й працює на Mac", "manual": true}
       ]
+    },
+    {
+      "id": "lang",
+      "title": "Українська: повідомлення й меню",
+      "wave": 10,
+      "agent": "builder",
+      "files": [
+        "src/keys.rs",
+        "src/controller.rs",
+        "src/controller/*",
+        "src/cloud.rs",
+        "src/models.rs",
+        "src/audio.rs",
+        "src/hear.rs",
+        "src/recog.rs",
+        "src/api_key.rs",
+        "src/look.rs",
+        "src/slang.rs",
+        "src/main.rs",
+        "src/platform/mod.rs",
+        "src/platform/windows/*",
+        "src/platform/linux/*",
+        "src/platform/macos/mod.rs",
+        "src/platform/macos/permissions.rs",
+        "src/platform/macos/places.rs",
+        "src/platform/macos/secret.rs",
+        "res/ui/uk/core.tsv"
+      ],
+      "criteria": [
+        {"text": "Усі повідомлення й меню перекладені", "test": "accept::tr::messages_and_menus"},
+        {"text": "94 мови мають українські назви", "test": "accept::tr::languages_have_names"},
+        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"},
+        {"text": "Напис і меню трею українською", "manual": true}
+      ]
+    },
+    {
+      "id": "guide",
+      "title": "Список можливостей і сцена",
+      "wave": 10,
+      "agent": "builder",
+      "files": [
+        "src/features.rs",
+        "src/demo.rs",
+        "res/ui/uk/guide.tsv"
+      ],
+      "criteria": [
+        {"text": "Кожна можливість в одному рядку", "test": "accept::features::each_is_explained_in_a_line"},
+        {"text": "Каже, що ввімкнено", "test": "accept::features::says_what_is_on"},
+        {"text": "Переписуванню потрібен ключ", "test": "accept::features::rewriting_needs_a_key"},
+        {"text": "Поради не повторюються й закінчуються", "test": "accept::features::tips_end"},
+        {"text": "Сленг виділено там, де він друкується", "test": "accept::tour::slang_is_marked_where_it_is_typed"},
+        {"text": "Сленг латинкою, якщо так вибрано", "test": "accept::tour::slang_is_written_as_the_user_has_it"},
+        {"text": "Утримання і «без рук» в одному кроці", "test": "accept::tour::holding_and_hands_free_share_a_step"},
+        {"text": "Українською сцена говорить українською", "test": "accept::tour::the_stage_speaks_the_language_of_the_windows"},
+        {"text": "Тексти перекладені", "test": "accept::tr::the_stage_and_the_list"},
+        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"}
+      ]
+    },
+    {
+      "id": "rows",
+      "title": "Шаблони й правила рядками",
+      "wave": 10,
+      "agent": "builder",
+      "files": [
+        "src/text/rules.rs",
+        "src/text/snippets.rs"
+      ],
+      "criteria": [
+        {"text": "Шаблон показано й збережено як введено", "test": "accept::rows::a_snippet_is_shown_and_kept_as_typed"},
+        {"text": "Кожна програма один раз", "test": "accept::rows::programs_are_shown_once_with_their_rules"},
+        {"text": "Правило міняється для однієї програми", "test": "accept::rows::a_rule_is_switched_for_one_program"},
+        {"text": "Програму додають і прибирають", "test": "accept::rows::programs_are_added_and_removed"}
+      ]
+    },
+    {
+      "id": "newtour",
+      "title": "Новий тур і список",
+      "wave": 11,
+      "agent": "builder",
+      "files": [
+        "src/tour_window.rs",
+        "src/cli.rs",
+        "src/main.rs",
+        "src/controller.rs",
+        "src/text/rules.rs",
+        "src/text/snippets.rs",
+        "src/settings_window.rs",
+        "src/settings_window/news.rs",
+        "src/settings_window/help.rs",
+        "src/settings_window/panel.rs",
+        "src/settings_window/lists.rs",
+        "src/settings_window/guide.rs",
+        "res/ui/uk/windows.tsv"
+      ],
+      "criteria": [
+        {"text": "Тур, новини, довідка, панель і слова перекладені", "test": "accept::tr::the_tour_and_the_news"},
+        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"},
+        {"text": "Тур зі сленгом, шість кроків", "manual": true},
+        {"text": "Плитки ведуть куди треба", "manual": true},
+        {"text": "Порада в панелі", "manual": true},
+        {"text": "Шаблони й правила кнопками", "manual": true}
+      ]
+    },
+    {
+      "id": "tabs",
+      "title": "Українська: налаштування",
+      "wave": 11,
+      "agent": "builder",
+      "files": [
+        "src/settings_window/ai.rs",
+        "src/settings_window/choose.rs",
+        "src/settings_window/dictation.rs",
+        "src/settings_window/languages.rs",
+        "src/settings_window/look_tab.rs",
+        "src/settings_window/preview.rs",
+        "src/settings_window/setup.rs",
+        "src/settings_window/slang.rs",
+        "src/settings_window/styles.rs",
+        "src/settings_window/tabs.rs",
+        "src/settings_window/widgets.rs",
+        "res/ui/uk/tabs.tsv"
+      ],
+      "criteria": [
+        {"text": "Усі вкладки й навчання перекладені", "test": "accept::tr::the_settings"},
+        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"},
+        {"text": "Мова міняється відразу", "manual": true},
+        {"text": "Нічого не обрізано", "manual": true}
+      ]
+    },
+    {
+      "id": "newmac",
+      "title": "macOS: новий тур і список",
+      "wave": 11,
+      "agent": "builder",
+      "files": [
+        "src/platform/macos/ui/*",
+        "src/platform/macos/bridge/*",
+        "res/ui/uk/mac.tsv"
+      ],
+      "criteria": [
+        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"},
+        {"text": "Збирається й працює на Mac", "manual": true}
+      ]
+    },
+    {
+      "id": "ukmac",
+      "title": "Українська: вікна macOS",
+      "wave": 12,
+      "agent": "builder",
+      "files": [
+        "src/platform/macos/*",
+        "res/ui/uk/mac.tsv"
+      ],
+      "criteria": [
+        {"text": "Усі вікна macOS перекладені", "test": "accept::tr::the_windows_of_macos"},
+        {"text": "Таблиці без помилок", "test": "accept::tr::the_tables_are_sound"},
+        {"text": "Збирається й працює на Mac", "manual": true}
+      ]
     }
   ]
 }

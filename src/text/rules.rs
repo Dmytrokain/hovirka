@@ -4,6 +4,34 @@
 //! - `lowercase`: no capital at the start.
 //! - `no-breaks`: spaces instead of line breaks.
 
+/// The rules in the order the windows show them.
+#[allow(dead_code)] // until the windows use it
+pub const RULES: [&str; 3] = ["no-period", "lowercase", "no-breaks"];
+
+/// Each program of the entries once, as the user wrote it first, and which of `RULES` it has.
+#[allow(dead_code)]
+pub fn list(_entries: &[String]) -> Vec<(String, [bool; 3])> {
+    todo!()
+}
+
+/// Switches one of `RULES` for a program. Adds the program if it isn't there.
+#[allow(dead_code)]
+pub fn switch(_entries: &mut Vec<String>, _app: &str, _rule: usize, _on: bool) {
+    todo!()
+}
+
+/// Adds a program, with no rules yet. False if it's there already, or can't be a name.
+#[allow(dead_code)]
+pub fn add(_entries: &mut Vec<String>, _app: &str) -> bool {
+    todo!()
+}
+
+/// Forgets a program.
+#[allow(dead_code)]
+pub fn remove(_entries: &mut Vec<String>, _app: &str) {
+    todo!()
+}
+
 /// `entries` are applied if they name `app`; what can't be understood in them is skipped.
 pub fn apply(text: &str, app: Option<&str>, entries: &[String]) -> String {
     let Some(app) = app.map(program) else { return text.to_string() };

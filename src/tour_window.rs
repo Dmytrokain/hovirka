@@ -142,6 +142,7 @@ impl Show {
             service: s.service,
             say: self.phrase.clone(),
             types: self.full.clone(),
+            slang: s.slang.clone(),
         }
     }
 

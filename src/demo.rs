@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use crate::cloud::Service;
+use crate::slang::Chosen;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Demo {
@@ -19,6 +20,8 @@ pub enum Demo {
     Friendlier,
     Shorter,
     English,
+    /// A sentence of a ready set, by its place in `slang::SETS`.
+    Slang(usize),
 }
 
 /// What the user chose beside the stage; it plays along.
@@ -33,6 +36,8 @@ pub struct Options {
     /// The user's own snippet. Empty for an example.
     pub say: String,
     pub types: String,
+    /// How the user has the sets of slang.
+    pub slang: Chosen,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,6 +63,8 @@ pub struct View {
     pub demo: Demo,
     /// The text in the program.
     pub typed: String,
+    /// Where slang is in it, in bytes.
+    pub marks: Vec<std::ops::Range<usize>>,
     /// The words on screen.
     pub words: Vec<Word>,
     /// Beside the wave: "EN".
@@ -199,6 +206,7 @@ fn script(demo: Demo, o: &Options) -> Script {
             let types = cut(&o.types, TYPES_MAX);
             s.out = Some(if types.is_empty() { "12 Garden Street, Kyiv".into() } else { types });
         }
+        Demo::Slang(_) => {}
         Demo::Friendlier => ask(&mut s, "The report will be late.", "make it friendlier", "Just a heads-up: the report will take a little longer!"),
         Demo::Shorter => ask(&mut s, "I just wanted to let you know we moved to Friday.", "make it shorter", "We moved to Friday."),
         Demo::English => {
@@ -355,7 +363,7 @@ impl Stage {
             Some(User::Speaking { up: Some(up), .. }) => t < end(up, &script),
             None => !self.still && (self.goes_on() || up.is_some_and(|up| t < end(up, &script))),
         };
-        View { demo: self.demo, typed, words, lang: script.lang, lit: self.lit || shown, loud, hint, moving }
+        View { demo: self.demo, typed, marks: Vec::new(), words, lang: script.lang, lit: self.lit || shown, loud, hint, moving }
     }
 }
 
@@ -368,7 +376,7 @@ mod tests {
     }
 
     fn options() -> Options {
-        Options { commands: true, fillers: true, name: String::new(), service: Service::Claude, say: String::new(), types: String::new() }
+        Options { commands: true, fillers: true, name: String::new(), service: Service::Claude, say: String::new(), types: String::new(), slang: Chosen::NONE }
     }
 
     #[test]

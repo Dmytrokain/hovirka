@@ -173,6 +173,11 @@ pub fn locale() -> Option<String> {
     ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty()))
 }
 
+/// The language of the desktop.
+pub fn ui_language() -> Option<String> {
+    locale()
+}
+
 pub fn curl() -> Command {
     Command::new("curl")
 }

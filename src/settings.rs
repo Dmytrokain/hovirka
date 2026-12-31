@@ -9,6 +9,7 @@ use crate::cloud::Service;
 use crate::keys::{Bind, Hotkey};
 use crate::look::Look;
 use crate::slang::Chosen;
+use crate::tr::{self, Ui};
 use crate::{langs, platform, words};
 
 /// What a settings file without a value for it means, and the start for new users.
@@ -34,6 +35,8 @@ const DEFAULT: Settings = Settings {
     styles: Vec::new(),
     slang: Chosen::NONE,
     look: Look::FIRST,
+    ui: None,
+    tips: Vec::new(),
 };
 
 /// The latest version with something to show in "What's new".
@@ -80,6 +83,10 @@ pub struct Settings {
     /// The ready sets of slang.
     pub slang: Chosen,
     pub look: Look,
+    /// The language of the windows; None for the system's.
+    pub ui: Option<Ui>,
+    /// The tips the user has closed: see `features`.
+    pub tips: Vec<String>,
 }
 
 /// What a hotkey is for: a language, by its place in `binds`, or taking back the last text.
@@ -179,6 +186,10 @@ pub fn load() -> bool {
 
 /// Uses the settings without saving them.
 pub fn use_for_now(s: Settings) {
+    // The tests choose theirs themselves.
+    if !cfg!(test) {
+        tr::set(Ui::choose(s.ui, platform::ui_language().as_deref()));
+    }
     *CURRENT.lock().unwrap() = s;
 }
 
@@ -226,9 +237,12 @@ fn format(s: &Settings) -> String {
     if let Some(k) = s.undo_key {
         out += &format!("undo_key={}\n", k.name());
     }
+    if let Some(ui) = s.ui {
+        out += &format!("windows_language={}\n", ui.code());
+    }
     out += &s.look.save();
     out += &s.slang.save();
-    for (name, list) in [("word", &s.words), ("snippet", &s.snippets), ("rule", &s.rules), ("heard", &s.heard), ("style", &s.styles)] {
+    for (name, list) in [("word", &s.words), ("snippet", &s.snippets), ("rule", &s.rules), ("heard", &s.heard), ("style", &s.styles), ("tip", &s.tips)] {
         for e in list {
             out += &format!("{name}={}\n", e.replace(['\n', '\r'], " "));
         }
@@ -260,6 +274,8 @@ fn parse(text: &str) -> Settings {
             "rule" => s.rules.extend(words::lines(value)),
             "style" => s.styles.extend(words::lines(value)),
             "heard" => s.heard.push(value.into()),
+            "tip" => s.tips.push(value.into()),
+            "windows_language" => s.ui = Ui::named(value),
             "hold" => {
                 if let Some((key, lang)) = value.split_once('|') {
                     s.bind(key, lang);
@@ -289,6 +305,7 @@ mod tests {
             Settings { mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false, greet: false, words: vec!["GitHub".into(), "a = b=c".into()], ..DEFAULT },
             Settings { hands_free: true, undo_key: Hotkey::named("Space").map(|k| Hotkey { with: 3, ..k }), fillers: true, commands: true, snippets: vec![r"sig = A,\nB".into()], rules: vec!["telegram = no-period".into()], cloud: true, ..DEFAULT },
             Settings { service: Service::Server, server: "http://localhost:11434/v1".into(), model: "llama3.2".into(), name: "Джарвіс".into(), heard: vec!["en=Jarvis".into()], seen: "1.1".into(), ..DEFAULT },
+            Settings { ui: Some(Ui::Ukrainian), tips: vec!["slang".into()], ..DEFAULT },
             Settings { styles: vec!["для клієнтів = Ввічливо, a = b.".into()], ..DEFAULT },
         ] {
             assert_eq!(parse(&format(&s)), s);
