@@ -52,7 +52,8 @@ pub(super) fn open_window(arg: &str) {
     }
 }
 
-/// Opens the panel by the tray icon, or closes it if it's open. It's told the last text and whether dictation is paused.
+/// Opens the panel by the tray icon, or closes it if it's open. It's told the last text, whether dictation is
+/// paused, and whether the app can look for updates.
 #[cfg(windows)]
 pub fn toggle_panel() {
     let mut p = PANEL.lock().unwrap();
@@ -70,6 +71,9 @@ pub fn toggle_panel() {
     c.arg("--panel").env(settings_window::LAST_TEXT, last_text());
     if paused() {
         c.env(settings_window::PAUSED, "1");
+    }
+    if platform::update::available() {
+        c.env(settings_window::UPDATES, "1");
     }
     match c.spawn() {
         Ok(child) => *p = Some(child),

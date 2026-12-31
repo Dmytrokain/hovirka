@@ -94,7 +94,14 @@ impl Window {
         line(ui);
         ui.add_space(2.0);
         ui.spacing_mut().item_spacing.y = 0.0;
-        for (title, tell) in [("Settings…", Some(platform::Tell::Settings)), ("Quit Hovirka", None)] {
+        for (title, tell) in [
+            ("Settings…", Some(platform::Tell::Settings)),
+            ("Check for updates…", Some(platform::Tell::Update)),
+            ("Quit Hovirka", None),
+        ] {
+            if matches!(tell, Some(platform::Tell::Update)) && !self.updates {
+                continue;
+            }
             if menu_row(ui, title) {
                 match tell {
                     Some(t) => platform::tell_running(t),

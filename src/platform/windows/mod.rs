@@ -4,7 +4,7 @@ mod overlay;
 mod record;
 mod tray;
 mod typing;
-mod update;
+pub mod update;
 mod win;
 
 use std::os::windows::process::CommandExt;
@@ -36,6 +36,7 @@ const WM_SETTINGS: u32 = WM_APP + 5;
 /// From the panel: open the setup, or pause (wparam 1) or resume (0) dictation.
 const WM_SETUP: u32 = WM_APP + 6;
 const WM_PAUSE: u32 = WM_APP + 7;
+const WM_UPDATE: u32 = WM_APP + 8;
 
 /// Regular and bold, for the settings window.
 pub const UI_FONTS: (&str, &str) = (r"C:\Windows\Fonts\segoeui.ttf", r"C:\Windows\Fonts\seguisb.ttf");
@@ -141,6 +142,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             WM_SETTINGS => controller::open_settings(),
             WM_SETUP => controller::open_setup(),
+            WM_UPDATE => update::check(),
             WM_PAUSE => {
                 controller::set_paused(wp != 0);
                 tray::update(hwnd, wp != 0);
@@ -250,6 +252,7 @@ pub fn tell_running(t: super::Tell) {
         Tell::Setup => (WM_SETUP, 0),
         Tell::Pause => (WM_PAUSE, 1),
         Tell::Resume => (WM_PAUSE, 0),
+        Tell::Update => (WM_UPDATE, 0),
     };
     unsafe {
         let hwnd = running();
