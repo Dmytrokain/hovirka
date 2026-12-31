@@ -1,1 +1,236 @@
 No speech heard	Мови не чутно
+Listening · {language}	Слухаю · {language}
+Transcribing…	Розпізнаю…
+{key} to stop	{key} — стоп
+Speech model updated · {languages}	Оновлено модель мовлення · {languages}
+{language}: hold {key}	{language}: утримуйте {key}
+No languages chosen	Мови не вибрано
+Hovirka is on	Hovirka працює
+Hold {key} to speak	Утримуйте {key} і говоріть
+Not rewritten: {error}	Не переписано: {error}
+Not typed, as you switched windows. It's kept as the last text	Вікно змінилося, тому текст не надруковано. Він збережений як останній
+Your words weren't typed, as you switched windows. They're kept as the last text	Вікно змінилося, тому ваші слова не надруковано. Вони збережені як останній текст
+Can't open the settings: {error}	Не вдалося відкрити налаштування: {error}
+Can't open the panel: {error}	Не вдалося відкрити панель: {error}
+Settings…	Налаштування…
+Copy last text	Копіювати останній текст
+Type last text again	Повторити останній текст
+Check for updates…	Перевірити оновлення…
+Quit	Вийти
+Hovirka Settings	Налаштування Hovirka
+Hovirka Tour	Тур Hovirka
+New in Hovirka	Нове в Hovirka
+Hovirka stopped because of an internal error. Please start it again.\n\n{error}	Hovirka зупинилася через внутрішню помилку. Запустіть її знову.\n\n{error}
+Could not create the window.	Не вдалося створити вікно.
+Could not listen for the hotkeys.	Не вдалося стежити за гарячими клавішами.
+Could not listen to the keyboard.	Не вдалося стежити за клавіатурою.
+Could not listen to the keyboard: {error}	Не вдалося стежити за клавіатурою: {error}
+another program holds it	її захопила інша програма
+Can't write {file}: {error}	Не вдалося записати {file}: {error}
+This is a Wayland session, where dictation only works in some programs. To use it everywhere, choose an X11 (Xorg) session when you sign in.	Це сеанс Wayland, де диктування працює лише в деяких програмах. Щоб воно працювало всюди, під час входу виберіть сеанс X11 (Xorg).
+Can't use the X11 display: {error}	Не вдалося скористатися дисплеєм X11: {error}
+{app} {version} is out. Get it from {page}	Вийшла {app} {version}. Завантажити: {page}
+Can't save the settings: {error}	Не вдалося зберегти налаштування: {error}
+Windows couldn't remove the key (error {error})	Windows не вдалося видалити ключ (помилка {error})
+Windows couldn't save the key (error {error})	Windows не вдалося зберегти ключ (помилка {error})
+The key is too long	Ключ задовгий
+The Keychain couldn't remove the key (error {error})	Не вдалося видалити ключ із В’язки ключів (помилка {error})
+The Keychain couldn't save the key (error {error})	Не вдалося зберегти ключ у В’язці ключів (помилка {error})
+Couldn't remove the key: {error}	Не вдалося видалити ключ: {error}
+Couldn't save the key: {error}	Не вдалося зберегти ключ: {error}
+Can't keep the key: install libsecret-tools (or libsecret)	Нема де зберегти ключ: встановіть libsecret-tools (або libsecret)
+Can't run secret-tool: {error}	Не вдалося запустити secret-tool: {error}
+The keyring didn't answer. Is it locked?	Сховище ключів не відповідає. Можливо, воно замкнене?
+Can't read from secret-tool: {error}	Не вдалося прочитати відповідь secret-tool: {error}
+Accessibility	Доступність
+To notice the dictation keys and to type the text	Щоб помічати клавіші диктування й друкувати текст
+Microphone	Мікрофон
+To hear you while you hold a key	Щоб чути вас, доки ви утримуєте клавішу
+Microphone: {error}	Мікрофон: {error}
+none found	не знайдено
+unsupported sample format {format}	непідтримуваний формат звуку {format}
+Microphone is silent: check mute and privacy settings	Мікрофон мовчить: перевірте, чи його не вимкнено, і дозволи
+Unknown language	Невідома мова
+This language isn't downloaded yet: open the settings	Цю мову ще не завантажено: відкрийте налаштування
+Can't read the speech model: {error}	Не вдалося прочитати модель мовлення: {error}
+That didn't sound like a name. Say just the name	Це не схоже на ім’я. Скажіть лише ім’я
+Recognizing took too long. Please try again	Розпізнавання тривало надто довго. Спробуйте ще раз
+curl can't be started: {error}	не вдалося запустити curl: {error}
+download failed	не вдалося завантажити
+the download is damaged, please try again	завантажений файл пошкоджено, спробуйте ще раз
+Give the server's address first, as the key is kept only for it	Спершу вкажіть адресу сервера: ключ зберігається лише для неї
+Hovirka can’t use this key. Choose another one.	Hovirka не може використати цю клавішу. Виберіть іншу.
+One letter or other key is enough, together with {ctrl}, {alt} or {shift}.	Досить однієї літери чи іншої клавіші разом із {ctrl}, {alt} або {shift}.
+Press a key.	Натисніть клавішу.
+You type with {key}. Add {ctrl}, {alt} or {meta} to it.	{key}: так набирають текст. Додайте {ctrl}, {alt} або {meta}.
+Holding {shift} alone turns on a mode of the system. Add another key.	Якщо довго тримати лише {shift}, система вмикає особливий режим. Додайте ще клавішу.
+One {key} key is enough. Hold just one, or add a different key.	Досить однієї клавіші {key}. Тримайте лише одну або додайте іншу клавішу.
+{key} copies in other programs. Choose something else.	{key} в інших програмах копіює. Виберіть щось інше.
+{key} pastes in other programs. Choose something else.	{key} в інших програмах вставляє. Виберіть щось інше.
+{key} cuts in other programs. Choose something else.	{key} в інших програмах вирізає. Виберіть щось інше.
+{key} undoes in other programs. Choose something else.	{key} в інших програмах скасовує дію. Виберіть щось інше.
+{key} saves in other programs. Choose something else.	{key} в інших програмах зберігає. Виберіть щось інше.
+{key} selects everything in other programs. Choose something else.	{key} в інших програмах виділяє все. Виберіть щось інше.
+{key} closes the window in other programs. Choose something else.	{key} в інших програмах закриває вікно. Виберіть щось інше.
+{key} switches programs in other programs. Choose something else.	{key} в інших програмах перемикає вікна. Виберіть щось інше.
+{key} opens the search in other programs. Choose something else.	{key} в інших програмах відкриває пошук. Виберіть щось інше.
+{key} locks the computer in other programs. Choose something else.	{key} в інших програмах блокує комп’ютер. Виберіть щось інше.
+On some keyboards {key} types a letter, such as ą or €. Check it on yours.	На деяких клавіатурах {key} друкує символ, як-от ą чи €. Перевірте на своїй.
+It works, but you use this key for shortcuts too. A right-hand one is calmer.	Це працює, але ця клавіша потрібна й для скорочень. Права зручніша.
+Rewriting with Claude…	Переписую з Claude…
+Rewriting with GPT…	Переписую з GPT…
+Rewriting on your server…	Переписую на вашому сервері…
+your server	ваш сервер
+no model is named for your server	не вказано модель для вашого сервера
+the server's address is missing	немає адреси сервера
+the server's address has characters it can't have	в адресі сервера є недопустимі символи
+the server's address must start with http:// or https://	адреса сервера має починатися з http:// або https://
+the server's address has a wrong host or port	в адресі сервера неправильний вузол або порт
+use https://, as http is only for your own network	потрібен https://, бо http годиться лише для вашої мережі
+{who}'s answer is empty	{who}: порожня відповідь
+Claude declined to rewrite this	Claude відмовляється це переписати
+{who} declined to rewrite this	{who} відмовляється це переписати
+Claude's answer was cut off	Claude: відповідь обірвано
+{who}'s answer was cut off	{who}: відповідь обірвано
+Claude's answer can't be read	Claude: не вдалося прочитати відповідь
+{who}'s answer can't be read	{who}: не вдалося прочитати відповідь
+no {who} credit left or spend limit reached: see {site}	{who}: немає коштів або досягнуто ліміту, див. {site}
+no {who} credit left or spend limit reached	{who}: немає коштів або досягнуто ліміту витрат
+{who} didn't accept the API key: see {site}	{who} не приймає ключ API, див. {site}
+{who} didn't accept the API key	{who} не приймає ключ API
+this key has no access to {who}'s model ({status}): see {site}	{who}: ключ не має доступу до моделі ({status}), див. {site}
+your server has no such model, or the address is wrong (error 404)	на вашому сервері немає такої моделі або адреса неправильна (помилка 404)
+your server redirects elsewhere, check its address (error {status})	ваш сервер переспрямовує деінде, перевірте адресу (помилка {status})
+too many requests to {who}, try again in a minute	{who}: забагато запитів, спробуйте за хвилину
+{who} is busy or down, try again later (error {status})	{who}: перевантаження або збій, спробуйте пізніше (помилка {status})
+{who} returned error {status}	{who}: помилка {status}
+there is no Claude API key, add one in the settings	немає ключа API для Claude, додайте його в налаштуваннях
+there is no OpenAI API key, add one in the settings	немає ключа API для OpenAI, додайте його в налаштуваннях
+there is no API key, add one in the settings	немає ключа API, додайте його в налаштуваннях
+the API key has characters no key has, save it again	у ключі API є зайві символи, збережіть його ще раз
+curl can't be started	не вдалося запустити curl
+curl failed	збій curl
+{who} took too long to answer	{who}: відповіді немає надто довго
+your server doesn't answer, is it running?	ваш сервер не відповідає, чи він запущений?
+no connection to {who}, check the internet	{who}: немає зв’язку, перевірте інтернет
+{who}'s answer is too long	{who}: відповідь задовга
+no secure connection to {who}	{who}: не вдалося встановити захищене з’єднання
+the connection to {who} broke (curl error {code})	{who}: з’єднання обірвалося (помилка curl {code})
+Sky	Блакитний
+Green	Зелений
+Orange	Помаранчевий
+Pink	Рожевий
+Violet	Фіолетовий
+Yellow	Жовтий
+Night	Ніч
+Ember	Жарина
+Forest	Ліс
+Paper	Папір
+High contrast	Високий контраст
+top left	угорі ліворуч
+top	угорі
+top right	угорі праворуч
+bottom left	унизу ліворуч
+bottom	унизу
+bottom right	унизу праворуч
+IT	ІТ
+Games	Ігри
+Youth and internet	Молодь та інтернет
+Military	Військовий
+Tech	Технології
+Internet	Інтернет
+Business	Бізнес
+English	Англійська
+Russian	Російська
+Ukrainian	Українська
+Spanish	Іспанська
+Italian	Італійська
+Portuguese	Португальська
+Amharic	Амхарська
+Arabic	Арабська
+Arabic (Egypt)	Арабська (Єгипет)
+Arabic (Levant)	Арабська (Левант)
+Arabic (Gulf)	Арабська (Перська затока)
+Arabic (Iraq)	Арабська (Ірак)
+Arabic (Morocco)	Арабська (Марокко)
+Arabic (Algeria)	Арабська (Алжир)
+Arabic (Tunisia)	Арабська (Туніс)
+Arabic (Libya)	Арабська (Лівія)
+Arabic (Sudan)	Арабська (Судан)
+Arabic (Yemen)	Арабська (Ємен)
+Arabic (Mauritania)	Арабська (Мавританія)
+Belarusian	Білоруська
+Bulgarian	Болгарська
+Serbian (Cyrillic)	Сербська (кирилиця)
+Serbian (Latin)	Сербська (латиниця)
+Croatian	Хорватська
+Bosnian	Боснійська
+Slovenian	Словенська
+Macedonian	Македонська
+Bengali	Бенгальська
+Greek	Грецька
+Khmer	Кхмерська
+Persian	Перська
+French	Французька
+German	Німецька
+Gujarati	Гуджараті
+Punjabi	Панджабі
+Sinhala	Сингальська
+Odia	Орія
+Assamese	Ассамська
+Hebrew	Іврит
+Hindi	Гінді
+Hindi (Devanagari only)	Гінді (лише деванагарі)
+Marathi	Маратхі
+Marathi (Devanagari only)	Маратхі (лише деванагарі)
+Urdu	Урду
+Hungarian	Угорська
+Finnish	Фінська
+Estonian	Естонська
+Indonesian	Індонезійська
+Malay	Малайська
+Japanese	Японська
+Japanese (Hiragana)	Японська (хірагана)
+Japanese (Katakana)	Японська (катакана)
+Georgian	Грузинська
+Armenian	Вірменська
+Kazakh	Казахська
+Kyrgyz	Киргизька
+Korean	Корейська
+Kurdish (Kurmanji)	Курдська (курманджі)
+Kurdish (Sorani)	Курдська (сорані)
+Lithuanian	Литовська
+Latvian	Латиська
+Mongolian	Монгольська
+Burmese	Бірманська
+Dutch	Нідерландська
+Swedish	Шведська
+Norwegian (Bokmål)	Норвезька (букмол)
+Norwegian (Nynorsk)	Норвезька (нюношк)
+Danish	Данська
+Icelandic	Ісландська
+Afrikaans	Африкаанс
+Polish	Польська
+Czech	Чеська
+Slovak	Словацька
+Romanian	Румунська
+Albanian	Албанська
+Tamil	Тамільська
+Telugu	Телугу
+Kannada	Каннада
+Malayalam	Малаялам
+Tajik	Таджицька
+Thai	Тайська
+Lao	Лаоська
+Turkmen	Туркменська
+Turkish	Турецька
+Azerbaijani	Азербайджанська
+Tatar	Татарська
+Bashkir	Башкирська
+Uzbek (Latin)	Узбецька (латиниця)
+Uzbek (Cyrillic)	Узбецька (кирилиця)
+Uzbek (mixed with Russian)	Узбецька (з російською)
+Vietnamese	В’єтнамська
+Cantonese	Кантонська
+Chinese (Simplified)	Китайська (спрощена)
+Chinese (Traditional)	Китайська (традиційна)

@@ -22,6 +22,7 @@ use x11rb::rust_connection::RustConnection;
 use super::{APP, single};
 use crate::keys::{ALT, CTRL, KEYS, META, SHIFT};
 use crate::{controller, settings};
+use crate::tr::{fill, tr};
 pub use single::quit_running;
 pub use record::{record, recording_elsewhere};
 pub use typing::{backspace, type_text};
@@ -40,11 +41,11 @@ pub fn run(first_run: bool) -> Result<(), String> {
     if !single::start(|| single::exit())? {
         return Ok(());
     }
-    if std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t == "wayland") {
+    if std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t == "wayland") { // not translated
         // In the background: it may wait for the user.
-        std::thread::spawn(|| message("This is a Wayland session, where dictation only works in some programs. To use it everywhere, choose an X11 (Xorg) session when you sign in."));
+        std::thread::spawn(|| message(tr("This is a Wayland session, where dictation only works in some programs. To use it everywhere, choose an X11 (Xorg) session when you sign in.")));
     }
-    watch(first_run).map_err(|e| format!("Can't use the X11 display: {e}"))
+    watch(first_run).map_err(|e| fill("Can't use the X11 display: {error}", &[("error", &e.to_string())]))
 }
 
 fn watch(first_run: bool) -> Any<()> {
@@ -106,6 +107,7 @@ pub fn focus() -> Option<u64> {
 
 /// Grabs the hotkeys that other programs shouldn't get; a combination's key only with its modifiers. Raw events keep reporting them to us.
 pub fn hotkeys_changed() {
+    tray::update(); // the menu names the keys, in the language of the windows
     let Some((conn, root)) = X.get() else { return };
     let s = settings::get();
     for k in KEYS.iter().filter(|k| k.modifier == 0) {
@@ -158,19 +160,19 @@ pub fn show_settings_window() {}
 
 fn folder(var: &str, home: &str) -> PathBuf {
     let base = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute());
-    base.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(home)).join("hovirka")
+    base.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(home)).join("hovirka") // not translated
 }
 
 pub fn settings_dir() -> PathBuf {
-    folder("XDG_CONFIG_HOME", ".config")
+    folder("XDG_CONFIG_HOME", ".config") // not translated
 }
 
 pub fn data_dir() -> PathBuf {
-    folder("XDG_DATA_HOME", ".local/share")
+    folder("XDG_DATA_HOME", ".local/share") // not translated
 }
 
 pub fn locale() -> Option<String> {
-    ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty()))
+    ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty())) // not translated
 }
 
 /// The language of the desktop.
@@ -194,7 +196,7 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
     let f = autostart_file();
     let r = if on {
         // An AppImage's own path, not the place it's unpacked to.
-        let exe = std::env::var_os("APPIMAGE").map(PathBuf::from).or(std::env::current_exe().ok()).unwrap_or_default();
+        let exe = std::env::var_os("APPIMAGE").map(PathBuf::from).or(std::env::current_exe().ok()).unwrap_or_default(); // not translated
         let text = format!("[Desktop Entry]\nType=Application\nName={APP}\nExec=\"{}\"\nIcon=hovirka\n", exe.display());
         std::fs::create_dir_all(f.parent().unwrap()).and_then(|_| std::fs::write(f, text))
     } else {

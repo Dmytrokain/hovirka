@@ -27,6 +27,7 @@ use crate::keys::{self, Action, Keys};
 use crate::recog::{self, Job, Outcome};
 use crate::label::{self, Mood};
 use crate::text::{self, Typed};
+use crate::tr::{self, fill, tr};
 use crate::{cloud, langs, platform, settings};
 
 /// Nothing shows before this, so ordinary shortcuts don't make it flash.
@@ -73,9 +74,9 @@ pub fn start() {
         crate::models::update_with_app(|m| {
             let binds = settings::get().binds;
             let codes: Vec<&str> = binds.iter().map(|b| b.lang.as_str()).collect();
-            let named: Vec<&str> = codes.iter().zip(langs::models_for(&codes)).filter(|(_, u)| u.is_some_and(|u| u.name == m.name)).filter_map(|(c, _)| langs::name(c)).collect();
+            let named: Vec<&str> = codes.iter().zip(langs::models_for(&codes)).filter(|(_, u)| u.is_some_and(|u| u.name == m.name)).filter_map(|(c, _)| langs::name(c)).map(|n| tr(n)).collect();
             if !named.is_empty() {
-                _ = news.send(Msg::Notice(format!("Speech model updated · {}", named.join(", "))));
+                _ = news.send(Msg::Notice(fill("Speech model updated · {languages}", &[("languages", &named.join(", "))])));
             }
         })
     });
@@ -178,8 +179,9 @@ fn send(msg: Msg) {
 /// The languages and their hotkeys, for the menu.
 #[cfg(not(target_os = "macos"))]
 pub fn summary() -> Vec<String> {
-    let lines: Vec<_> = settings::get().binds.iter().map(|b| format!("{}: hold {}", langs::name(&b.lang).unwrap_or("?"), b.key.name())).collect();
-    if lines.is_empty() { vec!["No languages chosen".into()] } else { lines }
+    let line = |b: &keys::Bind| fill("{language}: hold {key}", &[("language", langs::name(&b.lang).map_or("?", |n| tr(n))), ("key", &b.key.name())]);
+    let lines: Vec<_> = settings::get().binds.iter().map(line).collect();
+    if lines.is_empty() { vec![tr("No languages chosen").into()] } else { lines }
 }
 
 /// Picks up what the settings window changed, and models it downloaded.
@@ -189,7 +191,8 @@ fn watch_settings(jobs: Sender<Job>) {
         let wanted = langs::models_for(&codes.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>());
         // A model that was updated has a newer file.
         let ready: Vec<_> = wanted.iter().map(|m| m.and_then(crate::models::changed)).collect();
-        (codes, ready)
+        // Why a model failed is kept as a text, so another language of the windows means loading again.
+        (codes, ready, tr::now())
     };
     let changed = || std::fs::metadata(settings::path()).and_then(|m| m.modified()).ok();
     let (mut seen, mut had) = (changed(), state());
@@ -239,7 +242,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
             Ok(Msg::UndoModifier) => platform::hotkey_pressed(),
             Ok(Msg::Locked) => {
                 if let Some((lang, _)) = &label.listening {
-                    label::tags(&tag(lang), &format!("{} to stop", key_tag(&settings::get().binds, lang)));
+                    label::tags(&tag(lang), &fill("{key} to stop", &[("key", &key_tag(&settings::get().binds, lang))]));
                 }
             }
             Ok(Msg::Key(Action::Stop, at)) => {
@@ -251,7 +254,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 if !label.visible || label.live.is_empty() && label.rewriting.is_some() {
                     label.rest();
                 } else if label.live.is_empty() {
-                    label.show(Mood::Working, "Transcribing…");
+                    label.show(Mood::Working, tr("Transcribing…"));
                 } // else leave the live text up until the final text is typed
             }
             Ok(Msg::Key(Action::Cancel, _)) => {

@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use super::{Msg, send};
 use crate::cloud::{self, Target};
 use crate::text;
+use crate::tr::{fill, tr};
 use crate::undo::Undo;
 use crate::{langs, platform, settings};
 
@@ -60,13 +61,13 @@ pub(super) fn rewrite(said: &str, request: &str, original: String, lang: &str) {
     let answer = cloud::ask(&to, said, request);
     let (text, original, mut why) = match answer {
         Ok(a) => (text::last(&a, app.as_deref(), &settings::get()), Some(original), None),
-        Err(e) => (original, None, Some(format!("Not rewritten: {e}"))),
+        Err(e) => (original, None, Some(fill("Not rewritten: {error}", &[("error", &e)]))),
     };
     {
         let _sending = SENDING.lock().unwrap();
         LAST_TEXT.lock().unwrap().clone_from(&text);
         if platform::focus() != window {
-            why = Some("Not typed, as you switched windows. It's kept as the last text".into());
+            why = Some(tr("Not typed, as you switched windows. It's kept as the last text").into());
         } else if !text.is_empty() {
             let original = original.map(|o| spaced(o, lang));
             send_text(&spaced(text, lang), original.as_deref(), window);
@@ -92,7 +93,7 @@ pub(super) fn undo() {
     if platform::focus() == focus {
         send_text(&original, None, focus);
     } else {
-        send(Msg::Notice("Your words weren't typed, as you switched windows. They're kept as the last text".into()));
+        send(Msg::Notice(tr("Your words weren't typed, as you switched windows. They're kept as the last text").into()));
     }
 }
 

@@ -24,15 +24,20 @@ macro_rules! set {
     };
 }
 
+/// Each example is a sentence in the set's own language.
 pub const SETS: [Set; 8] = [
     set!("uk-it", "uk", "IT", "Глянь мій *пул-реквест*, я вже *задеплоїв* на *стейджинг*."),
     set!("uk-gaming", "uk", "Games", "Ще одна *катка*, бо нас *понерфили*, а *респавн* далеко."),
     set!("uk-youth", "uk", "Youth and internet", "Це такий *крінж*, але загальний *вайб* — *імба*."),
     set!("uk-military", "uk", "Military", "У *бліндажі* тихо, *ротація* зранку, *тепловізор* заряджений."),
-    set!("en-tech", "en", "Tech", "Run *kubectl* again, then open a *PR* in the *repo*."),
-    set!("en-gaming", "en", "Games", "They *nerfed* my main, so *GG*, no *respawn*."),
-    set!("en-internet", "en", "Internet", "He has *rizz*, and that’s *lowkey* the whole *lore*."),
-    set!("en-business", "en", "Business", "The *OKRs* look fine, but *EBITDA* and *ARR* are late."),
+    set!("en-tech", "en", "Tech",
+        "Run *kubectl* again, then open a *PR* in the *repo*."), // not translated
+    set!("en-gaming", "en", "Games",
+        "They *nerfed* my main, so *GG*, no *respawn*."), // not translated
+    set!("en-internet", "en", "Internet",
+        "He has *rizz*, and that’s *lowkey* the whole *lore*."), // not translated
+    set!("en-business", "en", "Business",
+        "The *OKRs* look fine, but *EBITDA* and *ARR* are late."), // not translated
 ];
 
 /// A word of a set: a line of its file, with tabs between the parts and "; " within them.

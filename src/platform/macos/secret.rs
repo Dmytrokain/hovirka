@@ -4,11 +4,12 @@ use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 
 use super::APP;
+use crate::tr::fill;
 
 /// Any Core Foundation object.
 type Ref = *const c_void;
 
-#[link(name = "CoreFoundation", kind = "framework")]
+#[link(name = "CoreFoundation", kind = "framework")] // not translated
 unsafe extern "C" {
     static kCFBooleanTrue: Ref;
     // Structures, of which only the address is needed.
@@ -22,7 +23,7 @@ unsafe extern "C" {
     fn CFRelease(object: Ref);
 }
 
-#[link(name = "Security", kind = "framework")]
+#[link(name = "Security", kind = "framework")] // not translated
 unsafe extern "C" {
     static kSecClass: Ref;
     static kSecClassGenericPassword: Ref;
@@ -95,7 +96,7 @@ pub fn set_secret(name: &str, value: Option<&str>) -> Result<(), String> {
         let Some(value) = value else {
             return match SecItemDelete(query.0) {
                 SUCCESS | NOT_FOUND => Ok(()),
-                e => Err(format!("The Keychain couldn't remove the key (error {e})")),
+                e => Err(fill("The Keychain couldn't remove the key (error {error})", &[("error", &e.to_string())])),
             };
         };
         let value = data(value);
@@ -104,6 +105,6 @@ pub fn set_secret(name: &str, value: Option<&str>) -> Result<(), String> {
         if status == NOT_FOUND {
             status = SecItemAdd(dictionary(&[entry[0], entry[1], entry[2], new]).0, null_mut());
         }
-        if status == SUCCESS { Ok(()) } else { Err(format!("The Keychain couldn't save the key (error {status})")) }
+        if status == SUCCESS { Ok(()) } else { Err(fill("The Keychain couldn't save the key (error {error})", &[("error", &status.to_string())])) }
     }
 }
