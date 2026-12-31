@@ -1,4 +1,4 @@
-// What the Rust app offers the native windows: see macos_bridge.rs. Strings it returns are freed with tad_free.
+// What the Rust app offers the native windows: see `bridge`. Strings it returns are freed with tad_free.
 #include <stdbool.h>
 #include <stdint.h>
 

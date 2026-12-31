@@ -272,7 +272,7 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 | `src/accept/` | Tests that say what version 1.1 must do |
 | `src/settings.rs` | The settings file |
 | `src/settings_window.rs`, `src/settings_window/` | The windows on Windows and Linux, a file for each tab |
-| `src/platform/` | Everything that differs between systems; `macos_ui/` is the SwiftUI part, and `macos_bridge.rs` what it asks of the app |
+| `src/platform/` | Everything that differs between systems; `macos/ui/` is the SwiftUI part, and `macos/bridge/` what it asks of the app |
 | `src/cli.rs` | Checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
 
 Keys, microphone, recognition and the label each have their own thread, so none holds up another. The label is redrawn 60 times a second (30 on Linux), only while it is visible. On Windows and Linux the settings window is a separate process: it saves a file, and the running app notices.
