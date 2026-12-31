@@ -4,6 +4,7 @@ pub type Rgb = [u8; 3];
 
 pub struct Theme {
     pub id: &'static str,
+    #[allow(dead_code)] // until the windows use it
     pub name: &'static str,
     /// Behind the words on screen.
     pub back: Rgb,
