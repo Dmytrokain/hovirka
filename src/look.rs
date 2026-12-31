@@ -15,6 +15,8 @@ pub const SWATCHES: [(&str, Rgb); 6] = [
 /// The colors of `ai` and `problem`, before they are made readable on a theme.
 const AI: Rgb = [255, 143, 69];
 const PROBLEM: Rgb = [255, 107, 107];
+/// The words of a problem on a dark background, lighter than its line.
+const PROBLEM_WORDS: Rgb = [255, 143, 143];
 
 pub struct Theme {
     pub id: &'static str,
@@ -115,6 +117,13 @@ impl Look {
     /// For problems: red.
     pub fn problem(&self) -> Rgb {
         readable(PROBLEM, self.theme().back)
+    }
+
+    /// For the words that tell of a problem.
+    pub fn problem_words(&self) -> Rgb {
+        let back = self.theme().back;
+        // On a light background they're as dark as the line: the lighter red, darkened, would only be dull.
+        if contrast([255; 3], back) > contrast([0; 3], back) { readable(PROBLEM_WORDS, back) } else { self.problem() }
     }
 
     /// As lines of the settings file.

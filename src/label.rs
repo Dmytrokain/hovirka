@@ -589,6 +589,7 @@ impl Label {
         let [back, text, pale] = [theme.back, theme.text, theme.pale].map(rgb);
         let accent = rgb(self.look.accent());
         let problem = self.mood == Some(Mood::Problem);
+        let alarm = problem.then(|| rgb(self.look.problem_words()));
         let color = if problem { rgb(self.look.problem()) } else { accent };
         let (sparked, checked) = (self.sparked(), self.checked());
         let light_theme = look::contrast(theme.back, [0; 3]) > look::contrast(theme.back, [255; 3]);
@@ -727,7 +728,8 @@ impl Label {
                 let sure = 1.0 - (1.0 - dim) * unsure;
                 let tint = if r.big { unsure } else { 1.0 };
                 let followed = r.colored.iter().any(|&(from, to)| (from..to).contains(&(x as f32 + 0.5)));
-                let ink: Rgb = if followed { accent } else { std::array::from_fn(|c| text[c] + (pale[c] - text[c]) * tint) };
+                let plain = || std::array::from_fn(|c| text[c] + (pale[c] - text[c]) * tint);
+                let ink: Rgb = alarm.unwrap_or_else(|| if followed { accent } else { plain() });
                 // A light that passes over the text while there's nothing to read yet.
                 let light = if sweep { 0.62 + 0.38 * (1.0 - ((at / (150.0 * s) - self.time * 0.9).rem_euclid(2.0) - 1.0).abs() * 2.2).max(0.0) } else { 1.0 };
                 let cover = |y: usize| r.mask.alpha.get(y * r.mask.w + x).copied().unwrap_or(0) as f32 / 255.0;
@@ -980,6 +982,28 @@ mod tests {
         lived(&mut l, 0.2);
         l.set(&mut screen, &Look::FIRST, Mood::Listening, "Listening", &[]);
         assert!(l.done.is_none() && l.opacity == 1.0 && !l.leaving);
+    }
+
+    /// With the wave off, the words are all that tells of it.
+    #[test]
+    fn a_problem_is_told_in_red() {
+        for (theme, t) in look::THEMES.iter().enumerate() {
+            for wave in [true, false] {
+                let look = Look { theme, wave, ..Look::FIRST };
+                assert!(look::contrast(look.problem_words(), t.back) >= 4.5, "{}", t.name);
+                let mut screen = Fake(Place { scale: 1.0, width: 1000.0, glass: false });
+                let mut l = Label::default();
+                l.set(&mut screen, &look, Mood::Problem, "No speech heard", &[]);
+                l.step(1.0, 0.0);
+                // All that differs from the background: the words, and the line if there is one.
+                let f = l.draw();
+                let drawn: Vec<_> = f.pixels.chunks_exact(4).zip(l.back.1.chunks_exact(4)).filter(|(a, b)| a != b).map(|(a, _)| a).collect();
+                assert!(drawn.len() > 500, "{}", t.name);
+                // Blue, green, red. The faintest edges are mostly the background.
+                let strongest = drawn.iter().filter(|p| p[2] as u32 > p[1] as u32 + 40 && p[2] as u32 > p[0] as u32 + 30).count();
+                assert!(strongest * 2 > drawn.len(), "{} {wave}: {strongest} of {}", t.name, drawn.len());
+            }
+        }
     }
 
     /// The spark and the check mark stay in the part for the contents, even where there is nothing below it.
