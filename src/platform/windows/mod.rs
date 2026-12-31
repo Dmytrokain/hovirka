@@ -150,8 +150,6 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             WM_TRAY if lp as u32 == WM_RBUTTONUP => {
                 let last = controller::last_text();
                 match tray::menu(hwnd, !last.is_empty(), update::available()) {
-                    Some(Choice::News) => controller::open_help("--news"),
-                    Some(Choice::Tour) => controller::open_help("--tour"),
                     Some(Choice::Settings) => controller::open_settings(),
                     Some(Choice::Update) => update::check(),
                     Some(Choice::Copy) => typing::copy(hwnd, &last),

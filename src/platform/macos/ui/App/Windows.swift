@@ -75,7 +75,6 @@ enum Windows {
     }
 
     static func openNews(activate: Bool = true) {
-        if activate { Core.shared.then { tad_news_seen() } }
         if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(5, fresh: true) }
         open(&news, title: "Hovirka", plain: false, activate: activate) {
             AnyView(NewsView(close: { Windows.news?.close() }).environmentObject(Core.shared))

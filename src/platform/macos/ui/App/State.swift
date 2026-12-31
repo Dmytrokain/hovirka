@@ -153,7 +153,6 @@ struct AppState: Decodable, Equatable {
     // The language whose name is being listened for; empty for none.
     let saying: String
     let news: String
-    let fresh: Bool
     let added: Int
 }
 

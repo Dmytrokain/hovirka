@@ -11,7 +11,7 @@ mod state;
 mod styles;
 
 use std::ffi::{CStr, CString, c_char};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use stage::{COMMANDS_CHOSEN, FILLERS_CHOSEN};
 
@@ -57,13 +57,6 @@ pub extern "C" fn tad_free(p: *mut c_char) {
     if !p.is_null() {
         drop(unsafe { CString::from_raw(p) });
     }
-}
-
-/// Whether this run is the first after an update, until the user has looked at the news.
-static FRESH: AtomicBool = AtomicBool::new(false);
-
-pub fn updated() {
-    FRESH.store(true, Relaxed);
 }
 
 /// So that the settings window reads the snippets again, which it otherwise keeps as typed.
@@ -158,11 +151,6 @@ pub extern "C" fn tad_set_autostart(on: bool) -> bool {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_paused(on: bool) {
     controller::set_paused(on);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_news_seen() {
-    FRESH.store(false, Relaxed);
 }
 
 #[unsafe(no_mangle)]

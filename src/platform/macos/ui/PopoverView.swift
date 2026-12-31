@@ -77,8 +77,6 @@ struct PopoverView: View {
 
             VStack(spacing: 0) {
                 Divider().padding(.horizontal, -14).padding(.bottom, 6)
-                MenuRow(title: "What’s new in \(s?.news ?? "")", shortcut: "", badge: s?.fresh ?? false) { Windows.openNews() }
-                MenuRow(title: "Take the tour", shortcut: "") { Windows.openTour() }
                 MenuRow(title: "Settings…", shortcut: "⌘,") { Windows.openSettings() }
                 if Updates.available {
                     MenuRow(title: "Check for Updates…", shortcut: "") { Updates.check() }

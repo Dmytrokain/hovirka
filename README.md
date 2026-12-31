@@ -123,7 +123,7 @@ On first start you choose your languages. Each one is downloaded once, 30 to 40 
 
 - **While you speak** the words show at the bottom of the screen. The newest line is the larger one, and its last word stays dim while it may still change. What the app will follow instead of typing, such as "new line", is in another color. The wave moves with your voice, so you can see the microphone hears you. What gets typed is a second, more accurate pass.
 - **Pressing another key** while holding cancels, so shortcuts and AltGr characters keep working.
-- **The menu bar or tray icon** has the languages, the last text, a switch to pause, the settings, and a **tour** that plays every feature and lets you try it.
+- **The menu bar or tray icon** has the languages, the last text, a switch to pause, and the settings, whose Help tab has a **tour** that plays every feature and lets you try it.
 
 <table>
 <tr>
