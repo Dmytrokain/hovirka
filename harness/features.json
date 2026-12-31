@@ -293,7 +293,9 @@
     "src/settings_window/dictation.rs",
     "src/settings_window/languages.rs",
     "src/settings_window/look_tab.rs",
-    "res/ui/uk/pages.tsv"
+    "res/ui/uk/pages.tsv",
+    "src/settings_window/choose.rs",
+    "src/settings_window/news.rs"
    ],
    "criteria": [
     {
