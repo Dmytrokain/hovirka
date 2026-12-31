@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use super::{arg, change, give, hotkeys, js};
 use crate::keys::Bind;
 use crate::langs::{self, Model};
+use crate::tr::fill;
 use crate::{models, platform, settings};
 
 #[derive(Default)]
@@ -93,7 +94,7 @@ pub extern "C" fn tad_delete_unused() {
     let used: Vec<&Model> = wanted.iter().flatten().copied().collect();
     for m in models::unused(&used) {
         if let Err(e) = models::delete(m) {
-            platform::message(&format!("Can't delete a model: {e}"));
+            platform::message(&fill("Can't delete a model: {error}", &[("error", &e.to_string())]));
         }
     }
 }

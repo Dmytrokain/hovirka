@@ -26,6 +26,7 @@ struct Bind: Decodable, Equatable, Identifiable {
     var id: String { lang }
 
     /// The key as it's printed on a Mac keyboard. A combination, and most keys, are their names.
+    // not translated: the keys' names, as `bridge` gives them
     var glyph: String {
         switch keyName {
         case "Right Option", "Left Option": return "⌥"
@@ -103,6 +104,37 @@ struct Looks: Decodable {
     let sizes: [Double]
 }
 
+struct AppSnippet: Decodable, Equatable {
+    // As the settings file has it, to remove it by.
+    let entry: String
+    let phrase: String
+    let text: String
+}
+
+struct AppRule: Decodable, Equatable {
+    let name: String
+    // No full stop, no capital, in one line.
+    let on: [Bool]
+}
+
+/// One of the list of what the app can do: `features::Feature`. Its texts are in English.
+struct AppFeature: Decodable, Equatable, Identifiable {
+    let id: String
+    let name: String
+    let about: String
+    // Nil if it isn't in the settings.
+    let tab: String?
+    // Empty, "on", "off", "sets" or "key".
+    let state: String
+    let sets: Int
+}
+
+struct AppTip: Decodable, Equatable {
+    let id: String
+    let text: String
+    let tab: String?
+}
+
 struct AppState: Decodable, Equatable {
     let ready: Bool
     let listening: Bool
@@ -117,6 +149,8 @@ struct AppState: Decodable, Equatable {
     let words: String
     let mic: String
     let autostart: Bool
+    // The language of the windows as chosen: empty for the system's.
+    let uiChosen: String
     let greet: Bool
     let lastText: String
     let unused: Int
@@ -125,8 +159,12 @@ struct AppState: Decodable, Equatable {
     let fillers: Bool
     // Empty for none.
     let undoName: String
-    let snippets: String
-    let rules: String
+    let snippets: [AppSnippet]
+    let rules: [AppRule]
+    // The language of the windows: "en" or "uk".
+    let ui: String
+    let features: [AppFeature]
+    let tip: AppTip?
     let cloud: Bool
     let styles: [Style]
     let trial: Trial?
@@ -155,7 +193,6 @@ struct AppState: Decodable, Equatable {
     // The language whose name is being listened for; empty for none.
     let saying: String
     let news: String
-    let added: Int
 }
 
 /// How the name is heard in one language.
@@ -176,6 +213,26 @@ struct Language: Decodable, Identifiable {
 struct Microphone: Decodable, Identifiable {
     let id: String
     let name: String
+}
+
+/// The translations asked for so far; emptied when the language changes.
+var translations: [String: String] = [:]
+
+/// A text of the app in the language of the windows, with its "{places}" filled.
+func tr(_ text: String, _ with: [String: String] = [:]) -> String {
+    var out = translations[text] ?? ""
+    if out.isEmpty {
+        out = text
+        if let t = text.withCString({ tad_tr($0) }) {
+            out = String(cString: t)
+            tad_free(t)
+        }
+        translations[text] = out
+    }
+    for (name, value) in with {
+        out = out.replacingOccurrences(of: "{\(name)}", with: value)
+    }
+    return out
 }
 
 func take<T: Decodable>(_ text: UnsafeMutablePointer<CChar>?) -> T? {

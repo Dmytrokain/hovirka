@@ -4,7 +4,7 @@ use crate::cloud::Service;
 use crate::demo::{Demo, Look, Options, Stage, View};
 
 fn options() -> Options {
-    Options { commands: true, fillers: true, name: String::new(), service: Service::Claude, say: String::new(), types: String::new() }
+    Options { commands: true, fillers: true, name: String::new(), service: Service::Claude, say: String::new(), types: String::new(), slang: crate::slang::Chosen::NONE }
 }
 
 /// What is shown from one moment to another, in steps like the window's.

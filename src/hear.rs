@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::audio::{self, Cmd};
 use crate::recog::{self, Outcome};
+use crate::tr::tr;
 
 /// How long the user has to say it.
 const LISTEN: Duration = Duration::from_secs(3);
@@ -32,7 +33,7 @@ fn heard(audio: &Sender<Cmd>, outcomes: &Receiver<Outcome>, listen: Duration, at
     loop {
         let until = if listening { listen } else { at_most };
         match outcomes.recv_timeout(until.saturating_sub(start.elapsed())) {
-            Ok(Outcome::Text(text, _)) => return name(&text).ok_or_else(|| "That didn't sound like a name. Say just the name".into()),
+            Ok(Outcome::Text(text, _)) => return name(&text).ok_or_else(|| tr("That didn't sound like a name. Say just the name").into()),
             Ok(Outcome::Problem(e)) => return Err(e),
             // A microphone that didn't open is cancelled first, and then says why.
             Ok(Outcome::Live(_) | Outcome::Cancelled) => {}
@@ -40,7 +41,7 @@ fn heard(audio: &Sender<Cmd>, outcomes: &Receiver<Outcome>, listen: Duration, at
                 listening = false;
                 _ = audio.send(Cmd::Stop(Instant::now()));
             }
-            Err(_) => return Err("Recognizing took too long. Please try again".into()),
+            Err(_) => return Err(tr("Recognizing took too long. Please try again").into()),
         }
     }
 }

@@ -7,6 +7,9 @@ import TADCore
 struct SlangSet: Decodable, Equatable, Identifiable {
     let id: String
     let name: String
+    let lang: String
+    // What the stage plays for it.
+    let demo: Int
     let langName: String
     let on: Bool
     let few: String
@@ -53,24 +56,25 @@ struct SlangSection: View {
 
     var body: some View {
         let all = core.state?.slang ?? []
-        let names = all.reduce(into: [String]()) { if !$0.contains($1.langName) { $0.append($1.langName) } }
-        let chosen = names.firstIndex(of: language) ?? 0
-        let sets = all.filter { names.indices.contains(chosen) && $0.langName == names[chosen] }
+        let codes = all.reduce(into: [String]()) { if !$0.contains($1.lang) { $0.append($1.lang) } }
+        let chosen = codes.firstIndex(of: language) ?? 0
+        let sets = all.filter { codes.indices.contains(chosen) && $0.lang == codes[chosen] }
+        let names = codes.map { code in all.first { $0.lang == code }?.langName ?? code }
         if !sets.isEmpty {
             Section {
                 ForEach(sets) { set in row(set) }
             } header: {
                 HStack {
-                    Text("Slang")
+                    Text(verbatim: tr("Slang"))
                     Spacer()
                     if names.count > 1 {
-                        Segments(label: "Language of the slang", options: names, chosen: chosen) { language = names[$0] }
+                        Segments(label: tr("Language of the slang"), options: names, chosen: chosen) { language = codes[$0] }
                     }
                 }
             } footer: {
                 Text(sets.filter(\.on).count > 2
-                    ? "The app listens closely for only about 60 words, yours first. One or two sets at a time work best."
-                    : "Ready lists for the way you talk. Open one to see its words, to leave some out or to add yours.")
+                    ? tr("The app listens closely for only about 60 words, yours first. One or two sets at a time work best.")
+                    : tr("Ready lists for the way you talk. Open one to see its words, to leave some out or to add yours."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -83,7 +87,7 @@ struct SlangSection: View {
             } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: set.name).fontWeight(.semibold)
+                        Text(verbatim: tr(set.name)).fontWeight(.semibold)
                         Text(verbatim: set.few).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
@@ -92,8 +96,8 @@ struct SlangSection: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(set.name): see its words")
-            Toggle("Use \(set.name)", isOn: Binding(
+            .accessibilityLabel(tr("{set}: see its words", ["set": tr(set.name)]))
+            Toggle(tr("Use {set}", ["set": tr(set.name)]), isOn: Binding(
                 get: { set.on },
                 set: { on in core.then { set.id.withCString { tad_slang_switch($0, on) } } }
             ))
@@ -115,14 +119,14 @@ struct SlangSetView: View {
     var body: some View {
         let set = core.state?.slang.first { $0.id == id }
         VStack(alignment: .leading, spacing: 10) {
-            Button(action: back) { Label("Words", systemImage: "chevron.left") }.buttonStyle(.link)
+            Button(action: back) { Label(tr("Words"), systemImage: "chevron.left") }.buttonStyle(.link)
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: set?.name ?? "").font(.system(size: 20, weight: .bold))
+                    Text(verbatim: tr(set?.name ?? "")).font(.system(size: 20, weight: .bold))
                     Text(verbatim: about(set)).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Toggle("Use this set", isOn: Binding(
+                Toggle(tr("Use this set"), isOn: Binding(
                     get: { set?.on ?? false },
                     set: { on in change { tad_slang_switch($0, on) } }
                 ))
@@ -148,9 +152,9 @@ struct SlangSetView: View {
         if page.ways.count == 2 {
             Card {
                 HStack {
-                    Text("Borrowed words")
+                    Text(verbatim: tr("Borrowed words"))
                     Spacer()
-                    Segments(label: "How to write borrowed words", options: page.ways, chosen: page.latin ? 1 : 0) { way in
+                    Segments(label: tr("How to write borrowed words"), options: page.ways, chosen: page.latin ? 1 : 0) { way in
                         change { tad_slang_latin($0, way == 1) }
                     }
                 }
@@ -159,10 +163,10 @@ struct SlangSetView: View {
             }
         }
         HStack {
-            TextField("Find or add a word", text: $typed)
+            TextField(tr("Find or add a word"), text: $typed)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(add)
-            if canAdd { Button("Add", action: add).buttonStyle(.borderedProminent) }
+            if canAdd { Button(tr("Add"), action: add).buttonStyle(.borderedProminent) }
         }
         Card {
             ScrollView {
@@ -172,7 +176,7 @@ struct SlangSetView: View {
                     ForEach(own) { ownRow($0) }
                     ForEach(words) { wordRow($0) }
                     if own.isEmpty && words.isEmpty {
-                        Text("Not in this set yet. Press Add, or write how it sounds = how to write it.")
+                        Text(verbatim: tr("Not in this set yet. Press Add, or write how it sounds = how to write it."))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.vertical, 10)
@@ -183,11 +187,11 @@ struct SlangSetView: View {
             }
         }
         HStack {
-            Text(page.own.isEmpty ? "Other forms of a word come with it. Add your own, too." : "What you add works while this set is on.")
+            Text(verbatim: page.own.isEmpty ? tr("Other forms of a word come with it. Add your own, too.") : tr("What you add works while this set is on."))
                 .font(.caption).foregroundStyle(.secondary)
             Spacer()
             if page.words.contains(where: { !$0.on }) {
-                Button("Turn all on") { change { tad_slang_all_back($0) } }.buttonStyle(.link)
+                Button(tr("Turn all on")) { change { tad_slang_all_back($0) } }.buttonStyle(.link)
             }
         }
     }
@@ -196,7 +200,7 @@ struct SlangSetView: View {
         HStack(spacing: 10) {
             Image(systemName: "person").foregroundStyle(themeColor).frame(width: 18)
             Text(verbatim: own.entry).fontWeight(.semibold).lineLimit(1).frame(width: 160, alignment: .leading)
-            Text(own.cases ? "Yours, with its cases" : "Yours").font(.callout).foregroundStyle(.secondary)
+            Text(verbatim: own.cases ? tr("Yours, with its cases") : tr("Yours")).font(.callout).foregroundStyle(.secondary)
             Spacer()
             Button {
                 own.entry.withCString { e in change { tad_slang_remove($0, e) } }
@@ -204,7 +208,7 @@ struct SlangSetView: View {
                 Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Remove \(own.entry)")
+            .accessibilityLabel(tr("Remove {what}", ["what": own.entry]))
         }
         .frame(minHeight: 34)
     }
@@ -228,7 +232,10 @@ struct SlangSetView: View {
 
     func about(_ set: SlangSet?) -> String {
         guard let set else { return "" }
-        return set.langName + (set.own > 0 ? " · \(set.own) of yours" : "") + (set.missing > 0 ? " · \(set.missing) left out" : "")
+        var out = set.langName
+        if set.own > 0 { out += " · " + tr("{count} of yours", ["count": "\(set.own)"]) }
+        if set.missing > 0 { out += " · " + tr("{count} left out", ["count": "\(set.missing)"]) }
+        return out
     }
 
     func found(_ parts: [String]) -> Bool {

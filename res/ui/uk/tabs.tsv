@@ -1,0 +1,140 @@
+Languages	Мови
+Dictation	Диктування
+Words	Слова
+AI	ШІ
+Help	Довідка
+Remove	Видалити
+Press a key…	Натисніть клавішу…
+None	Немає
+Reset	Скинути
+The undo key	Клавіша скасування
+{who} uses {key} already.	{key} уже зайнята: {who}.
+Swap them	Поміняти місцями
+Tap a language's key twice quickly, then speak without holding it. Press it once more to finish.	Двічі швидко торкніться клавіші мови й говоріть, не тримаючи її. Щоб закінчити, натисніть ще раз.
+Say "new line" or "new paragraph" with a short pause around it, or only "undo that". Ukrainian, English, Russian, Polish, German, Spanish and French.	Скажіть «новий рядок» чи «новий абзац» із короткими паузами до й після або лише «скасуй». Мови: українська, англійська, російська, польська, німецька, іспанська та французька.
+Leave out "um"	Прибирати «е-е»
+Sounds of hesitation aren't typed: "Um, yes" becomes "Yes".	Звуки вагання не друкуються: «Е-е, так» стає «Так».
+Options	Параметри
+Show live words while speaking	Показувати слова наживо під час мовлення
+Start when you sign in	Запускати під час входу в систему
+Can't change the startup setting: {error}	Не вдалося змінити автозапуск: {error}
+Show that it’s on when it starts	Під час запуску повідомляти, що працює
+Permissions	Дозволи
+Storage	Місце на диску
+Languages you no longer use	Мови, якими ви більше не користуєтеся
+Delete {count} download	Видалити завантажене: {count}
+Delete {count} downloads	Видалити завантажене: {count}
+Can't delete a model: {error}	Не вдалося видалити модель: {error}
+System default	Як у системі
+Chosen microphone (not connected)	Вибраний мікрофон (не підключено)
+Allowed	Дозволено
+Allow	Дозволити
+Open settings	Відкрити налаштування
+Ready	Готово
+Not downloaded	Не завантажено
+Try again	Спробувати ще
+Failed	Помилка
+Downloading {size} MB, once	Завантажується {size} МБ, лише раз
+Search	Пошук
+No language yet. Add one to start.	Ще немає жодної мови. Додайте, щоб почати.
+Remove this language	Видалити цю мову
+Languages and their keys	Мови та їхні клавіші
+Click a key, then press the one you want, or several together, such as Ctrl + Alt + Space. Esc cancels.	Клацніть клавішу, а тоді натисніть потрібну або кілька разом, наприклад Ctrl + Alt + Space. Скасувати: Esc.
+Takes back what was just dictated	Прибирає щойно продиктоване
+Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.	Поки говорите, тримайте клавішу мови або всі клавіші її комбінації. Без рук: двічі торкніться.
++  Add a language	+  Додати мову
+94 languages · 30 to 40 MB each	94 мови · по 30–40 МБ
+Theme	Тема
+Words on screen	Слова на екрані
+Colour	Колір
+Made a little easier to read on this background.	Трохи змінено, щоб краще читалося на цьому тлі.
+Size	Розмір
+Lines	Рядки
+Background	Тло
+Soft	М’яке
+Solid	Суцільне
+Place	Місце
+Wave that moves with your voice	Хвиля, що рухається з голосом
+Language and key beside it	Мова й клавіша поруч
+Windows	Вікна
+As the system	Як у системі
+Language of the windows	Мова інтерфейсу
+Light or dark	Світлі чи темні
+Light	Світлі
+Dark	Темні
+Back to the original look	Повернути початковий вигляд
+The theme colours the buttons here too.	Тема змінює й колір кнопок у цих вікнах.
+The launch waits until legal signs off, and then I’ll send the notes to everyone, new line see	Запуск почекає, доки юристи дадуть згоду, а тоді я надішлю нотатки всім, новий рядок дякую
+Try it	Спробувати
+Two permissions, then you’re ready	Два дозволи — і все готово
+Your system asks you to allow these once. Your voice never leaves this computer.	Система просить дозволити це один раз. Ваш голос не залишає цей комп’ютер.
+Choose your languages	Виберіть мови
+Each language has its own key. Hold it, speak, release.	У кожної мови своя клавіша. Утримуйте її, говоріть, відпустіть.
+The words appear at the cursor, in any app.	Слова з’являються там, де курсор, у будь-якій програмі.
+Click in the box, then hold {key} and say something in {lang}.	Клацніть у полі, а тоді тримайте {key} і скажіть щось. Мова: {lang}.
+Your words appear here	Тут з’являться ваші слова
+You can change keys and languages later in the settings.	Клавіші та мови можна змінити пізніше в налаштуваннях.
+It works. Hovirka stays in the tray.	Працює. Hovirka залишається в треї.
+Back	Назад
+Continue	Далі
+See what else it can do	Що ще вона вміє
+Not now	Не зараз
+The app listens closely for only about 60 words, yours first. One or two sets at a time work best.	Уважно програма прислухається лише приблизно до 60 слів, спершу ваших. Найкраще — один-два набори водночас.
+Ready lists for the way you talk. Open one to see its words, to leave some out or to add yours.	Готові списки для вашої манери говорити. Відкрийте список, щоб переглянути слова, вимкнути зайві чи додати свої.
+{set}: see its words	{set}: переглянути слова
+{count} of yours	ваших: {count}
+{count} left out	вимкнено: {count}
+Use this set	Увімкнути набір
+Borrowed words	Запозичені слова
+Find or add a word	Знайдіть або додайте слово
+Add	Додати
+What you add works while this set is on.	Додане вами діє, поки набір увімкнено.
+Other forms of a word come with it. Add your own, too.	Інші форми слова враховано. Можна додати й свої.
+Turn all on	Увімкнути всі
+Yours, with its cases	Ваше, з відмінками
+Yours	Ваше
+Not in this set yet. Press Add, or write how it sounds = how to write it.	У наборі цього ще немає. Натисніть «Додати» або напишіть: як звучить = як писати.
+no answer	немає відповіді
+Your styles	Ваші стилі
+New style	Новий стиль
++  Add a style	+  Додати стиль
+Say the name of a style after “Hovirka”. Works in every language: name it the way you’d say it.	Назвіть стиль після «Hovirka». Працює кожною мовою: називайте так, як скажете вголос.
+When I say	Коли кажу
+Write it	Писати
+for customers	для клієнтів
+Politely and short. Keep names and dates.	Ввічливо й коротко. Імена й дати не змінювати.
+Give the style a name of at least three letters or digits	Дайте стилю назву щонайменше з трьох літер чи цифр
+The name can't have "=" in it	У назві не може бути «=»
+Say how to write in this style	Напишіть, як писати в цьому стилі
+Make the explanation shorter, up to 1000 characters	Скоротіть пояснення: щонайбільше 1000 знаків
+Switch on rewriting with AI above to try it.	Щоб спробувати, увімкніть вище переписування з ШІ.
+Give your server’s address and model above to try it.	Щоб спробувати, вкажіть вище адресу й модель сервера.
+Save your API key above to try it.	Щоб спробувати, збережіть вище свій ключ API.
+Can’t make it tomorrow, let’s do Friday.	Завтра не вийде, давайте в п’ятницю.
+Rewriting…	Переписую…
+Couldn't listen. Please try again	Не вдалося прослухати. Спробуйте ще раз
+Rewriting	Переписування
+End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this computer.	Наприкінці диктування скажіть «Hovirka, зроби дружнішим», «коротше» чи «англійською». Усе інше, що ви кажете, залишається на цьому комп’ютері.
+Other server	Інший сервер
+Address	Адреса
+Model	Модель
+Say the name once in each of your languages, and Hovirka learns how it’s heard.	Скажіть ім’я по разу кожною зі своїх мов, і Hovirka запам’ятає, як воно звучить.
+The text of that dictation goes to Anthropic, with your API key and at your cost. Get a key at platform.claude.com.	Текст такого диктування надсилається до Anthropic з вашим ключем API і вашим коштом. Ключ можна отримати на platform.claude.com.
+The text of that dictation goes to OpenAI, with your API key and at your cost. Get a key at platform.openai.com.	Текст такого диктування надсилається до OpenAI з вашим ключем API і вашим коштом. Ключ можна отримати на platform.openai.com.
+This address is on your computer, so the text stays there.	Ця адреса на вашому комп’ютері, тож текст нікуди не надсилається.
+The text of that dictation goes to the server at this address.	Текст такого диктування надсилається на сервер за цією адресою.
+For any server that understands OpenAI’s format, such as Ollama. {where}	Для будь-якого сервера, що розуміє формат OpenAI, як-от Ollama. {where}
+API key	Ключ API
+Change…	Змінити…
+Saved	Збережено
+Save	Зберегти
+Only if the server asks for one	Лише якщо сервер просить
+Test	Перевірити
+Testing…	Перевіряю…
+It answers	Відповідає
+Its name	Як її звати
+At least three letters, so that it isn’t heard by chance.	Щонайменше три літери, щоб ім’я не почулося випадково.
+What you call it when you ask. “Hovirka” always works too.	Так ви звертаєтеся до неї з проханням. «Hovirka» теж завжди працює.
+Listening…	Слухаю…
+Say it	Сказати
+Heard “{name}”	Почуто «{name}»

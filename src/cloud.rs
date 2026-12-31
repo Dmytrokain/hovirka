@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::{api_key, platform};
 use crate::settings::Settings;
+use crate::tr::{fill, tr};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Service {
@@ -33,8 +34,8 @@ impl Service {
     /// As in "Hovirka + Claude".
     pub const fn who(self) -> &'static str {
         match self {
-            Service::Claude => "Claude",
-            Service::Gpt => "GPT",
+            Service::Claude => "Claude", // not translated
+            Service::Gpt => "GPT", // not translated
             Service::Server => "your server",
         }
     }
@@ -48,6 +49,7 @@ impl Service {
         }
     }
 
+    // not translated: the key's name in the system's store
     /// The key's name in the system's store. See `api_key`.
     pub const fn key(self) -> &'static str {
         match self {
@@ -78,7 +80,7 @@ impl Target {
         match self.service {
             Service::Claude => Ok("https://api.anthropic.com/v1/messages".into()),
             Service::Gpt => Ok("https://api.openai.com/v1/chat/completions".into()),
-            Service::Server if self.model.trim().is_empty() => Err("no model is named for your server".into()),
+            Service::Server if self.model.trim().is_empty() => Err(tr("no model is named for your server").into()),
             Service::Server => server_address(&self.address).map(|(url, _)| url),
         }
     }
@@ -134,22 +136,22 @@ fn place(host: &str) -> Place {
 fn server_address(typed: &str) -> Result<(String, Place), String> {
     let typed = typed.trim();
     if typed.is_empty() {
-        return Err("the server's address is missing".into());
+        return Err(tr("the server's address is missing").into());
     }
     // `@` would name a user and put the real host after it; curl also decodes `%` in a host.
     if typed.chars().any(|c| c.is_whitespace() || c.is_control() || "@?#\\".contains(c)) {
-        return Err("the server's address has characters it can't have".into());
+        return Err(tr("the server's address has characters it can't have").into());
     }
     let (scheme, rest) = match typed.split_once("://") {
         Some((s, rest)) => (Some(s.to_ascii_lowercase()), rest),
         None => (None, typed),
     };
     if scheme.as_deref().is_some_and(|s| s != "http" && s != "https") {
-        return Err("the server's address must start with http:// or https://".into());
+        return Err(tr("the server's address must start with http:// or https://").into());
     }
     let rest = rest.trim_end_matches('/');
     let authority = rest.split('/').next().unwrap_or_default();
-    let wrong = || "the server's address has a wrong host or port".to_string();
+    let wrong = || tr("the server's address has a wrong host or port").to_string();
     let (host, port) = match authority.strip_prefix('[') {
         Some(v6) => {
             let (host, port) = v6.split_once(']').ok_or_else(wrong)?;
@@ -170,7 +172,7 @@ fn server_address(typed: &str) -> Result<(String, Place), String> {
     let place = place(host);
     let scheme = scheme.unwrap_or_else(|| if place == Place::Away { "https" } else { "http" }.into());
     if scheme == "http" && place == Place::Away {
-        return Err("use https://, as http is only for your own network".into());
+        return Err(tr("use https://, as http is only for your own network").into());
     }
     let end = if rest.ends_with("/chat/completions") { "" } else { "/chat/completions" };
     Ok((format!("{scheme}://{rest}{end}"), place))
@@ -193,6 +195,7 @@ fn timeout(service: Service) -> Duration {
     }
 }
 
+// not translated: the request to the service
 const SYSTEM: &str = "You rewrite dictated text. The user's message is a JSON object: \"dictation\" is text they \
 dictated to be typed into another program, and \"request\" says how they want it rewritten.
 
@@ -246,7 +249,7 @@ pub fn answer(service: Service, status: u16, json: &str) -> Result<String, Strin
     // It's typed into whatever program has the focus, where a control character could act as a key.
     let text = text.replace("\r\n", "\n").replace('\r', "\n").replace('\t', " ").replace(|c: char| c.is_control() && c != '\n', "");
     match text.trim() {
-        "" => Err(format!("{}'s answer is empty", service.who())),
+        "" => Err(fill("{who}'s answer is empty", &[("who", tr(service.who()))])),
         t => Ok(t.to_string()),
     }
 }
@@ -254,9 +257,9 @@ pub fn answer(service: Service, status: u16, json: &str) -> Result<String, Strin
 fn claude_text(v: &Value) -> Result<String, String> {
     match v["stop_reason"].as_str() {
         Some("end_turn") => {}
-        Some("refusal") => return Err("Claude declined to rewrite this".into()),
-        Some("max_tokens") => return Err("Claude's answer was cut off".into()),
-        _ => return Err("Claude's answer can't be read".into()),
+        Some("refusal") => return Err(tr("Claude declined to rewrite this").into()),
+        Some("max_tokens") => return Err(tr("Claude's answer was cut off").into()),
+        _ => return Err(tr("Claude's answer can't be read").into()),
     }
     // By type: thinking may come first.
     let blocks = v["content"].as_array().into_iter().flatten();
@@ -265,30 +268,31 @@ fn claude_text(v: &Value) -> Result<String, String> {
 
 /// From a Chat Completions answer, which GPT and the user's own server give.
 fn chat_text(service: Service, v: &Value) -> Result<String, String> {
-    let who = service.who();
+    let who = tr(service.who());
+    let failed = |why: &str| fill(why, &[("who", who)]);
     let choice = &v["choices"][0];
     let message = &choice["message"];
     let refused = message["refusal"].as_str().is_some_and(|r| !r.is_empty());
     match choice["finish_reason"].as_str() {
-        _ if refused => return Err(format!("{who} declined to rewrite this")),
+        _ if refused => return Err(failed("{who} declined to rewrite this")),
         Some("stop") => {}
-        Some("content_filter") => return Err(format!("{who} declined to rewrite this")),
-        Some("length") => return Err(format!("{who}'s answer was cut off")),
-        _ => return Err(format!("{who}'s answer can't be read")),
+        Some("content_filter") => return Err(failed("{who} declined to rewrite this")),
+        Some("length") => return Err(failed("{who}'s answer was cut off")),
+        _ => return Err(failed("{who}'s answer can't be read")),
     }
-    let mut text = message["content"].as_str().ok_or_else(|| format!("{who}'s answer can't be read"))?;
+    let mut text = message["content"].as_str().ok_or_else(|| failed("{who}'s answer can't be read"))?;
     // Some local models think aloud first. Only at the very start, as later it may be what was dictated.
     if service == Service::Server
         && let Some(thought) = text.trim_start().strip_prefix("<think>")
     {
-        text = thought.split_once("</think>").ok_or_else(|| format!("{who}'s answer was cut off"))?.1;
+        text = thought.split_once("</think>").ok_or_else(|| failed("{who}'s answer was cut off"))?.1;
     }
     Ok(text.to_string())
 }
 
 /// What an error from the API means for the user.
 fn failure(service: Service, status: u16, v: &Value) -> String {
-    let who = service.who();
+    let who = tr(service.who());
     let error = &v["error"];
     let message = error["message"].as_str().unwrap_or("").to_lowercase();
     // Running out of money comes with several codes, and from OpenAI also as "too many requests".
@@ -314,21 +318,24 @@ fn failure(service: Service, status: u16, v: &Value) -> String {
         };
     // Where the user can do something about it.
     let site = match service {
-        Service::Claude => ": see platform.claude.com",
-        Service::Gpt => ": see platform.openai.com",
-        Service::Server => "",
+        Service::Claude => Some("platform.claude.com"),
+        Service::Gpt => Some("platform.openai.com"),
+        Service::Server => None,
     };
-    match status {
-        _ if money => format!("no {who} credit left or spend limit reached{site}"),
-        401 => format!("{who} didn't accept the API key{site}"),
-        403 | 404 if service != Service::Server => format!("this key has no access to {who}'s model ({status}){site}"),
-        404 => "your server has no such model, or the address is wrong (error 404)".into(),
+    let why = match status {
+        _ if money && site.is_some() => "no {who} credit left or spend limit reached: see {site}",
+        _ if money => "no {who} credit left or spend limit reached",
+        401 if site.is_some() => "{who} didn't accept the API key: see {site}",
+        401 => "{who} didn't accept the API key",
+        403 | 404 if service != Service::Server => "this key has no access to {who}'s model ({status}): see {site}",
+        404 => "your server has no such model, or the address is wrong (error 404)",
         // Not followed, as the key and the text would go wherever it says.
-        300..=399 if service == Service::Server => format!("your server redirects elsewhere, check its address (error {status})"),
-        429 => format!("too many requests to {who}, try again in a minute"),
-        500.. => format!("{who} is busy or down, try again later (error {status})"),
-        _ => format!("{who} returned error {status}"),
-    }
+        300..=399 if service == Service::Server => "your server redirects elsewhere, check its address (error {status})",
+        429 => "too many requests to {who}, try again in a minute",
+        500.. => "{who} is busy or down, try again later (error {status})",
+        _ => "{who} returned error {status}",
+    };
+    fill(why, &[("who", who), ("site", site.unwrap_or_default()), ("status", &status.to_string())])
 }
 
 /// A value of curl's config file: in quotes, and never more than one line.
@@ -346,7 +353,7 @@ pub fn config(to: &Target, key: Option<&str>, body: &str) -> Result<String, Stri
             quoted(&format!("x-api-key: {}", key.unwrap_or_default()))
         ),
         // The user's own server may need none, and then there's no header.
-        _ => key.map(|k| format!("header = {}\n", quoted(&format!("Authorization: Bearer {k}")))).unwrap_or_default(),
+        _ => key.map(|k| format!("header = {}\n", quoted(&format!("Authorization: Bearer {k}")))).unwrap_or_default(), // not translated
     };
     // Only the address's own scheme, and no redirects are followed, so the key only ever goes to this address.
     let proto = if url.starts_with("https:") { "=https" } else { "=http" };
@@ -373,18 +380,23 @@ pub fn ask(to: &Target, said: &str, request: &str) -> Result<String, String> {
     let key = api_key::read(to);
     // `rewrite` would refuse too, but without saying which key it means.
     if key.as_deref().is_none_or(str::is_empty) && to.service != Service::Server {
-        return Err(format!("there is no {}, add one in the settings", to.service.key()));
+        let why = match to.service {
+            Service::Claude => "there is no Claude API key, add one in the settings",
+            _ => "there is no OpenAI API key, add one in the settings",
+        };
+        return Err(tr(why).into());
     }
     rewrite(to, key.as_deref(), said, request)
 }
 
 /// Takes seconds, but never much longer than `cloud::TIMEOUT`, or `SERVER_TIMEOUT` for the user's own server.
 pub fn rewrite(to: &Target, key: Option<&str>, said: &str, request: &str) -> Result<String, String> {
-    let (service, who) = (to.service, to.service.who());
+    let (service, who) = (to.service, tr(to.service.who()));
+    let failed = |why: &str| fill(why, &[("who", who)]);
     let key = key.filter(|k| !k.is_empty());
     match key {
-        Some(k) if !k.chars().all(|c| c.is_ascii_graphic()) => return Err("the API key has characters no key has, save it again".into()),
-        None if service != Service::Server => return Err("there is no API key, add one in the settings".into()),
+        Some(k) if !k.chars().all(|c| c.is_ascii_graphic()) => return Err(tr("the API key has characters no key has, save it again").into()),
+        None if service != Service::Server => return Err(tr("there is no API key, add one in the settings").into()),
         _ => {}
     }
     let config = config(to, key, &body(to, said, request))?;
@@ -392,24 +404,24 @@ pub fn rewrite(to: &Target, key: Option<&str>, said: &str, request: &str) -> Res
     // `-q` comes first: someone's `.curlrc` could log the call or send it elsewhere.
     curl.args(["-q", "--config", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     let started = Instant::now();
-    let mut child = curl.spawn().map_err(|_| "curl can't be started")?;
+    let mut child = curl.spawn().map_err(|_| tr("curl can't be started"))?;
     // Closed right after, so that curl knows it has everything. If it's gone already, its exit code says why.
     _ = child.stdin.take().map(|mut s| s.write_all(config.as_bytes()));
-    let out = child.wait_with_output().map_err(|_| "curl failed")?;
+    let out = child.wait_with_output().map_err(|_| tr("curl failed"))?;
     if !out.status.success() {
         return Err(match out.status.code() {
             // The same code for not connecting in time, which is soon.
-            Some(28) if started.elapsed() > timeout(service) / 2 => format!("{who} took too long to answer"),
+            Some(28) if started.elapsed() > timeout(service) / 2 => failed("{who} took too long to answer"),
             // The internet has nothing to do with a server this close.
-            Some(5 | 6 | 7 | 28) if to.place() != Place::Away => "your server doesn't answer, is it running?".into(),
-            Some(5 | 6 | 7 | 28) => format!("no connection to {who}, check the internet"),
-            Some(63) => format!("{who}'s answer is too long"),
-            Some(35 | 60) => format!("no secure connection to {who}"),
-            code => format!("the connection to {who} broke (curl error {})", code.unwrap_or(-1)),
+            Some(5 | 6 | 7 | 28) if to.place() != Place::Away => tr("your server doesn't answer, is it running?").into(),
+            Some(5 | 6 | 7 | 28) => failed("no connection to {who}, check the internet"),
+            Some(63) => failed("{who}'s answer is too long"),
+            Some(35 | 60) => failed("no secure connection to {who}"),
+            code => fill("the connection to {who} broke (curl error {code})", &[("who", who), ("code", &code.unwrap_or(-1).to_string())]),
         });
     }
     let out = String::from_utf8_lossy(&out.stdout);
-    let (json, status) = out.rsplit_once('\n').ok_or_else(|| format!("{who}'s answer can't be read"))?;
+    let (json, status) = out.rsplit_once('\n').ok_or_else(|| failed("{who}'s answer can't be read"))?;
     answer(service, status.trim().parse().unwrap_or(0), json)
 }
 

@@ -52,7 +52,7 @@ fn load() -> Option<Library> {
     unsafe {
         // These folders are also where the libraries that it needs are looked for, and those are in System32.
         let folders = LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32;
-        let dll = LoadLibraryExW(w("WinSparkle.dll").as_ptr(), std::ptr::null_mut(), folders);
+        let dll = LoadLibraryExW(w("WinSparkle.dll").as_ptr(), std::ptr::null_mut(), folders); // not translated
         if dll.is_null() {
             return None;
         }
@@ -85,7 +85,7 @@ pub fn start(window: HWND) {
         if (l.set_key)(KEY.as_ptr()) == 0 {
             return;
         }
-        (l.set_details)(w("Dmytrokain").as_ptr(), w(super::APP).as_ptr(), w(env!("CARGO_PKG_VERSION")).as_ptr());
+        (l.set_details)(w("Dmytrokain").as_ptr(), w(super::APP).as_ptr(), w(env!("CARGO_PKG_VERSION")).as_ptr()); // not translated
         (l.set_auto)(1);
         (l.set_interval)(DAY);
         (l.set_can_shutdown)(can_shutdown);

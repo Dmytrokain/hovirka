@@ -54,7 +54,7 @@ fn wait_for_modifiers(conn: &RustConnection, root: Window) -> Any<()> {
     let since = Instant::now();
     while u16::from(conn.query_pointer(root)?.reply()?.mask) & u16::from(held) != 0 {
         if since.elapsed() > Duration::from_secs(10) {
-            return Err("Ctrl, Alt, Shift or Super stays down".into());
+            return Err("Ctrl, Alt, Shift or Super stays down".into()); // not translated
         }
         pause(10);
     }

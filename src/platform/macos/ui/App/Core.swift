@@ -11,6 +11,8 @@ final class Core: ObservableObject {
     @Published private(set) var microphones: [Microphone] = []
     lazy var languages: [Language] = take(tad_languages()) ?? []
     lazy var looks: Looks? = take(tad_looks())
+    // The tip the panel was opened with, so that the next one waits until it's opened again.
+    @Published var tip: String?
     private var timer: Timer?
 
     func start() {
@@ -32,9 +34,17 @@ final class Core: ObservableObject {
     func refresh() {
         let new: AppState? = take(tad_state())
         if new != state {
+            let language = new?.ui != state?.ui
+            // Before the windows draw again.
+            if language { translations = [:] }
             state = new
             StatusBar.shared.update()
             appearance()
+            if language {
+                Windows.retitle()
+                // A stage that stands still would keep its old words.
+                for player in [StagePlayer.tour, StagePlayer.news] where player.picture != nil { player.look() }
+            }
         }
     }
 

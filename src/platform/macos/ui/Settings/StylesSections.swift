@@ -29,9 +29,9 @@ struct StylesSections: View {
     var body: some View {
         Section {
             ForEach(drafts) { d in row(d) }
-            Button("+ Add a style", action: add).buttonStyle(.link)
+            Button(tr("+ Add a style"), action: add).buttonStyle(.link)
         } header: {
-            Text("Your styles")
+            Text(verbatim: tr("Your styles"))
         } footer: {
             if chosen == nil { hint }
         }
@@ -42,7 +42,7 @@ struct StylesSections: View {
     }
 
     var hint: some View {
-        Text("Say the name of a style after “Hovirka”. Works in every language: name it the way you’d say it.").font(.caption).foregroundStyle(.secondary)
+        Text(verbatim: tr("Say the name of a style after “Hovirka”. Works in every language: name it the way you’d say it.")).font(.caption).foregroundStyle(.secondary)
     }
 
     func row(_ d: StyleDraft) -> some View {
@@ -50,7 +50,7 @@ struct StylesSections: View {
             chosen = d.id
         } label: {
             HStack(spacing: 12) {
-                Text(verbatim: d.name.isEmpty ? "New style" : d.name).fontWeight(.semibold)
+                Text(verbatim: d.name.isEmpty ? tr("New style") : d.name).fontWeight(.semibold)
                     .foregroundStyle(d.id == chosen ? themeColor : Color.primary)
                     .lineLimit(1)
                 Spacer()
@@ -73,26 +73,26 @@ struct StylesSections: View {
         let problem = untouched ? "" : styleError(d)
         return Section {
             HStack {
-                Text("When I say").frame(width: 90, alignment: .leading)
-                TextField("When I say", text: field(\.name))
+                Text(verbatim: tr("When I say")).frame(width: 90, alignment: .leading)
+                TextField(tr("When I say"), text: field(\.name))
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
             }
             HStack(alignment: .top) {
-                Text("Write it").frame(width: 90, alignment: .leading)
+                Text(verbatim: tr("Write it")).frame(width: 90, alignment: .leading)
                 TextEditor(text: field(\.how))
                     .font(.body)
                     .frame(height: 56)
-                    .accessibilityLabel("Write it")
+                    .accessibilityLabel(tr("Write it"))
             }
             if !problem.isEmpty {
                 Text(verbatim: problem).font(.caption).foregroundStyle(.red)
             }
             HStack {
-                Button("Remove", action: remove).buttonStyle(.link)
+                Button(tr("Remove"), action: remove).buttonStyle(.link)
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
-                Button("Try it") {
+                Button(tr("Try it")) {
                     let (name, how) = (d.savedName, d.savedHow)
                     core.then { name.withCString { n in how.withCString { h in tad_try_style(n, h) } } }
                 }
@@ -108,7 +108,7 @@ struct StylesSections: View {
     /// The sample, what was asked, and the answer or why there is none.
     func result(_ t: Trial) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            (Text(verbatim: t.said + " ").foregroundColor(StageColor.text) + Text(verbatim: "Hovirka, " + t.name).foregroundColor(StageColor.wave))
+            (Text(verbatim: t.said + " ").foregroundColor(StageColor.text) + Text(verbatim: "Hovirka, " + t.name).foregroundColor(StageColor.wave)) // not translated
                 .fontWeight(.semibold)
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: t.error.isEmpty ? t.answer : t.error)

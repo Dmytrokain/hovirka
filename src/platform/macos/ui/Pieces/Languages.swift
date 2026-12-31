@@ -11,7 +11,7 @@ struct LanguageStatus: View {
         case "ready":
             HStack(spacing: 4) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.ready)
-                Text("Ready").foregroundStyle(.secondary)
+                Text(verbatim: tr("Ready")).foregroundStyle(.secondary)
             }
             .font(.callout)
         case "downloading":
@@ -19,11 +19,11 @@ struct LanguageStatus: View {
                 ProgressView(value: bind.progress).frame(width: 60)
                 Text("\(Int(bind.progress * 100))%").font(.callout).monospacedDigit().foregroundStyle(.secondary)
             }
-            .help("Downloading \(bind.mb) MB, once")
+            .help(tr("Downloading {size} MB, once", ["size": "\(bind.mb)"]))
         default:
             HStack(spacing: 6) {
-                Text("Failed").font(.callout).foregroundStyle(.red).help(bind.error)
-                Button("Try Again") { Core.shared.then { tad_retry(bind.index) } }.controlSize(.small)
+                Text(verbatim: tr("Failed")).font(.callout).foregroundStyle(.red).help(bind.error)
+                Button(tr("Try Again")) { Core.shared.then { tad_retry(bind.index) } }.controlSize(.small)
             }
         }
     }
@@ -36,11 +36,11 @@ struct LanguageRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Text(bind.langName)
+                Text(verbatim: bind.langName)
                 Spacer()
                 LanguageStatus(bind: bind)
                 if bind.custom {
-                    Button("Reset") { core.then { tad_reset_key(bind.index) } }.buttonStyle(.link)
+                    Button(tr("Reset")) { core.then { tad_reset_key(bind.index) } }.buttonStyle(.link)
                 }
                 KeyButton(slot: bind.index, name: bind.keyName, label: bind.langName)
                 Button {
@@ -49,8 +49,8 @@ struct LanguageRow: View {
                     Image(systemName: "xmark").foregroundStyle(.secondary)
                 }
                 .buttonStyle(.borderless)
-                .help("Remove \(bind.langName)")
-                .accessibilityLabel("Remove \(bind.langName)")
+                .help(tr("Remove {what}", ["what": bind.langName]))
+                .accessibilityLabel(tr("Remove {what}", ["what": bind.langName]))
             }
             KeyNote(slot: bind.index)
         }
@@ -65,24 +65,26 @@ struct LanguagePicker: View {
 
     var body: some View {
         let used = Set(core.state?.binds.map(\.lang) ?? [])
-        let shown = core.languages.filter { !used.contains($0.code) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
+        // Found by either name, and in the order of the one shown.
+        let found = core.languages.filter { !used.contains($0.code) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || tr($0.name).localizedCaseInsensitiveContains(search)) }
+        let shown = found.sorted { tr($0.name).localizedStandardCompare(tr($1.name)) == .orderedAscending }
         VStack(alignment: .leading, spacing: 12) {
-            Text("Add a Language").font(.headline)
-            TextField("Search", text: $search).textFieldStyle(.roundedBorder)
+            Text(verbatim: tr("Add a Language")).font(.headline)
+            TextField(tr("Search"), text: $search).textFieldStyle(.roundedBorder)
             List(shown) { lang in
                 Button {
                     core.then { lang.code.withCString { tad_add_language($0) } }
                     dismiss()
                 } label: {
-                    Text(lang.name).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    Text(verbatim: tr(lang.name)).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
             .frame(height: 300)
-            Text("Each language is downloaded once, 30 to 40 MB.").font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: tr("Each language is downloaded once, 30 to 40 MB.")).font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)

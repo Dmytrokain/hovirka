@@ -9,6 +9,7 @@ use cpal::{FromSample, Sample, SampleFormat, SizedSample};
 
 use crate::recog::Job;
 use crate::settings;
+use crate::tr::{fill, tr};
 
 pub enum Cmd {
     /// Listen in the language with this code.
@@ -87,7 +88,7 @@ pub fn run(rx: Receiver<Cmd>, jobs: Sender<Job>) {
                 began = at;
                 match open(jobs.clone(), lang) {
                     Ok(s) => stream = Some(s),
-                    Err(e) => _ = jobs.send(Job::Error(format!("Microphone: {e}"))),
+                    Err(e) => _ = jobs.send(Job::Error(fill("Microphone: {error}", &[("error", &e)]))),
                 }
             }
             Cmd::Stop(at) => {
@@ -127,7 +128,7 @@ fn microphone() -> Option<cpal::Device> {
 
 /// Opens the microphone; sends `Job::Begin`, then audio as it arrives.
 pub fn open(jobs: Sender<Job>, lang: String) -> Result<cpal::Stream, String> {
-    let dev = microphone().ok_or("none found")?;
+    let dev = microphone().ok_or_else(|| tr("none found").to_string())?;
     let cfg = dev.default_input_config().map_err(|e| e.to_string())?;
     _ = jobs.send(Job::Begin(lang));
     set_level(0.0);
@@ -136,7 +137,7 @@ pub fn open(jobs: Sender<Job>, lang: String) -> Result<cpal::Stream, String> {
         SampleFormat::F32 => build::<f32>(&dev, &cfg, jobs.clone()),
         SampleFormat::I16 => build::<i16>(&dev, &cfg, jobs.clone()),
         SampleFormat::I32 => build::<i32>(&dev, &cfg, jobs.clone()),
-        f => Err(format!("unsupported sample format {f}")),
+        f => Err(fill("unsupported sample format {format}", &[("format", &f.to_string())])),
     }
     .and_then(|s| s.play().map(|_| s).map_err(|e| e.to_string()));
     if s.is_err() {

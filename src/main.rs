@@ -9,6 +9,7 @@ mod cli;
 mod cloud;
 mod controller;
 mod demo;
+mod features;
 mod hear;
 mod keys;
 mod label;
@@ -23,6 +24,7 @@ mod settings_window;
 mod slang;
 mod text;
 mod tour_window;
+mod tr;
 mod undo;
 mod words;
 
@@ -38,7 +40,7 @@ fn main() {
     }
     // Without this, a failure in one thread would leave the icon in the tray and dictation silently dead.
     std::panic::set_hook(Box::new(|p| {
-        platform::message(&format!("Hovirka stopped because of an internal error. Please start it again.\n\n{p}"));
+        platform::message(&tr::fill("Hovirka stopped because of an internal error. Please start it again.\n\n{error}", &[("error", &p.to_string())]));
         std::process::exit(1);
     }));
     if first_run {

@@ -13,6 +13,7 @@ use x11rb::rust_connection::RustConnection;
 
 use super::super::{LET_GO, RECORD_FOR, Recording};
 use super::{Any, settings_dir};
+use crate::tr::{fill, tr};
 
 /// There while keys are recorded.
 fn file() -> PathBuf {
@@ -26,9 +27,9 @@ pub fn recording_elsewhere() -> bool {
 }
 
 pub fn record(mut on_key: impl FnMut(u32, bool) + Send + 'static) -> Result<Recording, String> {
-    let conn = grab().map_err(|e| format!("Could not listen to the keyboard: {e}"))?;
+    let conn = grab().map_err(|e| fill("Could not listen to the keyboard: {error}", &[("error", &e.to_string())]))?;
     _ = std::fs::create_dir_all(settings_dir());
-    std::fs::write(file(), "").map_err(|e| format!("Can't write {}: {e}", file().display()))?;
+    std::fs::write(file(), "").map_err(|e| fill("Can't write {file}: {error}", &[("file", &file().display().to_string()), ("error", &e.to_string())]))?;
     let over = Arc::new(AtomicBool::new(false));
     let ended = over.clone();
     std::thread::spawn(move || {
@@ -54,7 +55,7 @@ fn grab() -> Any<RustConnection> {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    Err("another program holds it".into())
+    Err(tr("another program holds it").into())
 }
 
 fn listen(conn: &RustConnection, over: &AtomicBool, on_key: &mut dyn FnMut(u32, bool)) -> Any<()> {
