@@ -50,6 +50,12 @@ enum Windows {
         }
     }
 
+    /// A window's title stays as it was made: the language may have changed since.
+    static func retitle() {
+        settings?.title = tr("Hovirka Settings")
+        setup?.title = tr("Set Up Hovirka")
+    }
+
     /// `slang` opens that set on the Words tab.
     static func openSettings(tab: SettingsTab? = nil, slang: String? = nil) {
         if let tab {

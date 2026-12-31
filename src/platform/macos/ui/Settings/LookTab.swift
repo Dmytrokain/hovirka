@@ -35,25 +35,43 @@ struct LookTab: View {
                         }
                     }
                     LookPreview(look: s.look, theme: looks.themes[s.look.theme], sizes: looks.sizes, lang: lang(s), keyName: stageKey(s))
-                    Text("Theme").font(.headline)
+                    Text(verbatim: tr("Theme")).font(.headline)
                     themes(s.look, looks)
-                    Text("Words on screen").font(.headline)
+                    Text(verbatim: tr("Words on screen")).font(.headline)
                     onScreen(s.look, looks)
-                    Text("Windows").font(.headline)
+                    Text(verbatim: tr("Windows")).font(.headline)
                     Card {
-                        LookRow(title: "Light or dark") {
-                            Segments(label: "Light or dark", options: ["Like the system", "Light", "Dark"], chosen: s.look.windows) { i in
+                        languageRow(s.uiChosen)
+                        Divider().padding(.leading, 14)
+                        LookRow(title: tr("Light or dark")) {
+                            Segments(label: tr("Light or dark"), options: [tr("As the system"), tr("Light"), tr("Dark")], chosen: s.look.windows) { i in
                                 core.setLook("windows", ["", "light", "dark"][i])
                             }
                         }
                     }
                     HStack {
-                        Text("The theme colours the buttons here too.").font(.callout).foregroundStyle(.secondary)
+                        Text(verbatim: tr("The theme colours the buttons here too.")).font(.callout).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Back to the original look") { core.then { tad_reset_look() } }.buttonStyle(.link)
+                        Button(tr("Back to the original look")) { core.then { tad_reset_look() } }.buttonStyle(.link)
                     }
                 }
                 .padding(20)
+            }
+        }
+    }
+
+    /// The language of the windows: `chosen` is empty while the system's is taken.
+    func languageRow(_ chosen: String) -> some View {
+        let codes = ["", "en", "uk"]
+        // Each language by its own name, so that it's found from the other one.
+        let names = [
+            tr("As the system"),
+            "English", // not translated
+            "Українська", // not translated
+        ]
+        return LookRow(title: tr("Language of the windows")) {
+            Segments(label: tr("Language of the windows"), options: names, chosen: codes.firstIndex(of: chosen) ?? 0) { i in
+                core.then { codes[i].withCString { tad_set_ui($0) } }
             }
         }
     }

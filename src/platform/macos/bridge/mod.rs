@@ -20,6 +20,7 @@ use stage::{COMMANDS_CHOSEN, FILLERS_CHOSEN};
 use super::{Need, Recording};
 use crate::settings::{self, Settings};
 use crate::features::{self, Feature};
+use crate::tr::fill;
 use crate::{audio, controller, tr, words};
 
 unsafe extern "C" {
@@ -66,7 +67,7 @@ fn change(f: impl FnOnce(&mut Settings)) {
     let mut s = settings::get();
     f(&mut s);
     if let Err(e) = settings::set(s) {
-        super::message(&format!("Can't save the settings: {e}"));
+        super::message(&fill("Can't save the settings: {error}", &[("error", &e)]));
     }
 }
 
@@ -74,6 +75,13 @@ fn change(f: impl FnOnce(&mut Settings)) {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_tr(text: *const c_char) -> *mut c_char {
     give(tr::tr(&arg(text)).to_string())
+}
+
+/// The language of the windows: "en" or "uk", and as the system's for anything else.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_ui(code: *const c_char) {
+    let ui = tr::Ui::named(&arg(code));
+    change(|s| s.ui = ui);
 }
 
 /// No tip about this feature again.
@@ -139,7 +147,7 @@ pub extern "C" fn tad_set_live(on: bool) {
 /// False if it couldn't be changed.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_autostart(on: bool) -> bool {
-    super::set_autostart(on).map_err(|e| super::message(&format!("Can't change the startup setting: {e}"))).is_ok()
+    super::set_autostart(on).map_err(|e| super::message(&fill("Can't change the startup setting: {error}", &[("error", &e)]))).is_ok()
 }
 
 #[unsafe(no_mangle)]

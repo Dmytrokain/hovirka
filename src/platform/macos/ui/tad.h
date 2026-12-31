@@ -8,6 +8,8 @@ char *tad_microphones(void);
 void tad_free(char *text);
 // A text of the windows in the language of now.
 char *tad_tr(const char *text);
+// "en", "uk", or anything else for the system's.
+void tad_set_ui(const char *code);
 void tad_close_tip(const char *id);
 
 void tad_add_language(const char *code);

@@ -7,6 +7,7 @@ use super::{arg, change, give, js};
 use crate::settings::{self, Settings};
 use crate::slang::{Chosen, SETS, Set};
 use crate::langs;
+use crate::tr::tr;
 
 /// The sets of the user's languages, in the order of those.
 pub(super) fn state(s: &Settings) -> String {
@@ -24,7 +25,7 @@ pub(super) fn state(s: &Settings) -> String {
                 js(set.name),
                 js(set.lang),
                 SLANG + SETS.iter().position(|o| o.id == set.id).unwrap_or(0),
-                js(langs::name(set.lang).unwrap_or("?")),
+                js(tr(langs::name(set.lang).unwrap_or("?"))),
                 s.slang.is_on(set),
                 js(&set.few(&s.slang)),
                 s.slang.own(set).count(),

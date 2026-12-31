@@ -10,6 +10,7 @@ use objc2_core_graphics::*;
 
 use super::{APP, Recorded, Recording, trusted};
 use crate::controller;
+use crate::tr::fill;
 
 /// Marks our own simulated key presses, so the event tap ignores them.
 pub(super) const MAGIC: i64 = 0x7A5D_1C7A;
@@ -62,7 +63,7 @@ fn modifier_bit(code: u32) -> Option<u64> {
 /// Takes the keys for the caller: see `platform`.
 pub fn record(on_key: impl FnMut(u32, bool) + Send + 'static) -> Result<Recording, String> {
     if !listening() {
-        return Err(format!("Allow {APP} under Accessibility in System Settings first."));
+        return Err(fill("Allow {app} under Accessibility in System Settings first.", &[("app", APP)]));
     }
     let (recorded, recording) = Recorded::new(on_key);
     *RECORDED.lock().unwrap() = Some(recorded);

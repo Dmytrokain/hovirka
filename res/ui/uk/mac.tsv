@@ -11,3 +11,5 @@ Language of the slang	Мова сленгу
 The text of that dictation stays on this Mac, and your voice too.	Текст цього диктування не залишає цей Mac, і ваш голос теж.
 Needs your own API key. Only the text of that dictation goes to {who}, never your voice.	Потрібен ваш власний ключ API. До {who} надсилається лише текст цього диктування, але не голос.
 Step {n} of {all}	Крок {n} з {all}
+Set Up Hovirka	Hovirka: перший запуск
+Allow {app} under Accessibility in System Settings first.	Спершу дозвольте {app} у Системних параметрах, у розділі «Доступність».

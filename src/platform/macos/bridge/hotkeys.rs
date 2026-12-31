@@ -7,6 +7,7 @@ use super::{Recording, change, js, tad_ui_refresh};
 use crate::keys::{Hotkey, Pressed, Recorder, judge};
 use crate::langs;
 use crate::settings::{self, Slot};
+use crate::tr::{fill, tr};
 
 /// What the window says under a hotkey.
 pub(super) struct Note {
@@ -109,10 +110,11 @@ pub(super) fn offer(slot: Slot, hotkey: Hotkey, tip: Option<String>) {
     let note = match s.user_of(hotkey, slot) {
         Some(other) => {
             let who = match other {
-                Slot::Lang(i) => s.binds.get(i).and_then(|b| langs::name(&b.lang)).unwrap_or("Another language"),
-                Slot::Undo => "The undo key",
+                Slot::Lang(i) => tr(s.binds.get(i).and_then(|b| langs::name(&b.lang)).unwrap_or("?")),
+                Slot::Undo => tr("The undo key"),
             };
-            Some(Note { slot, text: format!("{who} uses {} already.", hotkey.name()), bad: true, swap: Some(hotkey) })
+            let text = fill("{who} uses {key} already.", &[("who", who), ("key", &hotkey.name())]);
+            Some(Note { slot, text, bad: true, swap: Some(hotkey) })
         }
         None => {
             change(|s| s.give(slot, hotkey));

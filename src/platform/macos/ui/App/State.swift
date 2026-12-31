@@ -148,6 +148,8 @@ struct AppState: Decodable, Equatable {
     let words: String
     let mic: String
     let autostart: Bool
+    // The language of the windows as chosen: empty for the system's.
+    let uiChosen: String
     let greet: Bool
     let lastText: String
     let unused: Int
