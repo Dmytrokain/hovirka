@@ -1,0 +1,112 @@
+use crate::settings::Settings;
+use crate::slang::{self, Chosen, Set};
+use crate::text::{Typed, finish};
+use crate::words::fix;
+
+fn set(id: &str) -> &'static Set {
+    Set::named(id).unwrap()
+}
+
+/// These choices for the Ukrainian IT set.
+fn with(f: impl FnOnce(&mut Chosen, &Set)) -> Settings {
+    let mut slang = Chosen::NONE;
+    f(&mut slang, set("uk-it"));
+    Settings { slang, words: Vec::new(), snippets: Vec::new(), rules: Vec::new(), cloud: false, commands: false, fillers: false, ..crate::settings::get() }
+}
+
+fn typed(s: &Settings, lang: &str, text: &str) -> String {
+    match finish(text, lang, None, s) {
+        Typed::Text(t) => t,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Nothing changes until the user switches a set on, and it only works in its own language.
+#[test]
+fn a_set_works_when_it_is_on_and_in_its_language() {
+    let off = with(|_, _| ());
+    assert!(slang::entries(&off, "uk").is_empty() && slang::hints(&off, "uk").is_empty());
+    let on = with(|c, it| c.switch(it, true));
+    assert_eq!(typed(&on, "uk", "Глянь пул реквест."), "Глянь пул-реквест.");
+    assert!(slang::hints(&on, "uk").contains(&"пул-реквест"));
+    assert!(slang::entries(&on, "en").is_empty() && slang::hints(&on, "en").is_empty());
+}
+
+#[test]
+fn borrowed_words_can_be_written_in_latin_letters() {
+    let s = with(|c, it| {
+        c.switch(it, true);
+        c.write_latin(it, true);
+    });
+    assert_eq!(typed(&s, "uk", "Пул-реквест готовий, глянь пул реквест."), "Pull request готовий, глянь pull request.");
+    let shown = |c: &Chosen| set("uk-it").example(c).into_iter().map(|p| p.0).collect::<String>();
+    assert!(shown(&s.slang).contains("pull request") && shown(&Chosen::NONE).contains("пул-реквест"));
+}
+
+#[test]
+fn a_word_can_be_left_out() {
+    let s = with(|c, it| {
+        c.switch(it, true);
+        c.leave_out(it, "пул-реквест", true);
+    });
+    assert_eq!(typed(&s, "uk", "Глянь пул реквест."), "Глянь пул реквест.");
+    assert!(!slang::hints(&s, "uk").contains(&"пул-реквест"));
+    let mut back = s.slang.clone();
+    assert_eq!(back.missing(set("uk-it")), 1);
+    back.all_back(set("uk-it"));
+    assert_eq!(back.missing(set("uk-it")), 0);
+}
+
+/// It works while the set is on, in the Ukrainian cases too.
+#[test]
+fn a_word_can_be_added_to_a_set() {
+    let it = set("uk-it");
+    let mut c = Chosen::NONE;
+    for refused in ["", " = ", "кубер =", "= Kubernetes", "Пул-реквест"] {
+        assert!(!c.add(it, refused), "{refused}");
+    }
+    assert!(c.add(it, " кубер =  Kubernetes ") && c.is_on(it));
+    assert!(!c.add(it, "Кубер = K8s"));
+    let s = with(|x, _| *x = c.clone());
+    assert_eq!(typed(&s, "uk", "Кубер лежить, немає кубера."), "Kubernetes лежить, немає Kubernetes.");
+    assert_eq!(slang::own_hints(&s, "uk"), ["кубер"]);
+    c.switch(it, false);
+    let s = with(|x, _| *x = c.clone());
+    assert_eq!(typed(&s, "uk", "Кубер лежить."), "Кубер лежить.");
+    assert_eq!(c.own(set("uk-gaming")).count(), 0);
+    c.remove(it, "кубер = Kubernetes");
+    assert_eq!(c.own(it).count(), 0);
+}
+
+/// "Your words" are for everything, so they win over a set, and what the user added to a set wins over what came with it.
+#[test]
+fn the_users_words_win() {
+    let s = with(|c, it| {
+        c.switch(it, true);
+        c.write_latin(it, true);
+        assert!(c.add(it, "пул-реквест = PR"));
+    });
+    assert_eq!(fix("пул-реквест", &slang::entries(&s, "uk")), "PR");
+    let s = Settings { words: vec!["пул-реквест = MR".into()], ..s };
+    assert_eq!(fix("пул-реквест", &slang::entries(&s, "uk")), "MR");
+}
+
+#[test]
+fn the_choice_survives_saving() {
+    let it = set("uk-it");
+    let mut c = Chosen::NONE;
+    c.switch(it, true);
+    c.switch(set("en-tech"), true);
+    c.write_latin(it, true);
+    c.leave_out(it, "мердж", true);
+    assert!(c.add(it, "а|б = c=d"));
+    let mut again = Chosen::NONE;
+    for line in c.save().lines() {
+        let (name, value) = line.split_once('=').unwrap();
+        assert!(again.read(name, value), "{line}");
+    }
+    // Adding switched it on last.
+    assert!(again.is_on(it) && again.in_latin(it) && again.left_out(it, "мердж") && again.own(it).eq(["а|б = c=d"]));
+    assert_eq!(again.save(), c.save());
+    assert!(!again.read("word", "x"));
+}

@@ -7,7 +7,7 @@ use super::hotkeys::{self, keep_chosen};
 use super::languages::{Status, status};
 use super::name::{HEARING, keep_heard};
 use super::service::{KEY, TEST};
-use super::{ADDED, give, js, look_tab, styles};
+use super::{ADDED, give, js, look_tab, slang, styles};
 use crate::cloud::{Service, Target};
 use crate::keys::Hotkey;
 use crate::langs::{self, Model};
@@ -117,9 +117,9 @@ fn state_of_new(s: &Settings) -> String {
             format!("{{\"lang\":{},\"langName\":{},\"heard\":{},\"problem\":{}}}", js(&b.lang), js(langs::name(&b.lang).unwrap_or("?")), js(heard), js(problem))
         })
         .collect();
-    let (styles, keys, look) = (styles::state(s, &to), hotkeys::state(), look_tab::state(&s.look));
+    let (styles, slang, keys, look) = (styles::state(s, &to), slang::state(s), hotkeys::state(), look_tab::state(&s.look));
     format!(
-        "{styles},{keys},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{},\"added\":{}",
+        "{styles},{slang},{keys},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{},\"added\":{}",
         s.service as usize,
         js(&s.server),
         js(&s.model),

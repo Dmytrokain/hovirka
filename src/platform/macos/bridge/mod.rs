@@ -6,6 +6,7 @@ mod languages;
 mod look_tab;
 mod name;
 mod service;
+mod slang;
 mod stage;
 mod state;
 mod styles;

@@ -16,6 +16,7 @@ mod rewritten;
 mod rules;
 mod secret;
 mod service;
+mod slang;
 mod snippets;
 mod styles;
 mod undo;

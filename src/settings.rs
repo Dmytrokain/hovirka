@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use crate::cloud::Service;
 use crate::keys::{Bind, Hotkey};
 use crate::look::Look;
+use crate::slang::Chosen;
 use crate::{langs, platform, words};
 
 /// What a settings file without a value for it means, and the start for new users.
@@ -30,6 +31,7 @@ const DEFAULT: Settings = Settings {
     heard: Vec::new(),
     seen: String::new(),
     styles: Vec::new(),
+    slang: Chosen::NONE,
     look: Look::FIRST,
 };
 
@@ -72,6 +74,8 @@ pub struct Settings {
     pub seen: String,
     /// The user's own ways of rewriting, as "for customers = Politely and short": see `text::ask`.
     pub styles: Vec<String>,
+    /// The ready sets of slang.
+    pub slang: Chosen,
     pub look: Look,
 }
 
@@ -219,6 +223,7 @@ fn format(s: &Settings) -> String {
         out += &format!("undo_key={}\n", k.name());
     }
     out += &s.look.save();
+    out += &s.slang.save();
     for (name, list) in [("word", &s.words), ("snippet", &s.snippets), ("rule", &s.rules), ("heard", &s.heard), ("style", &s.styles)] {
         for e in list {
             out += &format!("{name}={}\n", e.replace(['\n', '\r'], " "));
@@ -258,7 +263,7 @@ fn parse(text: &str) -> Settings {
             // Version 1.
             "key_en" => s.bind(value, "en"),
             "key_uk" => s.bind(value, "uk"),
-            _ => _ = s.look.read(name, value),
+            _ => _ = s.slang.read(name, value) || s.look.read(name, value),
         }
     }
     s

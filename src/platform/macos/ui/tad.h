@@ -47,6 +47,16 @@ void tad_set_styles(const char *text);
 char *tad_style_error(const char *name, const char *how);
 void tad_try_style(const char *name, const char *how);
 
+// The ready sets of slang, each by its id. What the user adds is a word, or "how it sounds = how to write it".
+char *tad_slang_set(const char *id);
+void tad_slang_switch(const char *id, bool on);
+void tad_slang_latin(const char *id, bool on);
+void tad_slang_leave_out(const char *id, const char *word, bool out);
+void tad_slang_all_back(const char *id);
+bool tad_slang_can_add(const char *id, const char *typed);
+void tad_slang_add(const char *id, const char *typed);
+void tad_slang_remove(const char *id, const char *entry);
+
 // The look. Names and values are those of the settings file.
 char *tad_looks(void);
 void tad_set_look(const char *name, const char *value);

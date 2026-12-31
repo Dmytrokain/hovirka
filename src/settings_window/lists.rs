@@ -1,4 +1,4 @@
-//! The Words tab: the user's words, snippets and rules for programs, each a list with an entry in a line.
+//! The Words tab: the user's words, the slang, snippets and rules for programs, each a list with an entry in a line.
 
 use eframe::egui::Ui;
 
@@ -19,11 +19,16 @@ const RULES_EXAMPLE: &str = if cfg!(windows) {
 
 impl Window {
     pub(super) fn words_tab(&mut self, ui: &mut Ui) {
+        if let Some(set) = self.slang.open {
+            return self.slang_set(ui, set);
+        }
         section(ui, "Your words");
         if list_box(ui, WORDS, &mut self.words, "GitHub\nгітхаб = GitHub") {
             self.s.words = words::lines(&self.words);
         }
         caption(ui, "Names and terms to listen for, one per line. Or how it sounds = how to write it.");
+
+        self.slang(ui);
 
         section(ui, "Snippets");
         if list_box(ui, "snippets", &mut self.snippets, SNIPPETS_EXAMPLE) {

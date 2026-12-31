@@ -20,6 +20,7 @@ mod platform;
 mod recog;
 mod settings;
 mod settings_window;
+mod slang;
 mod text;
 mod tour_window;
 mod undo;

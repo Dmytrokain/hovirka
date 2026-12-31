@@ -13,6 +13,7 @@ mod news;
 mod panel;
 mod preview;
 mod setup;
+mod slang;
 mod styles;
 mod tabs;
 mod widgets;
@@ -28,6 +29,7 @@ use choose::{Choosing, Note};
 use languages::Download;
 use panel::PANEL_WIDTH;
 use preview::Preview;
+use slang::SlangPage;
 use styles::Styles;
 use tabs::Tab;
 pub(crate) use widgets::*;
@@ -38,7 +40,7 @@ use crate::look::Windows;
 use crate::platform::{Access, NEWS_TITLE, Permission, SETTINGS_TITLE, TOUR_TITLE};
 use crate::settings::{self, NEWS, Settings, Slot, one_line as tidy};
 use crate::tour_window::Show;
-use crate::{api_key, audio, platform, words};
+use crate::{api_key, audio, learn, platform, words};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -138,7 +140,7 @@ fn start(mode: Mode, tab: Tab) -> Result<(), String> {
 const ICON: &[u8] = include_bytes!("../res/icon.png");
 const CHECK_EVERY: Duration = Duration::from_secs(1);
 /// The news with all their rows, where the screen is high enough.
-const NEWS_HEIGHT: f32 = 857.0;
+const NEWS_HEIGHT: f32 = 919.0;
 
 pub(crate) struct Window {
     pub(crate) mode: Mode,
@@ -195,6 +197,7 @@ pub(crate) struct Window {
     /// What there is to say about one of the keys.
     note: Option<(Slot, Note)>,
     styles: Styles,
+    slang: SlangPage,
     preview: Preview,
 }
 
@@ -244,6 +247,7 @@ impl Window {
             choosing: None,
             note: None,
             styles,
+            slang: SlangPage::default(),
             preview: Preview::default(),
         }
     }

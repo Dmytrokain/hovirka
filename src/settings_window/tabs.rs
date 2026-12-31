@@ -35,7 +35,7 @@ impl Window {
     pub(super) fn settings(&mut self, ui: &mut Ui) {
         self.tab_bar(ui);
         // Each scrolls by itself.
-        ScrollArea::vertical().id_salt(("tab", self.tab as u8)).auto_shrink(false).show(ui, |ui| {
+        ScrollArea::vertical().id_salt(("tab", self.tab as u8, self.slang.open.map(|s| s.id))).auto_shrink(false).show(ui, |ui| {
             Frame::new().inner_margin(Margin::symmetric(24, 6)).show(ui, |ui| {
                 if let Some(p) = &self.problem {
                     ui.add(egui::Label::new(RichText::new(p).color(colors(ui).bad)).wrap());
