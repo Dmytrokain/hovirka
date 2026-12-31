@@ -1,4 +1,4 @@
-// Settings: the languages.
+// Settings: the languages, the undo key, and the downloads to delete.
 
 import SwiftUI
 import TADCore
@@ -9,42 +9,62 @@ struct LanguagesTab: View {
 
     var body: some View {
         let s = core.state
-        Form {
-            if s?.permitted == false { PermissionsSection() }
-            Section {
-                ForEach(s?.binds ?? []) { b in LanguageRow(bind: b) }
-                Button(tr("Add Language…")) { adding = true }
-                    .disabled(s?.canAdd == false)
-            } header: {
-                Text(verbatim: tr("Languages and their keys"))
-            } footer: {
-                Text(verbatim: keyHint).font(.caption).foregroundStyle(.secondary)
+        let binds = s?.binds ?? []
+        Page {
+            if s?.permitted == false { PermissionsBlock() }
+            Block(title: tr("Languages and their keys"), note: keyHint) {
+                if binds.isEmpty {
+                    Text(verbatim: tr("No language yet. Add one to start.")).foregroundStyle(.secondary).cardRow()
+                    Line()
+                }
+                ForEach(binds) { b in
+                    LanguageRow(bind: b, quiet: true).cardRow()
+                    Line()
+                }
+                HStack {
+                    Button(tr("+  Add a language")) { adding = true }
+                        .buttonStyle(.link)
+                        .disabled(s?.canAdd == false)
+                    Spacer()
+                    Text(verbatim: tr("94 languages · 30 to 40 MB each")).font(.caption).foregroundStyle(.secondary)
+                }
+                .cardRow()
             }
-            Section {
-                undoRow(s?.undoName ?? "")
-            } header: {
-                Text(verbatim: tr("Undo key"))
-            } footer: {
-                Text(verbatim: tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.")).font(.caption).foregroundStyle(.secondary)
+            .found("Languages and their keys")
+            Block(title: tr("Undo key"), note: tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.")) {
+                UndoRow(name: s?.undoName ?? "")
+            }
+            .found("Undo key")
+            if (s?.unused ?? 0) > 0 {
+                Block(title: tr("Storage")) {
+                    SettingRow(title: "Languages you no longer use")
+                }
             }
         }
-        .formStyle(.grouped)
         .sheet(isPresented: $adding) { LanguagePicker().environmentObject(core).modifier(Themed()) }
         .onDisappear { core.stopRecording() }
     }
+}
 
-    func undoRow(_ name: String) -> some View {
+/// The key that takes back what was just dictated.
+struct UndoRow: View {
+    @EnvironmentObject var core: Core
+    let name: String
+    @State private var hover = false
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Text(verbatim: tr("Takes back what was just dictated"))
+                Text(verbatim: tr("Take back what was just dictated"))
                 Spacer()
-                if !name.isEmpty {
-                    Button(tr("None")) { core.then { tad_reset_key(-1) } }.buttonStyle(.link)
-                }
+                ResetLink(shown: hover || core.state?.recording == -1, changed: !name.isEmpty) { core.then { tad_reset_key(-1) } }
                 KeyButton(slot: -1, name: name.isEmpty ? tr("None") : name, label: tr("Undo key"))
             }
             KeyNote(slot: -1)
         }
+        .cardRow()
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
         .help(tr("Press it to delete what was just dictated, if you haven’t typed or clicked since. Option, Command or Control acts when let go by itself."))
     }
 }

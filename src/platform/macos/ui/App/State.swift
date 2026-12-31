@@ -14,6 +14,8 @@ struct Permission: Decodable, Equatable, Identifiable {
 
 struct Bind: Decodable, Equatable, Identifiable {
     let index: Int32
+    // As the settings file has it, to tell the key by, and as it's shown.
+    let key: String
     let keyName: String
     // Not the key this place gets at first.
     let custom: Bool
@@ -26,9 +28,9 @@ struct Bind: Decodable, Equatable, Identifiable {
     var id: String { lang }
 
     /// The key as it's printed on a Mac keyboard. A combination, and most keys, are their names.
-    // not translated: the keys' names, as `bridge` gives them
+    // not translated: the keys' names in the settings file
     var glyph: String {
-        switch keyName {
+        switch key {
         case "Right Option", "Left Option": return "⌥"
         case "Right Command", "Left Command": return "⌘"
         case "Right Control", "Left Control": return "⌃"
@@ -36,7 +38,7 @@ struct Bind: Decodable, Equatable, Identifiable {
         default: return keyName
         }
     }
-    var side: String { glyph == keyName ? "" : keyName.hasPrefix("Right ") ? "right" : "left" }
+    var side: String { glyph == keyName ? "" : key.hasPrefix("Right ") ? "right" : "left" }
     /// As said in a sentence.
     var spoken: String { glyph == keyName ? keyName : "\(glyph) \(keyName)" }
 }
@@ -146,13 +148,18 @@ struct AppState: Decodable, Equatable {
     // Whether there is a key left for another language.
     let canAdd: Bool
     let live: Bool
-    let words: String
+    let words: [AppWord]
     let mic: String
     let autostart: Bool
     // The language of the windows as chosen: empty for the system's.
     let uiChosen: String
     let greet: Bool
-    let lastText: String
+    // Which of the four sets of sounds, the icon that moves, and the cards of how much was dictated.
+    let sounds: Int
+    let moving: Bool
+    let milestones: Bool
+    // The last texts typed, the newest first. In memory only.
+    let recent: [String]
     let unused: Int
     let handsFree: Bool
     let commands: Bool

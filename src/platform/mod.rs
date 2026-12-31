@@ -5,6 +5,7 @@
 //! - `quit_running`: closes the running app and waits for it.
 //! - `type_text`: types into the focused program; a line break is Shift+Enter, so that a chat doesn't send the
 //!   message. `backspace`: presses Backspace that many times there. Neither press reaches `controller` as the user's.
+//! - `open_apps`: the names of the programs with windows.
 //! - `active_app`: the focused program's name. `focus`: a number for its window. None if the system can't tell.
 //!   Windows also has `app_of`, the name of the program with a process id.
 //! - `is_down`: whether a hotkey is down, if the system can tell.
@@ -14,6 +15,8 @@
 //!   its code and whether it went down, and not to other programs or to dictation. Dropping it gives the keys back.
 //!   `recording_elsewhere`: whether another process is recording, so that no dictation should begin (Linux only:
 //!   elsewhere the keys don't reach the running app, and this is below).
+//! - `show_state`: the picture of the tray or menu bar icon for what is going on (`icon::State`). Any thread may call
+//!   it, often and again; it only passes the state on, and never waits.
 //! - `label`: the `label::Screen` that puts the label on screen. Called on the label's thread.
 //! - `message`: a message box. `show_settings_window`: brings the settings window to the front.
 //! - `autostart`, `set_autostart`: starting when the user signs in.

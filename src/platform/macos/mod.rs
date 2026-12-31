@@ -3,6 +3,7 @@
 //! Seeing the keys and typing need the Accessibility permission, which the user gives in System Settings,
 //! and hearing needs the microphone's. The settings window asks for both, and opens whenever one is missing.
 
+mod apps;
 mod bridge;
 mod front;
 mod keys;
@@ -11,12 +12,14 @@ mod permissions;
 mod places;
 mod typing;
 
+pub use apps::open_apps;
+pub use bridge::show_state;
 use std::process::Command;
 use std::time::Duration;
 
 use dispatch2::DispatchQueue;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSWorkspace};
 
 use super::{APP, Access, Need, Permission, Recorded, Recording, single};
 use crate::controller;
@@ -37,6 +40,11 @@ use permissions::trusted;
 /// Regular and bold, for the settings window.
 pub const UI_FONTS: (&str, &str) = ("/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/SFNS.ttf");
 
+/// Whether the user asked for less motion.
+pub fn still() -> bool {
+    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+}
+
 pub fn run(first_run: bool) -> Result<(), String> {
     if !single::start(|| on_main(|_| quit()))? {
         return Ok(());
@@ -45,7 +53,7 @@ pub fn run(first_run: bool) -> Result<(), String> {
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     label::start(mtm);
-    controller::start();
+    controller::start(first_run);
     let listening = listen();
     if !listening {
         // Start listening as soon as the permission is given in System Settings.

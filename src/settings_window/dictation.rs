@@ -1,86 +1,58 @@
-//! The Dictation tab: how dictating goes, the microphone, what the system must allow, and the downloads to delete.
+//! The Dictation section: how dictating goes, the microphone, and what the system must allow.
 
-use eframe::egui::{Align, ComboBox, Layout, RichText, Ui};
+use eframe::egui::{Align, Layout, RichText, Ui};
 
 use super::*;
-use crate::langs::Model;
-use crate::models;
 use crate::platform::{self, Access};
-use crate::tr::{fill, tr};
+use crate::tr::tr;
 
 impl Window {
     pub(super) fn dictation_tab(&mut self, ui: &mut Ui) {
-        section(ui, tr("Dictation"));
+        section(ui, tr("Microphone"));
         card(ui, |ui| {
-            option_row(ui, &mut self.s.hands_free, tr("Hands-free"), tr("Tap a language's key twice quickly, then speak without holding it. Press it once more to finish."));
+            self.mic_row(ui);
             line(ui);
-            option_row(ui, &mut self.s.commands, tr("Spoken commands"), tr("Say \"new line\" or \"new paragraph\" with a short pause around it, or only \"undo that\". Ukrainian, English, Russian, Polish, German, Spanish and French."));
-            line(ui);
-            option_row(ui, &mut self.s.fillers, tr("Leave out \"um\""), tr("Sounds of hesitation aren't typed: \"Um, yes\" becomes \"Yes\"."));
+            self.mic_check(ui);
         });
 
-        section(ui, tr("Options"));
+        section(ui, tr("How to dictate"));
         card(ui, |ui| {
-            self.microphone(ui);
+            self.setting_row(ui, "Hands-free");
+            note_below(ui, tr("Tap the key twice and speak without holding it. Press it once more to finish."));
             line(ui);
-            switch_row(ui, &mut self.s.live, tr("Show live words while speaking"));
+            self.setting_row(ui, "Spoken commands");
+            note_below(ui, tr("“New line”, “new paragraph”, “undo that”."));
             line(ui);
-            let mut on = self.autostart;
-            if switch_row(ui, &mut on, tr("Start when you sign in")) && self.real {
-                match platform::set_autostart(on) {
-                    Ok(()) => self.autostart = on,
-                    Err(e) => self.problem = Some(fill("Can't change the startup setting: {error}", &[("error", &e.to_string())])),
+            self.setting_row(ui, "Leave out \"um\"");
+            note_below(ui, tr("“Um, yes” becomes “Yes”."));
+            line(ui);
+            self.setting_row(ui, "Show live words while speaking");
+        });
+
+        section(ui, tr("Startup"));
+        card(ui, |ui| self.setting_row(ui, "Start when you sign in"));
+
+        section(ui, tr("Presence"));
+        card(ui, |ui| {
+            let rows = [
+                ("Say hello when it starts", "A short card as the app starts, to show that it’s on."),
+                ("Moving icon", "The icon by the clock moves while it listens and works."),
+                ("Sounds of dictation", "Short and quiet: as you start, when the text is typed, and if something is wrong."),
+                ("Milestones", "Now and then a card tells how much you have dictated."),
+            ];
+            for (i, (title, note)) in rows.into_iter().enumerate() {
+                if i > 0 {
+                    line(ui);
                 }
+                self.setting_row(ui, title);
+                note_below(ui, tr(note));
             }
-            line(ui);
-            switch_row(ui, &mut self.s.greet, tr("Show that it’s on when it starts"));
         });
 
         if !self.permissions.is_empty() {
             section(ui, tr("Permissions"));
             self.permission_rows(ui);
         }
-
-        let used: Vec<&Model> = self.wanted().into_iter().flatten().collect();
-        let unused = models::unused(&used);
-        if !unused.is_empty() {
-            section(ui, tr("Storage"));
-            card(ui, |ui| {
-                row(ui, |ui| {
-                    ui.label(tr("Languages you no longer use"));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let many = if unused.len() == 1 { "Delete {count} download" } else { "Delete {count} downloads" };
-                        if ui.button(fill(many, &[("count", &unused.len().to_string())])).clicked() && self.real {
-                            for m in unused {
-                                if let Err(e) = models::delete(m) {
-                                    self.problem = Some(fill("Can't delete a model: {error}", &[("error", &e.to_string())]));
-                                }
-                            }
-                        }
-                    });
-                });
-            });
-        }
-    }
-
-    fn microphone(&mut self, ui: &mut Ui) {
-        let default = tr("System default");
-        let name = match &self.s.mic {
-            None => default,
-            Some(id) => self.mics.iter().find(|m| m.0 == *id).map_or_else(|| tr("Chosen microphone (not connected)"), |m| &m.1),
-        };
-        row(ui, |ui| {
-            ui.label(tr("Microphone"));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ComboBox::from_id_salt("microphone").width(280.0).truncate().selected_text(name).show_ui(ui, |ui| {
-                    compact(ui);
-                    ui.selectable_value(&mut self.s.mic, None, default);
-                    for (id, name) in &self.mics {
-                        ui.selectable_value(&mut self.s.mic, Some(id.clone()), name);
-                    }
-                });
-            });
-        });
     }
 
     pub(super) fn permission_rows(&mut self, ui: &mut Ui) {

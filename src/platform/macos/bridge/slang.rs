@@ -36,11 +36,6 @@ pub(super) fn state(s: &Settings) -> String {
     format!("\"slang\":[{}]", sets.join(","))
 }
 
-/// The first of the user's languages that has sets.
-pub(super) fn first_lang(s: &Settings) -> Option<&str> {
-    s.binds.iter().map(|b| b.lang.as_str()).find(|l| SETS.iter().any(|set| set.lang == *l))
-}
-
 fn with(id: *const c_char, f: impl FnOnce(&mut Chosen, &Set)) {
     if let Some(set) = Set::named(&arg(id)) {
         change(|s| f(&mut s.slang, set));

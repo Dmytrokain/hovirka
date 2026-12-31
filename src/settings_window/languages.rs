@@ -168,13 +168,50 @@ impl Window {
                     self.key_button(ui, Slot::Undo);
                     self.reset_link(ui, Slot::Undo);
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        ui.add(egui::Label::new(tr("Takes back what was just dictated")).truncate());
+                        ui.add(egui::Label::new(tr("Take back what was just dictated")).truncate());
                     });
                 });
             });
             self.key_note(ui, Slot::Undo);
         });
         caption(ui, tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice."));
+        self.storage(ui);
+    }
+
+    /// The downloads that no language of the user's needs, to delete.
+    fn storage(&mut self, ui: &mut Ui) {
+        if self.unused().is_empty() {
+            return;
+        }
+        section(ui, tr("Storage"));
+        card(ui, |ui| {
+            row(ui, |ui| {
+                ui.label(tr("Languages you no longer use"));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| self.delete_button(ui));
+            });
+        });
+    }
+
+    fn unused(&self) -> Vec<&'static Model> {
+        let used: Vec<&Model> = self.wanted().into_iter().flatten().collect();
+        models::unused(&used)
+    }
+
+    /// Deletes them all. False if there are none.
+    pub(super) fn delete_button(&mut self, ui: &mut Ui) -> bool {
+        let unused = self.unused();
+        if unused.is_empty() {
+            return false;
+        }
+        let many = if unused.len() == 1 { "Delete {count} download" } else { "Delete {count} downloads" };
+        if ui.button(fill(many, &[("count", &unused.len().to_string())])).clicked() && self.real {
+            for m in unused {
+                if let Err(e) = models::delete(m) {
+                    self.problem = Some(fill("Can't delete a model: {error}", &[("error", &e.to_string())]));
+                }
+            }
+        }
+        true
     }
 
     pub(super) fn add_button(&mut self, ui: &mut Ui) {

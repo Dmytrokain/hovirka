@@ -35,13 +35,9 @@ struct RewritingSection: View {
     var body: some View {
         let s = core.state
         let service = s?.service ?? 0
-        Section {
-            Explained(note: tr("End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this Mac.")) {
-                Toggle(tr("Rewrite with AI"), isOn: Binding(
-                    get: { s?.cloud ?? false },
-                    set: { on in core.then { tad_set_cloud(on) } }
-                ))
-            }
+        Block(title: tr("Rewriting"), note: footer(s, service)) {
+            SettingRow(title: "Rewrite with AI", note: tr("End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this Mac."))
+            Line()
             HStack(spacing: 8) {
                 AppMark(size: 24)
                 let names = ["Claude", "GPT"] // not translated
@@ -50,20 +46,23 @@ struct RewritingSection: View {
                 Spacer()
                 ServicePicker()
             }
+            .cardRow()
+            Line()
             if service == 2 {
                 field(tr("Address"), prompt: "http://localhost:11434/v1", value: s?.server ?? "", draft: $address, save: setAddress)
                 field(tr("Model"), prompt: "llama3.2", value: s?.model ?? "", draft: $model, save: setModel)
                 if let e = s?.urlError, !e.isEmpty {
-                    Text(verbatim: sentence(e)).font(.caption).foregroundStyle(.red)
+                    Text(verbatim: sentence(e)).font(.caption).foregroundStyle(.red).cardRow()
                 }
+                Line()
             }
-            keyRow(s, service)
-            if service == 2 { testRow(s) }
-            nameRows(s)
-        } header: {
-            Text(verbatim: tr("Rewriting"))
-        } footer: {
-            Text(verbatim: footer(s, service)).font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) { keyRow(s, service) }.cardRow().found("API key")
+            if service == 2 {
+                Line()
+                testRow(s).cardRow()
+            }
+            Line()
+            VStack(alignment: .leading, spacing: 8) { nameRows(s) }.cardRow().found("Its name")
         }
         // A key typed for one service must not go to another.
         .onChange(of: service) { _ in (key, changing) = ("", false) }
@@ -82,6 +81,7 @@ struct RewritingSection: View {
             Spacer()
             SavedField(title: title, prompt: prompt, value: value, draft: draft, save: save).frame(width: 280)
         }
+        .cardRow()
     }
 
     @ViewBuilder func keyRow(_ s: AppState?, _ service: Int) -> some View {
@@ -232,11 +232,10 @@ struct AITab: View {
     @EnvironmentObject var core: Core
 
     var body: some View {
-        Form {
-            if core.state?.permitted == false { PermissionsSection() }
+        Page {
+            if core.state?.permitted == false { PermissionsBlock() }
             RewritingSection()
             StylesSections()
         }
-        .formStyle(.grouped)
     }
 }

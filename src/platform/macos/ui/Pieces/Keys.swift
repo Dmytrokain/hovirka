@@ -44,6 +44,25 @@ struct KeyButton: View {
     }
 }
 
+/// Back to the key it began with. Pale, and only while its row is pointed at or a key is being chosen for it; its
+/// place is kept, so that nothing jumps.
+struct ResetLink: View {
+    let shown: Bool
+    // Whether there is anything to reset.
+    let changed: Bool
+    let reset: () -> Void
+
+    var body: some View {
+        Button(tr("Reset"), action: reset)
+            .buttonStyle(.plain)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .opacity(changed && shown ? 1 : 0)
+            .disabled(!changed)
+            .accessibilityHidden(!changed)
+    }
+}
+
 /// Why a key can't be used, or what to know about it.
 struct KeyNote: View {
     @EnvironmentObject var core: Core
