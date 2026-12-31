@@ -25,7 +25,6 @@ pub fn recording_elsewhere() -> bool {
     age.is_some_and(|a| a < RECORD_FOR + LET_GO)
 }
 
-#[allow(dead_code)] // until the windows use it
 pub fn record(mut on_key: impl FnMut(u32, bool) + Send + 'static) -> Result<Recording, String> {
     let conn = grab().map_err(|e| format!("Could not listen to the keyboard: {e}"))?;
     _ = std::fs::create_dir_all(settings_dir());
@@ -60,7 +59,10 @@ fn grab() -> Any<RustConnection> {
 
 fn listen(conn: &RustConnection, over: &AtomicBool, on_key: &mut dyn FnMut(u32, bool)) -> Any<()> {
     let since = Instant::now();
-    while !over.load(Relaxed) && since.elapsed() < RECORD_FOR {
+    // Another window clicked meanwhile ends it: what is typed there isn't a choice.
+    let focus = || -> Any<u32> { Ok(conn.get_input_focus()?.reply()?.focus) };
+    let chosen_in = focus()?;
+    while !over.load(Relaxed) && since.elapsed() < RECORD_FOR && focus()? == chosen_in {
         match conn.poll_for_event()? {
             Some(Event::KeyPress(e)) => on_key(e.detail as u32, true),
             // Auto-repeat sends releases too, with the key still down.
