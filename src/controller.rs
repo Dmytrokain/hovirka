@@ -7,7 +7,7 @@
 use std::ops::Range;
 use std::process::Child;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -21,6 +21,8 @@ use crate::label::{self, Mood};
 use crate::text::{self, Typed};
 use crate::undo::Undo;
 use crate::{cloud, langs, platform, settings};
+#[cfg(not(target_os = "macos"))]
+use crate::settings_window;
 
 /// Nothing shows before this, so ordinary shortcuts don't make it flash.
 const SHOW_AFTER: Duration = Duration::from_millis(200);
@@ -31,6 +33,9 @@ const MAX_HOLD: Duration = Duration::from_secs(300);
 /// A recording with no key held may be forgotten, but has to end.
 const MAX_LOCKED: Duration = Duration::from_secs(600);
 const TICK: Duration = Duration::from_millis(250);
+/// This long without a key or a click, and a window may open by itself.
+#[cfg(not(target_os = "macos"))]
+const QUIET: Duration = Duration::from_secs(3);
 
 enum Msg {
     Key(Action, Instant),
@@ -51,6 +56,8 @@ static KEYS: Mutex<Keys> = Mutex::new(Keys::new(Vec::new()));
 static MESSAGES: OnceLock<Sender<Msg>> = OnceLock::new();
 static UNDO: Mutex<Undo> = Mutex::new(Undo::new());
 static LAST_TEXT: Mutex<String> = Mutex::new(String::new());
+/// Counts the user's keys and clicks, to see when they pause.
+static INPUTS: AtomicU64 = AtomicU64::new(0);
 /// Held while keystrokes are sent: typing and deleting at the same time would garble the text.
 static SENDING: Mutex<()> = Mutex::new(());
 
@@ -188,6 +195,7 @@ fn undo() {
 
 /// The user clicked somewhere, so the last text can't be taken back anymore. Must be quick.
 pub fn clicked() {
+    INPUTS.fetch_add(1, Relaxed);
     KEYS.lock().unwrap().clicked();
     UNDO.lock().unwrap().disturbed();
 }
@@ -211,6 +219,7 @@ pub fn paused() -> bool {
 
 /// A key went down or up. Returns whether to hide that from other programs. Must be quick.
 pub fn key_event(code: u32, down: bool) -> bool {
+    INPUTS.fetch_add(1, Relaxed);
     let mut keys = KEYS.lock().unwrap();
     if paused() && keys.held().is_none() {
         if down {
@@ -315,6 +324,44 @@ pub fn close_settings() {
     if let Some(mut w) = WINDOW.lock().unwrap().take() {
         _ = w.kill();
     }
+}
+
+/// Opens the tour or the news.
+#[cfg(not(target_os = "macos"))]
+pub fn open_help(arg: &str) {
+    if let Err(e) = settings_window::open(arg) {
+        platform::message(&e);
+    }
+}
+
+/// Shows what's new, once after an update. A new user has no news. Call it before any window is opened: they keep the
+/// settings as they found them.
+#[cfg(not(target_os = "macos"))]
+pub fn show_news(first_run: bool) {
+    let seen = || {
+        // If it can't be saved, the news only comes once more.
+        _ = settings::set(settings::Settings { seen: settings::NEWS.into(), ..settings::get() });
+    };
+    if first_run {
+        return seen();
+    }
+    if !settings::get().has_news(env!("CARGO_PKG_VERSION")) {
+        return;
+    }
+    std::thread::spawn(move || {
+        // Not while the user is typing or dictating: the window would take the keys from where they go.
+        loop {
+            let before = INPUTS.load(Relaxed);
+            std::thread::sleep(QUIET);
+            let keys = KEYS.lock().unwrap();
+            if INPUTS.load(Relaxed) == before && keys.held().is_none() && !keys.locked() {
+                break;
+            }
+        }
+        if settings_window::open("--news").is_ok() {
+            seen();
+        }
+    });
 }
 
 /// Picks up what the settings window changed, and models it downloaded.
