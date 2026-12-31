@@ -1,14 +1,13 @@
 //! Small signs that Hovirka is there: how it greets, the card after the first dictation, and how much was dictated. Only
 //! numbers are kept, in a file of their own that only the running app writes.
 
-use crate::langs;
 use crate::tr::{fill, tr};
+use crate::{langs, learn, words};
 
 /// How fast people type, in words a minute, to say how much typing was saved.
 const TYPING: u64 = 40;
 
 /// The date and the time where the user is.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Now {
     pub month: u32,
@@ -19,7 +18,6 @@ pub struct Now {
 }
 
 /// What is known of the user's dictations.
-#[allow(dead_code)]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Counts {
     pub words: u64,
@@ -30,7 +28,6 @@ pub struct Counts {
 }
 
 /// The start card's title, in English: show it through `tr`. `last` is when the app was started before.
-#[allow(dead_code)]
 pub fn greeting(now: &Now, last: Option<i64>) -> &'static str {
     if now.month == 1 && now.day <= 3 {
         "Happy New Year!"
@@ -43,8 +40,31 @@ pub fn greeting(now: &Now, last: Option<i64>) -> &'static str {
     }
 }
 
+/// The start card's note. `title` is what `greeting` gave, and `key` the first hotkey's name, empty without one.
+pub fn note(title: &str, key: &str) -> String {
+    if title == "Happy New Year!" {
+        tr("Hovirka is with you this year too").into()
+    } else if key.is_empty() {
+        String::new()
+    } else {
+        fill("Hold {key} to speak", &[("key", key)])
+    }
+}
+
+/// The word to say "remembered" about: of the entries added to the user's words, the first that corrects a word of the
+/// latest text, as "Correct a word" does. As it is written now.
+pub fn remembered(before: &[String], now: &[String], last: &str) -> Option<String> {
+    now.iter().filter(|e| !before.contains(e)).find_map(|entry| {
+        let (heard, written) = entry.split_once('=').unwrap_or((entry, entry));
+        let (heard, written) = (heard.trim(), written.trim());
+        // Whether it would change the text: whole words, whatever the case. Or it's another case of one of them.
+        let said = !heard.is_empty() && words::fix(last, &[format!("{heard}=\u{1}")]) != last;
+        let case = || last.split_whitespace().any(|w| learn::forms(&format!("{} = {written}", w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase())).contains(entry));
+        (!written.is_empty() && (said || case())).then(|| written.to_string())
+    })
+}
+
 /// How many words a text has. Where a language has no spaces, two letters count as one.
-#[allow(dead_code)]
 pub fn words(text: &str, lang: &str) -> u64 {
     if langs::has_spaces(lang) {
         // A dash on its own isn't a word.
@@ -93,7 +113,6 @@ fn typing_time(words: u64) -> String {
     format!("{} {unit}", number(n))
 }
 
-#[allow(dead_code)]
 impl Counts {
     /// Counts a text that was typed, and returns the title and the note of a card, if this one deserves it: translated.
     pub fn typed(&mut self, words: u64, milestones: bool) -> Option<(String, String)> {
@@ -128,5 +147,29 @@ impl Counts {
             }
         }
         c
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_corrected_word_is_remembered() {
+        let said = "Залий це на гітхаб, будь ласка.".to_string();
+        let of = |added: &str| remembered(&["API".into()], &["API".into(), added.into()], &said);
+        assert_eq!(of("гітхаб = GitHub"), Some("GitHub".into()));
+        assert_eq!(of("гітхабу = GitHub"), Some("GitHub".into()));
+        // Added by hand, about something else.
+        assert_eq!(of("кубер = Kubernetes"), None);
+        assert_eq!(of("гіт = Git"), None);
+        assert_eq!(remembered(&[], &["Залий".into()], ""), None);
+    }
+
+    #[test]
+    fn the_new_year_has_its_own_note() {
+        assert_eq!(note("Happy New Year!", "F1"), tr("Hovirka is with you this year too"));
+        assert_eq!(note("Good morning", "F1"), fill("Hold {key} to speak", &[("key", "F1")]));
+        assert_eq!(note("Good morning", ""), "");
     }
 }
