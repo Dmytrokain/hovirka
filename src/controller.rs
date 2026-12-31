@@ -280,7 +280,7 @@ pub fn summary() -> Vec<String> {
 
 /// The settings or the setup window, and the panel by the tray icon: processes of their own.
 static WINDOW: Mutex<Option<Child>> = Mutex::new(None);
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
 static PANEL: Mutex<Option<Child>> = Mutex::new(None);
 
 /// Opens the settings window, or brings the open one to the front.
