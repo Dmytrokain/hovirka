@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "base": "next-1.1",
+  "base": "next-1.2",
   "tasks": [
     {
       "id": "keys",
