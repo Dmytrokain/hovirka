@@ -8,7 +8,6 @@ mod typing;
 pub mod update;
 mod win;
 
-#[allow(unused_imports)]
 pub use apps::open_apps;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;

@@ -7,7 +7,6 @@ fn seen(px: &[u8]) -> impl Iterator<Item = [f32; 3]> + '_ {
     px.chunks_exact(4).filter(|p| p[3] > 128).map(|p| [p[0], p[1], p[2]].map(f32::from))
 }
 
-#[ignore = "1.2"]
 #[test]
 fn states_can_be_told_apart() {
     for size in [16, 20, 32, 44] {
@@ -25,7 +24,6 @@ fn states_can_be_told_apart() {
     }
 }
 
-#[ignore = "1.2"]
 #[test]
 fn moves_only_while_something_happens() {
     for s in ALL {
@@ -35,7 +33,6 @@ fn moves_only_while_something_happens() {
     }
 }
 
-#[ignore = "1.2"]
 #[test]
 fn has_the_colors_of_the_label() {
     for ink in [WHITE, [0; 3]] {

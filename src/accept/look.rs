@@ -53,7 +53,6 @@ fn stands_where_it_was_put() {
 }
 
 /// In every theme, whatever color the user chose, both can be read and told from each other.
-#[ignore = "1.2"]
 #[test]
 fn ai_is_orange_and_problems_are_red() {
     for (theme, t) in THEMES.iter().enumerate() {

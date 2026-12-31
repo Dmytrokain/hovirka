@@ -4,7 +4,6 @@ fn after(judge: &mut Judge, seconds: f32, level: impl Fn(usize) -> f32) -> Heard
     (0..(seconds * 20.0) as usize).map(|i| judge.push(level(i), 0.05)).last().unwrap()
 }
 
-#[ignore = "1.2"]
 #[test]
 fn a_voice_is_heard_well() {
     let mut j = Judge::default();
@@ -15,7 +14,6 @@ fn a_voice_is_heard_well() {
     assert_eq!(after(&mut j, 2.0, |_| 0.02), Heard::Well);
 }
 
-#[ignore = "1.2"]
 #[test]
 fn silence_is_told_after_a_while() {
     let mut j = Judge::default();

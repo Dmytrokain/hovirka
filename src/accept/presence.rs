@@ -5,7 +5,6 @@ fn at(month: u32, day: u32, hour: u32) -> Now {
     Now { month, day, hour, days: 1000 }
 }
 
-#[ignore = "1.2"]
 #[test]
 fn greets_by_the_time() {
     tr::set(Ui::Ukrainian);
@@ -27,7 +26,6 @@ fn greets_by_the_time() {
     assert_eq!(say(at(5, 12, 14), Some(2000)), "Говірка з вами");
 }
 
-#[ignore = "1.2"]
 #[test]
 fn counts_words() {
     for (text, lang, n) in [
@@ -42,7 +40,6 @@ fn counts_words() {
     }
 }
 
-#[ignore = "1.2"]
 #[test]
 fn the_first_dictation_is_celebrated_once() {
     tr::set(Ui::Ukrainian);
@@ -56,7 +53,6 @@ fn the_first_dictation_is_celebrated_once() {
     assert!(Counts::default().typed(4, false).is_some());
 }
 
-#[ignore = "1.2"]
 #[test]
 fn milestones_are_rare() {
     tr::set(Ui::Ukrainian);
@@ -74,7 +70,6 @@ fn milestones_are_rare() {
     assert_eq!(told, [1, 10, 50, 100, 200, 300]);
 }
 
-#[ignore = "1.2"]
 #[test]
 fn the_counts_survive() {
     for c in [Counts::default(), Counts { words: 12_345, begun: true, last: Some(20_000) }] {

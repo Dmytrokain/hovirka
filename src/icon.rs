@@ -15,7 +15,6 @@ const EDGE: f32 = 3.0;
 
 type Point = [f32; 2];
 
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum State {
     Idle,

@@ -6,7 +6,6 @@ use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _};
 
 /// Their names as `active_app` gives them, each once, in alphabetical order, without this one. Empty if the system
 /// can't tell. May take a while: not for a window's frame.
-#[allow(dead_code)]
 pub fn open_apps() -> Vec<String> {
     let mut apps = classes().unwrap_or_default();
     apps.retain(|a| !a.trim().is_empty() && !a.to_lowercase().starts_with("hovirka")); // not translated

@@ -8,7 +8,6 @@ mod tray;
 mod typing;
 mod update;
 
-#[allow(unused_imports)]
 pub use apps::open_apps;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};

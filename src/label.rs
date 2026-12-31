@@ -165,7 +165,6 @@ pub fn hide() {
 }
 
 /// For when the system's animations are off: everything appears at once, and the spark doesn't move.
-#[allow(dead_code)]
 pub fn still(on: bool) {
     STILL.store(on, Ordering::Relaxed);
 }

@@ -15,10 +15,10 @@ pub struct Entry {
 }
 
 /// An entry with what the window needs to know of it.
-pub(super) struct Item {
-    pub(super) entry: Entry,
+pub struct Item {
+    pub entry: Entry,
     /// The heading it's under in its section, where that says more than the section's name.
-    pub(super) part: &'static str,
+    pub part: &'static str,
     /// The text in the section that stands for it, to be shown once found.
     pub(super) anchor: &'static str,
     /// Other words to find it by, in both languages and in small letters.
@@ -37,7 +37,7 @@ impl Item {
 }
 
 /// Every setting, in the order of the menu.
-pub(super) const ITEMS: &[Item] = &[
+pub const ITEMS: &[Item] = &[
     item("languages", "Languages and their keys", "", "languages language key hotkey add мови мова клавіша клавіші гаряча додати"),
     item("languages", "Undo key", "", "undo take back скасування скасувати прибрати клавіша"),
     item("languages", "Languages you no longer use", "Storage", "storage delete download disk model мови місце диску видалити завантажене моделі"),

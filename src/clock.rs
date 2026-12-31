@@ -13,7 +13,6 @@ fn days(year: i64, month: u32, day: u32) -> i64 {
 }
 
 #[cfg(windows)]
-#[allow(dead_code)]
 pub fn now() -> Now {
     let mut t = windows_sys::Win32::Foundation::SYSTEMTIME::default();
     // SAFETY: it only writes into the structure it is given.
@@ -23,7 +22,6 @@ pub fn now() -> Now {
 }
 
 #[cfg(unix)]
-#[allow(dead_code)]
 pub fn now() -> Now {
     use std::ffi::{c_char, c_int, c_long};
 

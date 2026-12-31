@@ -52,7 +52,6 @@ fn programs_are_added_and_removed() {
 }
 
 /// A word, with how it sounds or without, as an entry of the user's words and back.
-#[ignore = "1.2"]
 #[test]
 fn words_are_added_and_removed() {
     use crate::settings_window::lists::{add_word, word_parts};

@@ -7,7 +7,6 @@ use windows_sys::core::BOOL;
 
 /// Their names as `active_app` gives them, each once, in alphabetical order, without this one. Empty if the system
 /// can't tell. May take a while: not for a window's frame.
-#[allow(dead_code)]
 pub fn open_apps() -> Vec<String> {
     let mut pids: Vec<u32> = Vec::new();
     unsafe { EnumWindows(Some(of_window), &mut pids as *mut Vec<u32> as LPARAM) };

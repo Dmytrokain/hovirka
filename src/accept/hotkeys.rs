@@ -180,7 +180,6 @@ fn says_what_to_know_about_a_key() {
     }
 }
 
-#[ignore = "1.2"]
 #[test]
 fn keys_are_named_in_ukrainian() {
     use crate::tr::{self, Ui};
@@ -207,7 +206,6 @@ fn keys_are_named_in_ukrainian() {
 }
 
 /// The settings file is read by other versions, and in another language later.
-#[ignore = "1.2"]
 #[test]
 fn the_file_keeps_the_english_names() {
     use crate::tr::{self, Ui};

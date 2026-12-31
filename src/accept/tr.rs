@@ -131,14 +131,12 @@ fn the_windows_of_macos() {
     translated(&["src/platform/macos/ui", "src/platform/macos/bridge"]);
 }
 
-#[ignore = "1.2"]
 #[test]
 fn the_presence() {
     translated(&["src/presence.rs", "src/clock.rs", "src/recent.rs", "src/sounds.rs", "src/meter.rs"]);
 }
 
 /// All of them, also new files.
-#[ignore = "1.2"]
 #[test]
 fn the_new_windows() {
     translated(&["src/settings_window.rs", "src/settings_window"]);

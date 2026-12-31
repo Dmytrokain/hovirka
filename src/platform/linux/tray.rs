@@ -41,7 +41,6 @@ pub fn start() {
 }
 
 /// May be called from any thread, often and again: it only wakes the drawing thread.
-#[allow(dead_code)]
 pub fn show_state(state: State) {
     let mut now = STATE.lock().unwrap();
     if now.0 == state {

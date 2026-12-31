@@ -2,7 +2,6 @@ use crate::sounds::{Set, Sound, samples};
 
 const SOUNDS: [Sound; 3] = [Sound::Start, Sound::Done, Sound::Problem];
 
-#[ignore = "1.2"]
 #[test]
 fn are_short_quiet_and_end_softly() {
     for rate in [44_100, 48_000] {
@@ -20,7 +19,6 @@ fn are_short_quiet_and_end_softly() {
     }
 }
 
-#[ignore = "1.2"]
 #[test]
 fn can_be_told_apart() {
     let all: Vec<_> = Set::ALL[1..].iter().flat_map(|set| SOUNDS.map(|s| samples(*set, s, 48_000))).collect();
@@ -38,7 +36,6 @@ fn can_be_told_apart() {
     assert!(start.0 < start.1 && done.0 > done.1, "{start:?} {done:?}");
 }
 
-#[ignore = "1.2"]
 #[test]
 fn off_is_silent() {
     assert!(SOUNDS.iter().all(|s| samples(Set::Off, *s, 48_000).is_empty()));

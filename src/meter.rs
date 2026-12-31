@@ -8,7 +8,6 @@ use cpal::traits::DeviceTrait;
 use crate::audio;
 
 /// What there is to tell the user.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Heard {
     Waiting,
@@ -24,14 +23,12 @@ const ENOUGH: f32 = 0.3;
 const PATIENCE: f32 = 4.0;
 
 /// Decides from the loudness.
-#[allow(dead_code)]
 #[derive(Default)]
 pub struct Judge {
     voice: f32,
     quiet: f32,
 }
 
-#[allow(dead_code)]
 impl Judge {
     /// The loudness, 0 to 1 as in `audio::level`, during the last `dt` seconds.
     pub fn push(&mut self, level: f32, dt: f32) -> Heard {
@@ -52,14 +49,12 @@ impl Judge {
 }
 
 /// The microphone is open while this lives.
-#[allow(dead_code)]
 pub struct Meter {
     /// The root mean square of the latest sound.
     rms: Arc<AtomicU32>,
     _stream: cpal::Stream,
 }
 
-#[allow(dead_code)]
 impl Meter {
     /// Opens the microphone with this id, or the system's. May take a while: not for a window's frame.
     pub fn open(mic: Option<&str>) -> Result<Meter, String> {

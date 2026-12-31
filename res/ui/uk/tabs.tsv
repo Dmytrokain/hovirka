@@ -10,15 +10,11 @@ Reset	Скинути
 The undo key	Клавіша скасування
 {who} uses {key} already.	{key} уже зайнята: {who}.
 Swap them	Поміняти місцями
-Tap a language's key twice quickly, then speak without holding it. Press it once more to finish.	Двічі швидко торкніться клавіші мови й говоріть, не тримаючи її. Щоб закінчити, натисніть ще раз.
-Say "new line" or "new paragraph" with a short pause around it, or only "undo that". Ukrainian, English, Russian, Polish, German, Spanish and French.	Скажіть «новий рядок» чи «новий абзац» із короткими паузами до й після або лише «скасуй». Мови: українська, англійська, російська, польська, німецька, іспанська та французька.
 Leave out "um"	Прибирати «е-е»
-Sounds of hesitation aren't typed: "Um, yes" becomes "Yes".	Звуки вагання не друкуються: «Е-е, так» стає «Так».
 Options	Параметри
 Show live words while speaking	Показувати слова наживо під час мовлення
 Start when you sign in	Запускати під час входу в систему
 Can't change the startup setting: {error}	Не вдалося змінити автозапуск: {error}
-Show that it’s on when it starts	Під час запуску повідомляти, що працює
 Permissions	Дозволи
 Storage	Місце на диску
 Languages you no longer use	Мови, якими ви більше не користуєтеся
@@ -40,7 +36,6 @@ No language yet. Add one to start.	Ще немає жодної мови. Дод
 Remove this language	Видалити цю мову
 Languages and their keys	Мови та їхні клавіші
 Click a key, then press the one you want, or several together, such as Ctrl + Alt + Space. Esc cancels.	Клацніть клавішу, а тоді натисніть потрібну або кілька разом, наприклад Ctrl + Alt + Пробіл. Скасувати: Esc.
-Takes back what was just dictated	Прибирає щойно продиктоване
 Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.	Поки говорите, тримайте клавішу мови або всі клавіші її комбінації. Без рук: двічі торкніться.
 +  Add a language	+  Додати мову
 94 languages · 30 to 40 MB each	94 мови · по 30–40 МБ

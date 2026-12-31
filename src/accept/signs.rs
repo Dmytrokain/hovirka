@@ -4,7 +4,6 @@ fn far([x, y]: [f32; 2]) -> f32 {
     x.hypot(y)
 }
 
-#[ignore = "1.2"]
 #[test]
 fn a_line_glides_into_another() {
     let wave: Line = std::array::from_fn(|i| [i as f32 * 4.0 - 120.0, (i as f32 * 0.5).sin() * 8.0]);
@@ -21,7 +20,6 @@ fn a_line_glides_into_another() {
     }
 }
 
-#[ignore = "1.2"]
 #[test]
 fn the_spark_is_a_star() {
     for time in [0.0, 0.4, 1.7, 60.0] {
@@ -38,7 +36,6 @@ fn the_spark_is_a_star() {
 }
 
 /// Down to the right, then up further to the right.
-#[ignore = "1.2"]
 #[test]
 fn the_check_is_a_check() {
     let c = check();

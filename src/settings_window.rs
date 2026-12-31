@@ -214,7 +214,6 @@ pub(crate) struct Window {
     step: usize,
     try_text: String,
     /// The last texts, the newest first, from the running app; `last` is the newest.
-    #[allow(dead_code)]
     recent: Vec<String>,
     /// The panel: the last text, whether dictation is paused and whether there can be updates, from the running app.
     last: String,

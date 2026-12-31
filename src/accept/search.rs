@@ -5,7 +5,6 @@ fn titles(typed: &str) -> Vec<&'static str> {
     find(typed).iter().map(|e: &Entry| tr::tr(e.title)).collect()
 }
 
-#[ignore = "1.2"]
 #[test]
 fn finds_in_either_language() {
     tr::set(Ui::Ukrainian);
@@ -19,7 +18,6 @@ fn finds_in_either_language() {
     assert!(find("зззз").is_empty());
 }
 
-#[ignore = "1.2"]
 #[test]
 fn part_of_a_word_is_enough() {
     tr::set(Ui::Ukrainian);
@@ -32,7 +30,6 @@ fn part_of_a_word_is_enough() {
     assert!(found.iter().enumerate().all(|(i, e)| !found[i + 1..].contains(e)), "twice: {found:?}");
 }
 
-#[ignore = "1.2"]
 #[test]
 fn every_section_can_be_found() {
     for (lang, words) in [
@@ -46,7 +43,6 @@ fn every_section_can_be_found() {
     }
 }
 
-#[ignore = "1.2"]
 #[test]
 fn nothing_for_nothing() {
     for typed in ["", "   ", "\t"] {

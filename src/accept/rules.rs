@@ -45,7 +45,6 @@ fn names_a_program() {
 }
 
 /// Which programs are open depends on the computer, but the list is always fit to be shown.
-#[ignore = "1.2"]
 #[test]
 fn open_programs_can_be_listed() {
     let all = crate::platform::open_apps();

@@ -1,6 +1,5 @@
 use crate::recent::{MOST, Recent, pack, unpack};
 
-#[ignore = "1.2"]
 #[test]
 fn keeps_the_latest() {
     let mut r = Recent::new();
@@ -17,7 +16,6 @@ fn keeps_the_latest() {
     assert_eq!(empty.all(), ["only"]);
 }
 
-#[ignore = "1.2"]
 #[test]
 fn reach_the_panel() {
     for texts in [vec![], vec!["Рядок\nі ще один\t\"так\" \\n".to_string()], vec!["a".into(), "b\u{1f}\u{1e}|;".into(), "c".into()]] {
