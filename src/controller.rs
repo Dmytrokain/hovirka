@@ -14,7 +14,6 @@ use std::time::{Duration, Instant};
 use crate::audio::{self, Cmd};
 use crate::cloud::Target;
 use crate::keys::{self, Action, Keys};
-#[cfg(not(target_os = "macos"))]
 use crate::recog::{self, Job, Outcome};
 use crate::label::{self, Mood};
 use crate::text::{self, Typed};
