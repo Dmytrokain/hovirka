@@ -23,7 +23,6 @@ fn new(langs: &[&str]) -> Settings {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn each_is_explained_in_a_line() {
     for f in Feature::ALL {
         assert!(!f.name().is_empty() && f.name().chars().count() <= 22, "{f:?}");
@@ -35,7 +34,6 @@ fn each_is_explained_in_a_line() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn says_what_is_on() {
     let mut s = new(&["en", "uk"]);
     let state = |s: &Settings, f: Feature| f.state(s, None);
@@ -52,7 +50,6 @@ fn says_what_is_on() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn rewriting_needs_a_key() {
     let mut s = new(&["en"]);
     assert_eq!(Feature::Rewrite.state(&s, Some(false)), State::NeedsKey);
@@ -70,7 +67,6 @@ fn rewriting_needs_a_key() {
 
 /// One at a time, never about what the user has already, and never again once closed.
 #[test]
-#[ignore = "1.1"]
 fn tips_end() {
     let mut s = new(&["en", "uk"]);
     s.hands_free = true;

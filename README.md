@@ -123,7 +123,8 @@ On first start you choose your languages. Each one is downloaded once, 30 to 40 
 
 - **While you speak** the words show at the bottom of the screen. The newest line is the larger one, and its last word stays dim while it may still change. What the app will follow instead of typing, such as "new line", is in another color. The wave moves with your voice, so you can see the microphone hears you. What gets typed is a second, more accurate pass.
 - **Pressing another key** while holding cancels, so shortcuts and AltGr characters keep working.
-- **The menu bar or tray icon** has the languages, the last text, a switch to pause, and the settings, whose Help tab has a **tour** that plays every feature and lets you try it.
+- **The menu bar or tray icon** has the languages, the last text, a switch to pause, and the settings. Until you've found your way around, it also shows a tip now and then.
+- **To see what else it can do**, open the settings, under **Help**: a list of every feature, where a click takes you to its settings, and a short **tour** that plays the main ones and lets you try them.
 
 <table>
 <tr>
@@ -164,12 +165,12 @@ Open a set to see its words, leave some out, or add your own, which work while t
 
 ### Snippets and app rules
 
-In the same place, one per line:
+In the same place, each in a row of its own:
 
-| | You write | What it does |
+| | You add | What it does |
 |---|---|---|
-| **Snippets** | `my signature = Best regards,\nOlena` | Say the phrase, and the longer text is typed. `\n` starts a new line. |
-| **App rules** | `telegram = no-period, lowercase` | How to type in one program: `no-period` leaves out the last full stop, `lowercase` the first capital, and `no-breaks` puts spaces instead of line breaks. |
+| **Snippets** | "my signature" → "Best regards, Olena" | Say the phrase, and the longer text is typed. It can have several lines. |
+| **App rules** | `telegram`, and what to change there | How to type in one program: without the last full stop, without the first capital, or on one line. |
 
 A program goes by the name of its `.exe` on Windows, its app name on macOS, and its window class on Linux, such as `TelegramDesktop`.
 
@@ -205,7 +206,7 @@ In the settings, under **Look**, with a preview of every change:
 
 - **Theme**: Night, Ember, Forest, Paper or High contrast. It colors the words on screen, and the buttons in the app's windows.
 - **Words on screen**: the color, the size, one to three lines, a soft or a solid background, and one of six places. The wave, and the language and key beside it, can be left out.
-- **Windows**: light, dark or like the system.
+- **Windows**: light, dark or like the system, and their language: English, Ukrainian or like the system. The language you dictate in doesn't depend on it.
 
 **It keeps itself up to date.** Once a day the app asks GitHub whether there is a new version of it: macOS and Windows ask before installing it, and on Linux you get a message with the address. Updates are signed, so the app installs only ones made here. Newer speech models come only with a new version of the app, which then downloads them and checks their SHA-256; a short note on screen tells you when that happened.
 
@@ -278,6 +279,8 @@ Two small corrections are made to what tinyasr returns. It gets 0.3 s of silence
 | `src/api_key.rs` | The API keys, and which address each may go to |
 | `src/hear.rs` | Learning how the name you gave the app is heard |
 | `src/demo.rs`, `src/tour_window.rs` | What the tour plays, the same on every system; its window on Windows and Linux |
+| `src/features.rs` | The list of what the app can do, and the tips |
+| `src/tr.rs`, `res/ui/` | The language of the windows and messages, and the Ukrainian texts |
 | `src/accept/` | Tests that say what version 1.1 must do |
 | `src/settings.rs` | The settings file |
 | `src/settings_window.rs`, `src/settings_window/` | The windows on Windows and Linux, a file for each tab |

@@ -15,7 +15,6 @@ fn watch(s: &mut Stage, o: &Options, from: u64, to: u64) -> Vec<View> {
 
 /// Every set plays its own sentence, and what is slang in it is marked in the typed text.
 #[test]
-#[ignore = "1.1"]
 fn slang_is_marked_where_it_is_typed() {
     for (i, set) in SETS.iter().enumerate() {
         let mut s = Stage::new(&[Demo::Hold], false, Duration::ZERO);
@@ -37,7 +36,6 @@ fn slang_is_marked_where_it_is_typed() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn slang_is_written_as_the_user_has_it() {
     let mut o = options();
     o.slang.write_latin(&SETS[0], true);
@@ -49,7 +47,6 @@ fn slang_is_written_as_the_user_has_it() {
 
 /// The first step shows both ways of speaking, and rests where the user can hold the key.
 #[test]
-#[ignore = "1.1"]
 fn holding_and_hands_free_share_a_step() {
     let mut s = Stage::new(&[Demo::Hold, Demo::Free], false, Duration::ZERO);
     let all = watch(&mut s, &options(), 0, 60_000);
@@ -59,7 +56,6 @@ fn holding_and_hands_free_share_a_step() {
 
 /// In Ukrainian the stage speaks Ukrainian, and shows commands that work in it.
 #[test]
-#[ignore = "1.1"]
 fn the_stage_speaks_the_language_of_the_windows() {
     tr::set(Ui::Ukrainian);
     let latin = |v: &View| v.typed.chars().any(|c| c.is_ascii_alphabetic());

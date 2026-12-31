@@ -18,7 +18,7 @@ Hold {key}	Утримуйте {key}
 right	права
 left	ліва
 {label}: {name}. Click to change	{label}: {name}. Клацніть, щоб змінити
-Click a key, then press the one you want, or several together, such as Control + Option + Space. Esc cancels.	Клацніть клавішу, а тоді натисніть потрібну або кілька разом, наприклад Control + Option + Space. Esc — скасувати.
+Click a key, then press the one you want, or several together, such as Control + Option + Space. Esc cancels.	Клацніть клавішу, а тоді натисніть потрібну або кілька разом, наприклад Control + Option + Space. Скасувати: Esc.
 Try Again	Спробувати ще
 Add a Language	Додати мову
 Each language is downloaded once, 30 to 40 MB.	Кожна мова завантажується один раз, 30–40 МБ.

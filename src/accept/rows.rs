@@ -2,7 +2,6 @@ use crate::text::{rules, snippets};
 use crate::words::lines;
 
 #[test]
-#[ignore = "1.1"]
 fn a_snippet_is_shown_and_kept_as_typed() {
     let shown = snippets::pair(r"my signature = Best regards,\nOlena = me").unwrap();
     assert_eq!(shown, ("my signature".into(), "Best regards,\nOlena = me".into()));
@@ -18,14 +17,12 @@ fn a_snippet_is_shown_and_kept_as_typed() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn programs_are_shown_once_with_their_rules() {
     let all = lines("Telegram = no-period, lowercase\ntelegram.exe = no-breaks\nslack = No-Breaks, future\nword =\nnonsense\n= lowercase");
     assert_eq!(rules::list(&all), [("Telegram".into(), [true, true, true]), ("slack".into(), [false, false, true]), ("word".into(), [false; 3])]);
 }
 
 #[test]
-#[ignore = "1.1"]
 fn a_rule_is_switched_for_one_program() {
     let mut all = lines("Telegram = no-period, future\ntelegram.exe = lowercase\nslack = no-breaks\n my own note");
     rules::switch(&mut all, "TELEGRAM", 1, false);
@@ -41,7 +38,6 @@ fn a_rule_is_switched_for_one_program() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn programs_are_added_and_removed() {
     let mut all = lines("Telegram = no-period\ntelegram.exe = lowercase");
     assert!(rules::add(&mut all, "  Slack  ") && !rules::add(&mut all, "slack.exe"));

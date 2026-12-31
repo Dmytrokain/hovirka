@@ -99,13 +99,11 @@ fn translated(at: &[&str]) {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn messages_and_menus() {
     translated(&["src/keys.rs", "src/controller.rs", "src/cloud.rs", "src/models.rs", "src/audio.rs", "src/hear.rs", "src/recog.rs", "src/api_key.rs", "src/main.rs", "src/look.rs", "src/slang.rs", "src/platform/windows", "src/platform/linux", "src/platform/macos/mod.rs", "src/platform/macos/permissions.rs", "src/platform/macos/places.rs", "src/platform/macos/secret.rs"]);
 }
 
 #[test]
-#[ignore = "1.1"]
 fn languages_have_names() {
     let known: HashMap<String, String> = tr::entries().collect();
     let missing: Vec<&str> = crate::langs::MODELS.iter().flat_map(|m| m.langs).map(|l| l.1).filter(|n| !known.contains_key(*n)).collect();
@@ -113,26 +111,22 @@ fn languages_have_names() {
 }
 
 #[test]
-#[ignore = "1.1"]
 fn the_stage_and_the_list() {
     translated(&["src/features.rs", "src/demo.rs"]);
 }
 
 #[test]
-#[ignore = "1.1"]
 fn the_tour_and_the_news() {
     translated(&["src/tour_window.rs", "src/settings_window.rs", "src/settings_window/news.rs", "src/settings_window/help.rs", "src/settings_window/panel.rs", "src/settings_window/lists.rs", "src/settings_window/guide.rs"]);
 }
 
 #[test]
-#[ignore = "1.1"]
 fn the_settings() {
     let all = ["ai", "choose", "dictation", "languages", "look_tab", "preview", "setup", "slang", "styles", "tabs", "widgets"].map(|f| format!("src/settings_window/{f}.rs"));
     translated(&all.each_ref().map(|f| f.as_str()));
 }
 
 #[test]
-#[ignore = "1.1"]
 fn the_windows_of_macos() {
     translated(&["src/platform/macos/ui", "src/platform/macos/bridge"]);
 }
