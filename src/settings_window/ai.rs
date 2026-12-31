@@ -6,7 +6,7 @@ use eframe::egui::{self, Align, Layout, RichText, Ui};
 
 use super::*;
 use crate::cloud::{self, Service, Target};
-use crate::text::ask;
+use crate::text::{ask, sentence};
 use crate::{api_key, hear, langs, models};
 
 // ---- The keys ----
@@ -77,12 +77,6 @@ fn server_problem(to: &Target) -> Option<String> {
     }
     let address = Target { model: "any".into(), ..to.clone() };
     address.url().err().or_else(|| to.url().err()).map(|e| sentence(&e))
-}
-
-/// With a capital, for an error shown by itself.
-fn sentence(text: &str) -> String {
-    let mut chars = text.chars();
-    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
 impl Window {

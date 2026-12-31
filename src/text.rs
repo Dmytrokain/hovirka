@@ -110,6 +110,12 @@ fn place_back(found: &[Range<usize>], without: &str, with: &str, lang: &str) -> 
     found.iter().filter_map(place).collect()
 }
 
+/// With a capital, for a message that is shown by itself. They are written to follow other words.
+pub fn sentence(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

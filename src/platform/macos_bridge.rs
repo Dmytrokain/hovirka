@@ -14,7 +14,7 @@ use crate::keys::{Bind, Hotkey, Pressed, Recorder, judge};
 use crate::langs::{self, Model};
 use crate::look::{self, Look, Rgb};
 use crate::settings::{self, NEWS, Settings, Slot};
-use crate::text::{self, Typed, ask};
+use crate::text::{ask, sentence};
 use crate::{api_key, audio, cloud, controller, hear, models, words};
 
 unsafe extern "C" {
@@ -363,9 +363,6 @@ pub extern "C" fn tad_reset_key(i: i32) {
 
 // ---- Trying a style ----
 
-/// What the styles are tried on.
-const SAMPLE: &str = "Can’t make it tomorrow, let’s do Friday.";
-
 struct Trial {
     /// The style that was tried, as the window sent it, and who was asked.
     name: String,
@@ -383,35 +380,22 @@ static ROUNDS: AtomicU64 = AtomicU64::new(0);
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_try_style(name: *const c_char, how: *const c_char) {
     let (name, how) = (arg(name), arg(how));
-    let mut s = settings::get();
+    let s = settings::get();
     let to = Target::of(&s);
-    let on = s.cloud;
-    // Only the sample and this style: nothing of the user's is added to what is sent.
-    (s.cloud, s.commands, s.fillers) = (true, false, false);
-    s.words.clear();
-    s.styles = vec![format!("{name} = {how}")];
-    let asked = match text::finish(&format!("{SAMPLE} Hovirka, {name}"), "en", None, &s) {
-        _ if !on => Err("Switch on Rewrite with AI first.".to_string()),
-        Typed::Ask { said, request, .. } => Ok((said, request)),
-        _ => Err("This name can’t be asked for. Choose another one.".to_string()),
-    };
+    let request = ask::in_style(&name, &how);
     let round = ROUNDS.fetch_add(1, Relaxed) + 1;
-    let result = asked.as_ref().err().map(|e| Err(e.clone()));
+    let result = (!s.cloud).then(|| Err("Switch on Rewrite with AI first.".to_string()));
     *TRIAL.lock().unwrap() = Some(Trial { name, how, to: to.clone(), result, round });
-    let Ok((said, request)) = asked else { return };
+    if !s.cloud {
+        return;
+    }
     std::thread::spawn(move || {
-        let r = controller::ask_cloud(&to, &said, &request).map_err(|e| sentence(&e));
+        let r = cloud::ask(&to, ask::EXAMPLE, &request).map_err(|e| sentence(&e));
         if let Some(t) = TRIAL.lock().unwrap().as_mut().filter(|t| t.round == round) {
             t.result = Some(r);
         }
         super::on_main(|_| unsafe { tad_ui_refresh() });
     });
-}
-
-/// The app's messages are written to follow other words.
-fn sentence(text: &str) -> String {
-    let mut c = text.chars();
-    c.next().map_or_else(String::new, |first| first.to_uppercase().chain(c).collect())
 }
 
 /// What is wrong with a style; empty if nothing is.
@@ -615,7 +599,7 @@ fn state_of_new(s: &Settings) -> String {
         };
         format!(
             "{{\"name\":{},\"how\":{},\"said\":{},\"busy\":{},\"answer\":{},\"error\":{}}}",
-            js(&t.name), js(&t.how), js(SAMPLE), t.result.is_none(), js(answer), js(error)
+            js(&t.name), js(&t.how), js(ask::EXAMPLE), t.result.is_none(), js(answer), js(error)
         )
     });
     let (recording, holding, note) = {
@@ -809,26 +793,12 @@ pub extern "C" fn tad_test(key: *const c_char) {
     });
 }
 
-/// A new name forgets how the old one was heard. Its own name always works, so it counts as none.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_name(name: *const c_char) {
-    let mut name = arg(name).split_whitespace().collect::<Vec<_>>().join(" ");
-    if name.to_lowercase() == "hovirka" {
-        name.clear();
-    }
-    let old = settings::get().name;
-    if name == old {
-        return;
-    }
-    // Other capitals are heard the same.
-    let renamed = name.to_lowercase() != old.to_lowercase();
-    if renamed {
-        HEARING.lock().unwrap().problem = None;
-    }
+    let name = arg(name);
     change(|s| {
-        s.name = name;
-        if renamed {
-            s.heard.clear();
+        if s.rename(&name) {
+            HEARING.lock().unwrap().problem = None;
         }
     });
 }

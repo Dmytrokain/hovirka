@@ -9,7 +9,7 @@ use crate::keys::{Bind, Hotkey};
 use crate::recog::{self, Job, Outcome};
 use crate::settings::Settings;
 use crate::text::{self, Typed};
-use crate::{cloud, controller, langs, models, platform, settings, settings_window};
+use crate::{cloud, langs, models, platform, settings, settings_window};
 
 pub fn run(args: &[String]) -> Result<(), String> {
     match args[0].as_str() {
@@ -64,7 +64,7 @@ fn rewrite(lang: &str, said: &str) -> Result<(), String> {
         Typed::Ask { said, request, original } => {
             let t0 = Instant::now();
             let to = cloud::Target::of(&s);
-            match controller::ask_cloud(&to, &said, &request) {
+            match cloud::ask(&to, &said, &request) {
                 Ok(a) => println!("[{:.2} s] {}", t0.elapsed().as_secs_f32(), text::last(&a, None, &s)),
                 Err(e) => {
                     println!("{original}");

@@ -36,7 +36,7 @@ use crate::cloud::Service;
 use crate::langs;
 use crate::look::Windows;
 use crate::platform::{Access, NEWS_TITLE, Permission, SETTINGS_TITLE, TOUR_TITLE};
-use crate::settings::{self, NEWS, Settings, Slot};
+use crate::settings::{self, NEWS, Settings, Slot, one_line as tidy};
 use crate::tour_window::Show;
 use crate::{api_key, audio, platform, words};
 
@@ -137,11 +137,6 @@ const ICON: &[u8] = include_bytes!("../res/icon.png");
 const CHECK_EVERY: Duration = Duration::from_secs(1);
 /// The news with all their rows, where the screen is high enough.
 const NEWS_HEIGHT: f32 = 857.0;
-
-/// As the settings file keeps it.
-fn tidy(typed: &str) -> String {
-    typed.split_whitespace().collect::<Vec<_>>().join(" ")
-}
 
 pub(crate) struct Window {
     pub(crate) mode: Mode,
@@ -292,20 +287,13 @@ impl Window {
         self.s = s;
     }
 
-    /// Takes the name the user is done typing. What was heard belongs to the old one.
+    /// Takes the name the user is done typing.
     pub(crate) fn rename(&mut self) {
-        let mut name = tidy(&self.name);
-        // Its own name always works.
-        if name.to_lowercase() == "hovirka" {
-            name.clear();
-        }
-        if name.to_lowercase() != self.s.name.to_lowercase() {
-            self.s.heard.clear();
+        if self.s.rename(&self.name) {
             self.listening = None;
             self.unheard = None;
         }
-        self.name.clone_from(&name);
-        self.s.name = name;
+        self.name.clone_from(&self.s.name);
     }
 
     /// The window is closing, maybe with a box still being typed in.

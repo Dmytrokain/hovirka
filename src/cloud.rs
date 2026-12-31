@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::platform;
+use crate::{api_key, platform};
 use crate::settings::Settings;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -363,6 +363,16 @@ pub fn config(to: &Target, key: Option<&str>, body: &str) -> Result<String, Stri
 pub fn test(to: &Target, key: Option<&str>) -> Result<(), String> {
     // The same way as a real call, so that what passes here works there.
     rewrite(to, key, "this are a short test", "fix the grammar").map(drop)
+}
+
+/// Calls the service with its key from the system. Only the user's own server may need none.
+pub fn ask(to: &Target, said: &str, request: &str) -> Result<String, String> {
+    let key = api_key::read(to);
+    // `rewrite` would refuse too, but without saying which key it means.
+    if key.as_deref().is_none_or(str::is_empty) && to.service != Service::Server {
+        return Err(format!("there is no {}, add one in the settings", to.service.key()));
+    }
+    rewrite(to, key.as_deref(), said, request)
 }
 
 /// Takes seconds, but never much longer than `cloud::TIMEOUT`, or `SERVER_TIMEOUT` for the user's own server.

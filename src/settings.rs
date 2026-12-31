@@ -95,6 +95,29 @@ impl Settings {
         }
     }
 
+    /// A hotkey by its name for a language, unless one of them is unknown or the key is taken.
+    fn bind(&mut self, key: &str, lang: &str) {
+        let (Some(key), Some(_)) = (Hotkey::named(key), langs::name(lang)) else { return };
+        if self.binds.iter().all(|b| b.key != key) {
+            self.binds.push(Bind { key, lang: lang.to_string() });
+        }
+    }
+
+    /// Takes the name the user gave the app. Its own always works, so that one counts as none. A new name forgets how the
+    /// old one was heard: then this is true. Other capitals are heard the same.
+    pub fn rename(&mut self, typed: &str) -> bool {
+        let mut name = one_line(typed);
+        if name.to_lowercase() == "hovirka" {
+            name.clear();
+        }
+        let renamed = name.to_lowercase() != self.name.to_lowercase();
+        if renamed {
+            self.heard.clear();
+        }
+        self.name = name;
+        renamed
+    }
+
     /// Who else uses this hotkey.
     pub fn user_of(&self, key: Hotkey, except: Slot) -> Option<Slot> {
         (0..self.binds.len()).map(Slot::Lang).chain([Slot::Undo]).find(|s| *s != except && self.hotkey(*s) == Some(key))
@@ -180,7 +203,7 @@ pub fn path() -> PathBuf {
 }
 
 /// So that nothing typed or pasted becomes another setting.
-fn one_line(s: &str) -> String {
+pub fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -208,88 +231,34 @@ fn format(s: &Settings) -> String {
 fn parse(text: &str) -> Settings {
     let mut s = DEFAULT;
     for (name, value) in text.lines().filter_map(|l| l.split_once('=')) {
-        let value = value.trim();
-        let bind = match name.trim() {
-            "microphone" => {
-                s.mic = (!value.is_empty()).then(|| value.to_string());
-                continue;
+        let (name, value) = (name.trim(), value.trim());
+        match name {
+            "microphone" => s.mic = (!value.is_empty()).then(|| value.to_string()),
+            "live_text" => s.live = value != "0",
+            "hands_free" => s.hands_free = value == "1",
+            "fillers" => s.fillers = value == "1",
+            "commands" => s.commands = value == "1",
+            "cloud" => s.cloud = value == "1",
+            "service" => s.service = Service::ALL.into_iter().find(|v| v.id() == value).unwrap_or(Service::Claude),
+            "server" => s.server = value.into(),
+            "model" => s.model = value.into(),
+            "name" => s.name = value.into(),
+            "seen" => s.seen = value.into(),
+            "undo_key" => s.undo_key = Hotkey::named(value),
+            "word" => s.words.extend(words::lines(value)),
+            "snippet" => s.snippets.extend(words::lines(value)),
+            "rule" => s.rules.extend(words::lines(value)),
+            "style" => s.styles.extend(words::lines(value)),
+            "heard" => s.heard.push(value.into()),
+            "hold" => {
+                if let Some((key, lang)) = value.split_once('|') {
+                    s.bind(key, lang);
+                }
             }
-            "live_text" => {
-                s.live = value != "0";
-                continue;
-            }
-            "word" => {
-                s.words.extend(words::lines(value));
-                continue;
-            }
-            "snippet" => {
-                s.snippets.extend(words::lines(value));
-                continue;
-            }
-            "rule" => {
-                s.rules.extend(words::lines(value));
-                continue;
-            }
-            "hands_free" => {
-                s.hands_free = value == "1";
-                continue;
-            }
-            "fillers" => {
-                s.fillers = value == "1";
-                continue;
-            }
-            "commands" => {
-                s.commands = value == "1";
-                continue;
-            }
-            "cloud" => {
-                s.cloud = value == "1";
-                continue;
-            }
-            "service" => {
-                s.service = Service::ALL.into_iter().find(|v| v.id() == value).unwrap_or(Service::Claude);
-                continue;
-            }
-            "server" => {
-                s.server = value.into();
-                continue;
-            }
-            "model" => {
-                s.model = value.into();
-                continue;
-            }
-            "name" => {
-                s.name = value.into();
-                continue;
-            }
-            "seen" => {
-                s.seen = value.into();
-                continue;
-            }
-            "heard" => {
-                s.heard.push(value.into());
-                continue;
-            }
-            "style" => {
-                s.styles.extend(words::lines(value));
-                continue;
-            }
-            name if s.look.read(name, value) => continue,
-            "undo_key" => {
-                s.undo_key = Hotkey::named(value);
-                continue;
-            }
-            "hold" => value.split_once('|'),
             // Version 1.
-            "key_en" => Some((value, "en")),
-            "key_uk" => Some((value, "uk")),
-            _ => None,
-        };
-        let Some((key, lang)) = bind else { continue };
-        if let (Some(key), Some(_)) = (Hotkey::named(key), langs::name(lang)) {
-            if s.binds.iter().all(|b| b.key != key) {
-                s.binds.push(Bind { key, lang: lang.to_string() });
-            }
+            "key_en" => s.bind(value, "en"),
+            "key_uk" => s.bind(value, "uk"),
+            _ => _ = s.look.read(name, value),
         }
     }
     s

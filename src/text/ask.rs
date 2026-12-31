@@ -2,6 +2,7 @@
 //!
 //! Sending a text nobody asked to send is worse than missing a request, so every doubt here means no request.
 
+use crate::settings::one_line;
 use std::ops::Range;
 
 use crate::settings::Settings;
@@ -226,8 +227,17 @@ fn only(words: &[(usize, usize, String)], name: &[(usize, usize, String)], pleas
         && (words.len() == name.len() || begins(&words[name.len()..], please) == Some(words.len() - name.len()))
 }
 
+/// What a style is tried on in the settings.
+pub const EXAMPLE: &str = "Can’t make it tomorrow, let’s do Friday.";
+
+/// The request to rewrite in this style alone, as asking for it aloud would make it.
+pub fn in_style(name: &str, how: &str) -> String {
+    let (name, how) = (one_line(name), one_line(how));
+    explain(&name, &[format!("{name} = {how}")])
+}
+
 /// The request, with what the user means by each style of theirs that it names.
-pub fn explain(request: &str, entries: &[String]) -> String {
+pub(super) fn explain(request: &str, entries: &[String]) -> String {
     let said = words(request);
     let styles = styles(entries);
     let named: Vec<(Range<usize>, &Style)> = styles

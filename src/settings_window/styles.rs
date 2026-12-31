@@ -5,13 +5,9 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use eframe::egui::{self, Align, Color32, FontId, Frame, Layout, Margin, RichText, ScrollArea, Sense, TextWrapMode, Ui, WidgetText, vec2};
 
 use super::*;
-use crate::cloud::{Service, Target};
-use crate::controller;
+use crate::cloud::{self, Service, Target};
 use crate::look::THEMES;
-use crate::text::ask;
-
-/// What a style is tried on.
-const EXAMPLE: &str = "Can’t make it tomorrow, let’s do Friday.";
+use crate::text::ask::{self, EXAMPLE};
 
 /// A style as it is in the boxes.
 #[derive(Default)]
@@ -108,11 +104,11 @@ impl Window {
     fn try_style(&mut self, name: String, how: String, ctx: &egui::Context) {
         let (tx, rx) = channel();
         let to = Target::of(&self.s);
-        let request = ask::explain(&tidy(&name), &[format!("{} = {}", tidy(&name), tidy(&how))]);
+        let request = ask::in_style(&name, &how);
         self.styles.tried = Some(Tried { of: (name, how), waiting: Some(rx), answer: None });
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            _ = tx.send(controller::ask_cloud(&to, EXAMPLE, &request));
+            _ = tx.send(cloud::ask(&to, EXAMPLE, &request));
             ctx.request_repaint();
         });
     }

@@ -18,7 +18,7 @@ use crate::recog::{self, Job, Outcome};
 use crate::label::{self, Mood};
 use crate::text::{self, Typed};
 use crate::undo::Undo;
-use crate::{api_key, cloud, langs, platform, settings};
+use crate::{cloud, langs, platform, settings};
 #[cfg(not(target_os = "macos"))]
 use crate::settings_window;
 
@@ -136,16 +136,6 @@ fn send_text(t: &str, original: Option<&str>, focus: Option<u64>) {
     }
 }
 
-/// Calls the service with its key from the system. Only the user's own server may need none.
-pub fn ask_cloud(to: &Target, said: &str, request: &str) -> Result<String, String> {
-    let key = api_key::read(to);
-    // `cloud` would refuse too, but without saying which key it means.
-    if key.as_deref().is_none_or(str::is_empty) && to.service != cloud::Service::Server {
-        return Err(format!("there is no {}, add one in the settings", to.service.key()));
-    }
-    cloud::rewrite(to, key.as_deref(), said, request)
-}
-
 /// Has the chosen service rewrite what was said, and types that, or what was said if it can't. Takes seconds, and no lock is held
 /// meanwhile: keys and undoing go on.
 fn rewrite(said: &str, request: &str, original: String, lang: &str) {
@@ -154,7 +144,7 @@ fn rewrite(said: &str, request: &str, original: String, lang: &str) {
     // Once, so that the label names the service that is called, even if the settings change meanwhile.
     let to = Target::of(&settings::get());
     send(Msg::Rewriting(to.service));
-    let answer = ask_cloud(&to, said, request);
+    let answer = cloud::ask(&to, said, request);
     let (text, original, mut why) = match answer {
         Ok(a) => (text::last(&a, app.as_deref(), &settings::get()), Some(original), None),
         Err(e) => (original, None, Some(format!("Not rewritten: {e}"))),
