@@ -12,29 +12,29 @@ impl Show {
         let c = colors(ui);
         centered(ui, &fill("New in Hovirka {version}", &[("version", NEWS)]), FontId::new(22.0, bold()), c.text, 500.0);
         ui.add_space(8.0);
-        centered(ui, tr("Rewriting, slang and hands-free dictation. Everything here is off until you want it."), FontId::proportional(14.0), c.quiet, 360.0);
+        centered(ui, tr("Settings are easier to find, and you can see that Hovirka hears you."), FontId::proportional(14.0), c.quiet, 360.0);
         ui.add_space(20.0);
         let (mut tab, mut all) = (None, false);
         card(ui, |ui| {
-            item(ui, tr("Rewrite with AI"), tr("With Claude, GPT or a server of your own."), |ui| {
-                if ui.button(tr("Set it up…")).clicked() {
-                    tab = Some("ai");
-                }
-            });
-            line(ui);
-            item(ui, tr("Slang"), tr("Ready words for IT, games, friends and more."), |ui| {
-                if ui.button(tr("Choose…")).clicked() {
-                    tab = Some("words");
-                }
-            });
-            line(ui);
-            item(ui, tr("Hands-free"), tr("Tap the key twice, then speak without holding it."), |ui| _ = switch(ui, &mut w.s.hands_free, tr("Hands-free")));
-            line(ui);
-            item(ui, tr("Spoken commands"), tr("Say “new line”, “new paragraph” or “undo that”."), |ui| {
-                self.commands_chosen |= switch(ui, &mut w.s.commands, tr("Spoken commands"));
-            });
-            line(ui);
-            item(ui, tr("And more"), tr("Undo key, snippets, app rules, themes."), |ui| all = ui.button(tr("See everything")).clicked());
+            let mut opens = |ui: &mut Ui, title: &str, note: &str, button: &str, to: &'static str| {
+                item(ui, title, note, |ui| {
+                    if ui.button(button).clicked() {
+                        tab = Some(to);
+                    }
+                });
+                line(ui);
+            };
+            opens(ui, tr("Search in the settings"), tr("Sections at the side, and any setting by a word."), tr("Open…"), "languages");
+            opens(ui, tr("Microphone check"), tr("Say something and see if you’re heard well."), tr("Test…"), "dictation:Check: say something");
+            opens(ui, tr("Sounds of dictation"), tr("Short and quiet. Three sets, or none at all."), tr("Choose…"), "dictation:Sounds of dictation");
+            // There is no panel on Linux, only a menu.
+            if cfg!(target_os = "linux") {
+                opens(ui, tr("Words as tiles"), tr("Add, find and remove them one by one."), tr("Open…"), "words");
+            } else {
+                item(ui, tr("The last three texts"), tr("In the panel by the icon: copy one, or fix a word."), |_| ());
+                line(ui);
+            }
+            item(ui, tr("And more"), tr("Moving icon, greetings, milestones, programs from a list."), |ui| all = ui.button(tr("See everything")).clicked());
         });
         if let Some(tab) = tab
             && w.real()

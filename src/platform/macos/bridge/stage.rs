@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use super::{arg, give, js, slang};
+use super::{arg, give, js};
 use crate::demo::{Demo, Options, Stage};
 use crate::settings;
 use crate::slang::SETS;
@@ -20,20 +20,14 @@ pub(super) const GROUPS: [&[Demo]; 8] = [
     &[Demo::Friendlier, Demo::Shorter, Demo::English],
     &[],
     &[Demo::Slang(4), Demo::Slang(5), Demo::Slang(6), Demo::Slang(7)],
-    &[Demo::Friendlier, Demo::Slang(0), Demo::Free, Demo::Line, Demo::Snippet],
+    &[Demo::Typed, Demo::Works, Demo::Bad],
 ];
-
-const NEWS_GROUP: i32 = 7;
-
-/// The news for who has no slang, and for who has English slang and no Ukrainian one before it.
-const NEWS_WITHOUT_SLANG: &[Demo] = &[Demo::Friendlier, Demo::Free, Demo::Line, Demo::Snippet];
-const NEWS_IN_ENGLISH: &[Demo] = &[Demo::Friendlier, Demo::Slang(4), Demo::Free, Demo::Line, Demo::Snippet];
 
 /// Where the sentences of the sets begin in `DEMOS`, in the order of `slang::SETS`.
 pub(super) const SLANG: usize = 11;
 
 /// In the order of `Demo`, whose place in it is what the window knows it by.
-pub(super) const DEMOS: [Demo; SLANG + SETS.len()] = [
+pub(super) const DEMOS: [Demo; SLANG + SETS.len() + 3] = [
     Demo::Hold,
     Demo::Free,
     Demo::Line,
@@ -53,6 +47,9 @@ pub(super) const DEMOS: [Demo; SLANG + SETS.len()] = [
     Demo::Slang(5),
     Demo::Slang(6),
     Demo::Slang(7),
+    Demo::Typed,
+    Demo::Works,
+    Demo::Bad,
 ];
 
 /// The tour's and the news'.
@@ -77,14 +74,7 @@ pub(super) fn on_stage<T>(window: i32, f: impl FnOnce(&mut Stage) -> T) -> Optio
 /// `still` is for users who want less motion. `fresh` for a window that opens, not a step within it.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_stage_open(window: i32, group: i32, still: bool, fresh: bool) {
-    let Some(mut demos) = GROUPS.get(group as usize).copied() else { return };
-    if group == NEWS_GROUP {
-        demos = match slang::first_lang(&settings::get()) {
-            None => NEWS_WITHOUT_SLANG,
-            Some("en") => NEWS_IN_ENGLISH,
-            Some(_) => demos,
-        };
-    }
+    let Some(demos) = GROUPS.get(group as usize).copied() else { return };
     if fresh {
         COMMANDS_CHOSEN.store(false, Relaxed);
         FILLERS_CHOSEN.store(false, Relaxed);
@@ -130,14 +120,22 @@ pub extern "C" fn tad_stage_view(window: i32, say: *const c_char, types: *const 
     typed.push((v.typed.get(at..), false));
     let typed: Vec<String> = typed.iter().filter_map(|&(t, slang)| t.filter(|t| !t.is_empty()).map(|t| format!("{{\"text\":{},\"slang\":{slang}}}", js(t)))).collect();
     let words: Vec<String> = v.words.iter().map(|w| format!("{{\"text\":{},\"look\":{}}}", js(&w.text), w.look as i32)).collect();
+    // Only the news have signs. Everywhere else the window draws the wave by itself.
+    let signs = GROUPS[7].contains(&v.demo);
+    let line: Vec<String> = if signs { v.line(now()).iter().flatten().map(|c| format!("{c:.2}")).collect() } else { Vec::new() };
+    let [r, g, b] = v.color();
     give(format!(
-        "{{\"demo\":{},\"typed\":[{}],\"words\":[{}],\"lang\":{},\"lit\":{},\"loud\":{:.2},\"hint\":{},\"moving\":{}}}",
+        "{{\"demo\":{},\"typed\":[{}],\"words\":[{}],\"lang\":{},\"lit\":{},\"loud\":{:.2},\"line\":[{}],\"color\":\"#{r:02x}{g:02x}{b:02x}\",\"spark\":{:.3},\"check\":{:.3},\"pull\":{:.3},\"hint\":{},\"moving\":{}}}",
         DEMOS.iter().position(|d| *d == v.demo).unwrap_or(0),
         typed.join(","),
         words.join(","),
         js(v.lang),
         v.lit,
         v.loud,
+        line.join(","),
+        v.spark,
+        v.check,
+        v.pull,
         js(v.hint),
         v.moving
     ))

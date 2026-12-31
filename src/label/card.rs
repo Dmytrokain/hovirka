@@ -42,8 +42,10 @@ pub(super) struct Card {
     top: bool,
     accent: Rgb,
     /// Everything that doesn't move.
-    still: Vec<u8>,
+    picture: Vec<u8>,
     time: f32,
+    /// Nothing is animated: it's there at once, as it would be after all has moved, and then gone.
+    pub(super) still: bool,
 }
 
 /// How far a point is outside a box with round corners; negative inside.
@@ -110,18 +112,19 @@ impl Card {
             }
             y += mask.h as f32 + gap;
         }
-        Card { size: [w, h], s, margin, closer: (super::GAP * place.scale).round() - (GAP * place.scale).round(), top, accent: rgb(look.accent()), still, time: 0.0 }
+        Card { size: [w, h], s, margin, closer: (super::GAP * place.scale).round() - (GAP * place.scale).round(), top, accent: rgb(look.accent()), picture: still, time: 0.0, still: false }
     }
 
     /// False once it's over.
     pub(super) fn step(&mut self, dt: f32) -> bool {
         self.time += dt;
-        self.time < GONE
+        self.time < if self.still { OUT } else { GONE }
     }
 
     pub(super) fn draw(&self) -> Frame {
-        let ([w, h], s, t) = (self.size, self.s, self.time);
-        let mut px = self.still.clone();
+        // Still, it shows the moment when everything has moved and nothing has begun to leave.
+        let ([w, h], s, t) = (self.size, self.s, if self.still { OUT } else { self.time });
+        let mut px = self.picture.clone();
         let size = LOGO * s;
         let logo = [self.margin + PAD * s, (h as f32 - size) / 2.0, size, size];
         let flash = part(t, FLASH);

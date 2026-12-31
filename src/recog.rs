@@ -5,7 +5,7 @@ use std::sync::mpsc::{Receiver, RecvError};
 
 use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Options, Session, Transcription, Word};
 
-use crate::text::ask;
+use crate::text::{ask, commands};
 use crate::tr::{fill, tr};
 use crate::{langs, models, settings, slang, words};
 
@@ -172,6 +172,10 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                     hints.extend(ask::names(&lang));
                     hints.extend(s.styles.iter().filter_map(|e| Some(e.split_once('=')?.0.trim())).filter(|n| !n.is_empty()));
                 }
+                if s.commands {
+                    // Said alone, a single word is easily misheard.
+                    hints.extend(commands::undo_words(&lang));
+                }
                 // Last, as there are many, and the model takes about 60.
                 hints.extend(slang::hints(&s, &lang));
                 match models.get(&lang).and_then(|m| Ok((m, Transcription::new(m, &lang, DEFAULT_BEAM)?))) {
@@ -203,6 +207,8 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
             Job::End => {
                 preview = None;
                 if let Some(mut t) = cur.take() {
+                    // A key let go right after a word leaves no silence, and the model writes nothing for a short phrase then.
+                    t.push(&[0.0; 8000]);
                     t.finish();
                     for ws in t.by_ref() {
                         add(&mut text, ws);

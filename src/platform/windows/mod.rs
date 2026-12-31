@@ -1,5 +1,6 @@
 //! Windows: a low-level keyboard hook, `SendInput`, and plain Win32 windows.
 
+mod apps;
 mod overlay;
 mod record;
 mod tray;
@@ -7,6 +8,7 @@ mod typing;
 pub mod update;
 mod win;
 
+pub use apps::open_apps;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
@@ -26,6 +28,7 @@ use super::{APP, NEWS_TITLE, SETTINGS_TITLE, TOUR_TITLE};
 use crate::controller;
 use crate::tr::{self, tr};
 use tray::Choice;
+pub use tray::{show_state, still};
 pub use typing::{backspace, mask_alt as hotkey_pressed, type_text};
 use win::w;
 pub use record::record;
@@ -38,6 +41,8 @@ const WM_SETTINGS: u32 = WM_APP + 5;
 const WM_SETUP: u32 = WM_APP + 6;
 const WM_PAUSE: u32 = WM_APP + 7;
 const WM_UPDATE: u32 = WM_APP + 8;
+/// The icon's state changed.
+const WM_STATE: u32 = WM_APP + 9;
 
 /// Regular and bold, for the settings window.
 pub const UI_FONTS: (&str, &str) = (r"C:\Windows\Fonts\segoeui.ttf", r"C:\Windows\Fonts\seguisb.ttf");
@@ -70,7 +75,7 @@ pub fn run(first_run: bool) -> Result<(), String> {
         }
         TASKBAR_CREATED.store(RegisterWindowMessageW(w("TaskbarCreated").as_ptr()), Relaxed); // not translated
 
-        controller::start();
+        controller::start(first_run);
         let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), inst, 0);
         if hook.is_null() {
             return Err(tr("Could not listen for the hotkeys.").into());
@@ -146,10 +151,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             WM_UPDATE => update::check(),
             WM_PAUSE => {
                 controller::set_paused(wp != 0);
-                tray::update(hwnd, wp != 0);
+                tray::pause(hwnd, wp != 0);
             }
             WM_TRAY if lp as u32 == WM_LBUTTONUP => controller::toggle_panel(),
-            WM_SETTINGCHANGE => tray::update(hwnd, controller::paused()),
+            // The taskbar's color, or whether animations are on.
+            WM_SETTINGCHANGE | WM_STATE => tray::refresh(hwnd),
+            WM_TIMER if wp == tray::TIMER => tray::refresh(hwnd),
             WM_TRAY if lp as u32 == WM_RBUTTONUP => {
                 let last = controller::last_text();
                 match tray::menu(hwnd, !last.is_empty(), update::available()) {

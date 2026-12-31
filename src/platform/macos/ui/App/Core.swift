@@ -13,6 +13,8 @@ final class Core: ObservableObject {
     lazy var looks: Looks? = take(tad_looks())
     // The tip the panel was opened with, so that the next one waits until it's opened again.
     @Published var tip: String?
+    // Counts the openings of the panel: what was done with the texts is forgotten with each.
+    @Published var opening = 0
     private var timer: Timer?
 
     func start() {

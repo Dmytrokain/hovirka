@@ -46,8 +46,8 @@ impl Window {
             }
         });
         if let Some(f) = clicked {
-            self.guide.elsewhere = f.tab().is_none();
-            match f.tab() {
+            self.guide.elsewhere = f.section().is_none();
+            match f.section() {
                 // Here already.
                 Some(tab) if self.mode == Mode::Settings => {
                     (self.tab, self.slang.open) = (Tab::named(tab), None);

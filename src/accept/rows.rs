@@ -50,3 +50,20 @@ fn programs_are_added_and_removed() {
     rules::remove(&mut all, "TELEGRAM");
     assert_eq!(rules::list(&all), [("Slack".to_string(), [false; 3])]);
 }
+
+/// A word, with how it sounds or without, as an entry of the user's words and back.
+#[test]
+fn words_are_added_and_removed() {
+    use crate::settings_window::lists::{add_word, word_parts};
+    let mut words = vec!["Олена".to_string()];
+    assert!(add_word(&mut words, " GitHub ", " гітхаб "));
+    assert!(add_word(&mut words, "Rust", ""));
+    assert_eq!(words, ["Олена", "гітхаб = GitHub", "Rust"]);
+    // Nothing twice, nothing empty, and nothing that would become another entry.
+    assert!(!add_word(&mut words, "Rust", " ") && !add_word(&mut words, "", "щось") && !add_word(&mut words, "  ", ""));
+    assert_eq!(words.len(), 3);
+    assert!(add_word(&mut words, "дві\nлінії", ""));
+    assert_eq!(words[3], "дві лінії");
+    assert_eq!(word_parts("гітхаб = GitHub"), ("GitHub".to_string(), Some("гітхаб".to_string())));
+    assert_eq!(word_parts("Олена"), ("Олена".to_string(), None));
+}

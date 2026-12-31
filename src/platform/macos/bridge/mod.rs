@@ -1,9 +1,12 @@
 //! What the native macOS windows (SwiftUI, in `ui`) ask of the app, and tell it. Plain C calls on the main thread.
 //! The state goes as JSON text, which Swift decodes; every other call is a small command.
 
+mod find;
 mod hotkeys;
 mod languages;
 mod look_tab;
+mod menubar;
+mod mic;
 mod name;
 mod service;
 mod slang;
@@ -15,13 +18,14 @@ mod words_tab;
 use std::ffi::{CStr, CString, c_char};
 use std::sync::atomic::Ordering::Relaxed;
 
+pub use menubar::show_state;
 use stage::{COMMANDS_CHOSEN, FILLERS_CHOSEN};
 
 use super::{Need, Recording};
 use crate::settings::{self, Settings};
 use crate::features::{self, Feature};
 use crate::tr::fill;
-use crate::{audio, controller, tr, words};
+use crate::{audio, controller, sounds, tr};
 
 unsafe extern "C" {
     pub fn tad_ui_start();
@@ -30,6 +34,8 @@ unsafe extern "C" {
     pub fn tad_ui_open_news();
     /// Reads the state again at once, not at the next half second.
     fn tad_ui_refresh();
+    /// Draws the menu bar icon for the new state.
+    fn tad_ui_icon();
 }
 
 /// A JSON string.
@@ -105,13 +111,6 @@ pub extern "C" fn tad_set_mic(id: *const c_char) {
     change(|s| s.mic = (!id.is_empty()).then_some(id));
 }
 
-/// The user's own words, one in each line.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_set_words(text: *const c_char) {
-    let text = arg(text);
-    change(|s| s.words = words::lines(&text));
-}
-
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_hands_free(on: bool) {
     change(|s| s.hands_free = on);
@@ -132,6 +131,27 @@ pub extern "C" fn tad_set_fillers(on: bool) {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_greet(on: bool) {
     change(|s| s.greet = on);
+}
+
+/// One of `sounds::Set::ALL`, which is played once, to hear what was chosen.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_sounds(set: i32) {
+    if let Some(&set) = usize::try_from(set).ok().and_then(|i| sounds::Set::ALL.get(i)) {
+        change(|s| s.sounds = set);
+        sounds::play(set, sounds::Sound::Start);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_moving(on: bool) {
+    change(|s| s.moving = on);
+    // The icon may be moving now.
+    unsafe { tad_ui_icon() };
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_milestones(on: bool) {
+    change(|s| s.milestones = on);
 }
 
 #[unsafe(no_mangle)]

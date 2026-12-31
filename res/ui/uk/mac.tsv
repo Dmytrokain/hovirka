@@ -2,7 +2,6 @@ Close this tip	Закрити пораду
 What’s new in {version}	Що нового в {version}
 Type this	Друкувати це
 Program	Програма
-Program, such as Telegram	Програма, наприклад Telegram
 Remove {what}	Видалити «{what}»
 It’s in the menu bar panel, under the last text.	Це на панелі в рядку меню, під останнім текстом.
 Phrase	Фраза
@@ -37,11 +36,7 @@ End what you dictate with “Hovirka, make it friendlier”, or shorter, or in E
 At least three letters, or it would be heard by chance.	Щонайменше три літери, щоб ім’я не почулося випадково.
 Say it again	Сказати ще раз
 This address is on your Mac, so the text stays there.	Ця адреса на вашому Mac, тож текст нікуди не надсилається.
-Tap a language’s key twice quickly, then speak without holding it. Press it once more to finish.	Двічі швидко торкніться клавіші мови й говоріть, не тримаючи її. Щоб закінчити, натисніть ще раз.
-Say “new line” or “new paragraph” with a short pause around it, or only “undo that”. Ukrainian, English, Russian, Polish, German, Spanish and French.	Скажіть «новий рядок» чи «новий абзац» із короткими паузами до й після або лише «скасуй». Мови: українська, англійська, російська, польська, німецька, іспанська та французька.
-Sounds of hesitation aren’t typed: “Um, yes” becomes “Yes”.	Звуки вагання не друкуються: «Е-е, так» стає «Так».
 System Default	Як у системі
-Open at login	Запускати під час входу в систему
 Changes are saved right away. Your voice never leaves this Mac.	Зміни зберігаються відразу. Ваш голос не залишає цей Mac.
 Add Language…	Додати мову…
 Press it to delete what was just dictated, if you haven’t typed or clicked since. Option, Command or Control acts when let go by itself.	Натисніть, щоб прибрати щойно продиктоване, якщо відтоді нічого не набирали й не клацали. Option, Command чи Control спрацьовує, коли її відпустити саму.
@@ -54,11 +49,10 @@ see	дякую
 Own colour	Власний колір
 Use {set}	Увімкнути набір «{set}»
 How to write borrowed words	Як писати запозичені слова
-Your Words	Ваші слова
-Names and terms to listen for, one per line. Or how it sounds = how to write it, like: гітхаб = GitHub	Імена й терміни, які треба розчути, по одному в рядку. Або так: як звучить = як писати, наприклад: гітхаб = GitHub
 Hide	Сховати
 Why does it need these?	Навіщо вони потрібні?
 Accessibility lets the app notice when you hold a dictation key, and type the words as if on the keyboard. It doesn’t read the screen. The microphone is open only while you hold a key, and what it hears is recognized on this Mac.	Доступність дозволяє програмі помічати, коли ви тримаєте клавішу диктування, і друкувати слова, як на клавіатурі. Екран вона не читає. Мікрофон увімкнено, лише поки ви тримаєте клавішу, а почуте розпізнається на цьому Mac.
 No language yet	Ще немає жодної мови
 It works. Hovirka stays in the menu bar.	Працює. Hovirka залишається в рядку меню.
 You can change keys and languages later in Settings.	Клавіші та мови можна змінити пізніше в налаштуваннях.
+macOS asks you to allow these once. Your voice never leaves this Mac.	macOS просить дозволити це один раз. Ваш голос не залишає цей Mac.

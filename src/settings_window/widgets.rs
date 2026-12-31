@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{self, Align, Color32, CornerRadius, FontData, FontFamily, FontId, Frame, Layout, Margin, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextStyle, Theme, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Align, Color32, CornerRadius, FontData, FontFamily, FontId, Frame, Layout, Margin, Response, RichText, Sense, Stroke, StrokeKind, TextStyle, Theme, Ui, Vec2, pos2, vec2};
 
 use crate::look::{self, Look};
 use crate::platform;
@@ -135,6 +135,78 @@ pub(crate) fn mark(ui: &mut Ui, size: f32) {
     let c = colors(ui);
     ui.painter().rect_filled(rect, size * 0.23, c.mark);
     glyph(ui.painter(), rect.shrink(size * 0.19), Color32::WHITE, size / 24.0 * 0.9);
+}
+
+/// A small picture drawn with lines, beside a name in the menu or in a box.
+#[derive(Clone, Copy)]
+pub(super) enum Icon {
+    Globe,
+    Microphone,
+    Letter,
+    Speech,
+    Lines,
+    Program,
+    Spark,
+    Half,
+    Question,
+    Find,
+}
+
+/// Drawn in a 16 by 16 square around `at`, as in the approved design.
+pub(super) fn icon(p: &egui::Painter, at: egui::Pos2, icon: Icon, color: Color32) {
+    let stroke = Stroke::new(1.3, color);
+    let point = |x: f32, y: f32| at + vec2(x - 8.0, y - 8.0);
+    let path = |points: &[(f32, f32)]| _ = p.add(egui::Shape::line(points.iter().map(|&(x, y)| point(x, y)).collect(), stroke));
+    // Part of an ellipse, by the angles in turns: 0 is to the right, a quarter is down.
+    let arc = |x: f32, y: f32, rx: f32, ry: f32, from: f32, to: f32| {
+        let turn = |i: u8| std::f32::consts::TAU * (from + (to - from) * i as f32 / 24.0);
+        _ = p.add(egui::Shape::line((0..=24).map(|i| point(x + rx * turn(i).cos(), y + ry * turn(i).sin())).collect(), stroke));
+    };
+    let ring = |x: f32, y: f32, r: f32| _ = p.circle_stroke(point(x, y), r, stroke);
+    match icon {
+        Icon::Globe => {
+            ring(8.0, 8.0, 6.0);
+            path(&[(2.0, 8.0), (14.0, 8.0)]);
+            arc(8.0, 8.0, 2.6, 6.0, 0.0, 1.0);
+        }
+        Icon::Microphone => {
+            _ = p.rect_stroke(egui::Rect::from_min_max(point(6.0, 1.8), point(10.0, 9.2)), 2.0, stroke, StrokeKind::Middle);
+            arc(8.0, 7.6, 4.4, 4.4, 0.0, 0.5);
+            path(&[(8.0, 12.0), (8.0, 14.2)]);
+        }
+        Icon::Letter => {
+            path(&[(2.5, 12.5), (6.0, 3.5), (9.5, 12.5)]);
+            path(&[(3.7, 9.6), (8.3, 9.6)]);
+            path(&[(12.4, 7.0), (12.4, 12.5)]);
+            path(&[(10.6, 9.2), (14.2, 9.2)]);
+        }
+        Icon::Speech => path(&[(2.5, 3.0), (13.5, 3.0), (13.5, 10.5), (8.0, 10.5), (5.0, 13.3), (5.0, 10.5), (2.5, 10.5), (2.5, 3.0)]),
+        Icon::Lines => {
+            path(&[(2.5, 4.0), (13.5, 4.0)]);
+            path(&[(2.5, 8.0), (9.5, 8.0)]);
+            path(&[(2.5, 12.0), (11.5, 12.0)]);
+        }
+        Icon::Program => {
+            _ = p.rect_stroke(egui::Rect::from_min_max(point(2.0, 2.8), point(14.0, 13.2)), 1.6, stroke, StrokeKind::Middle);
+            path(&[(2.0, 6.0), (14.0, 6.0)]);
+        }
+        Icon::Spark => path(&[(8.0, 2.0), (9.5, 6.5), (14.0, 8.0), (9.5, 9.5), (8.0, 14.0), (6.5, 9.5), (2.0, 8.0), (6.5, 6.5), (8.0, 2.0)]),
+        Icon::Half => {
+            let half = (0..=16).map(|i| std::f32::consts::PI * (i as f32 / 16.0 - 0.5)).map(|a| point(8.0 + 6.0 * a.cos(), 8.0 + 6.0 * a.sin())).collect();
+            _ = p.add(egui::Shape::convex_polygon(half, color, Stroke::NONE));
+            ring(8.0, 8.0, 6.0);
+        }
+        Icon::Question => {
+            ring(8.0, 8.0, 6.0);
+            arc(8.0, 6.4, 1.8, 1.8, -0.5, 0.17);
+            path(&[(8.9, 7.95), (8.0, 8.9), (8.0, 9.4)]);
+            path(&[(8.0, 11.0), (8.0, 11.5)]);
+        }
+        Icon::Find => {
+            ring(7.0, 7.0, 4.3);
+            path(&[(10.2, 10.2), (14.0, 14.0)]);
+        }
+    }
 }
 
 /// The icon's lines, drawn in a 24 by 24 grid scaled to `r`.
@@ -300,14 +372,15 @@ pub(crate) fn segments(ui: &mut Ui, names: &[&str], chosen: usize) -> Option<usi
     let c = colors(ui);
     let texts: Vec<_> = names.iter().map(|n| ui.painter().layout_no_wrap(n.to_string(), FontId::proportional(13.0), Color32::PLACEHOLDER)).collect();
     let width = texts.iter().map(|t| t.size().x + 26.0).sum::<f32>();
-    let (all, _) = ui.allocate_exact_size(vec2(width + 4.0, 32.0), Sense::hover());
+    // The parts are named after this row's own id: rows beside each other share the scope's.
+    let (all, row) = ui.allocate_exact_size(vec2(width + 4.0, 32.0), Sense::hover());
     ui.painter().rect(all, 6.0, c.control, Stroke::new(1.0, c.line), StrokeKind::Inside);
     let mut left = all.left() + 2.0;
     let mut clicked = None;
     for (i, text) in texts.into_iter().enumerate() {
         let part = egui::Rect::from_min_size(pos2(left, all.top() + 2.0), vec2(text.size().x + 26.0, 28.0));
         left = part.right();
-        let r = ui.interact(part, ui.scope_id().with(("segment", i)), Sense::click());
+        let r = ui.interact(part, row.id.with(("segment", i)), Sense::click());
         let on = i == chosen;
         if on || r.hovered() {
             ui.painter().rect_filled(part, 4.0, if on { accent(ui) } else { c.hover });
@@ -329,26 +402,9 @@ pub(crate) fn field<'a>(text: &'a mut String, hint: &'a str, width: f32) -> egui
     egui::TextEdit::singleline(text).desired_width(width).margin(Margin::symmetric(10, 7)).hint_text(hint)
 }
 
-/// A switch with a line or two on what it does.
-pub(crate) fn option_row(ui: &mut Ui, on: &mut bool, title: &str, note: &str) {
-    switch_row(ui, on, title);
-    note_below(ui, note);
-}
-
 /// The explanation under a row's title.
 pub(crate) fn note_below(ui: &mut Ui, note: &str) {
     let c = colors(ui).quiet;
     ui.add(egui::Label::new(RichText::new(note).size(12.5).color(c)).wrap());
     ui.add_space(10.0);
-}
-
-/// A box for a list with one entry in each line. True if it was changed.
-pub(super) fn list_box(ui: &mut Ui, id: &str, text: &mut String, hint: &str) -> bool {
-    card(ui, |ui| {
-        ui.add_space(6.0);
-        let edit = egui::TextEdit::multiline(text).id(egui::Id::unique(id)).desired_rows(3).desired_width(f32::INFINITY).hint_text(hint);
-        let changed = ScrollArea::vertical().id_salt(id).max_height(120.0).show(ui, |ui| ui.add(edit)).inner.changed();
-        ui.add_space(6.0);
-        changed
-    })
 }

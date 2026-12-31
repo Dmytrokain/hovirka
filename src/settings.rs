@@ -9,6 +9,7 @@ use crate::cloud::Service;
 use crate::keys::{Bind, Hotkey};
 use crate::look::Look;
 use crate::slang::Chosen;
+use crate::sounds;
 use crate::tr::{self, Ui};
 use crate::{langs, platform, words};
 
@@ -21,6 +22,9 @@ const DEFAULT: Settings = Settings {
     hands_free: false,
     undo_key: None,
     greet: true,
+    sounds: sounds::Set::Drops,
+    moving: true,
+    milestones: true,
     fillers: false,
     commands: false,
     snippets: Vec::new(),
@@ -40,7 +44,7 @@ const DEFAULT: Settings = Settings {
 };
 
 /// The latest version with something to show in "What's new".
-pub const NEWS: &str = "1.1";
+pub const NEWS: &str = "1.2";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -57,6 +61,12 @@ pub struct Settings {
     pub undo_key: Option<Hotkey>,
     /// Show for a moment, as the app starts, that it's on.
     pub greet: bool,
+    /// What is heard as dictation begins and ends.
+    pub sounds: sounds::Set,
+    /// Whether the icon in the tray moves.
+    pub moving: bool,
+    /// Tell now and then how much was dictated.
+    pub milestones: bool,
     /// Leave out sounds of hesitation.
     pub fillers: bool,
     /// Follow spoken commands such as "new line".
@@ -233,7 +243,7 @@ fn format(s: &Settings) -> String {
     out += &format!("microphone={}\nlive_text={}\n", one_line(s.mic.as_deref().unwrap_or("")), s.live as u8);
     out += &format!("hands_free={}\nfillers={}\ncommands={}\ncloud={}\n", s.hands_free as u8, s.fillers as u8, s.commands as u8, s.cloud as u8);
     out += &format!("service={}\nserver={}\nmodel={}\nname={}\nseen={}\n", s.service.id(), one_line(&s.server), one_line(&s.model), one_line(&s.name), s.seen);
-    out += &format!("greet={}\n", s.greet as u8);
+    out += &format!("greet={}\nsounds={}\nmoving_icon={}\nmilestones={}\n", s.greet as u8, s.sounds.id(), s.moving as u8, s.milestones as u8);
     if let Some(k) = s.undo_key {
         out += &format!("undo_key={}\n", k.name());
     }
@@ -260,6 +270,9 @@ fn parse(text: &str) -> Settings {
             "live_text" => s.live = value != "0",
             "hands_free" => s.hands_free = value == "1",
             "greet" => s.greet = value != "0",
+            "sounds" => s.sounds = sounds::Set::ALL.into_iter().find(|v| v.id() == value).unwrap_or(s.sounds),
+            "moving_icon" => s.moving = value != "0",
+            "milestones" => s.milestones = value != "0",
             "fillers" => s.fillers = value == "1",
             "commands" => s.commands = value == "1",
             "cloud" => s.cloud = value == "1",
@@ -305,6 +318,7 @@ mod tests {
             Settings { mic: Some("wasapi:{0.0.1}.{a=b}".into()), live: false, greet: false, words: vec!["GitHub".into(), "a = b=c".into()], ..DEFAULT },
             Settings { hands_free: true, undo_key: Hotkey::named("Space").map(|k| Hotkey { with: 3, ..k }), fillers: true, commands: true, snippets: vec![r"sig = A,\nB".into()], rules: vec!["telegram = no-period".into()], cloud: true, ..DEFAULT },
             Settings { service: Service::Server, server: "http://localhost:11434/v1".into(), model: "llama3.2".into(), name: "Джарвіс".into(), heard: vec!["en=Jarvis".into()], seen: "1.1".into(), ..DEFAULT },
+            Settings { sounds: sounds::Set::Off, moving: false, milestones: false, ..DEFAULT },
             Settings { ui: Some(Ui::Ukrainian), tips: vec!["slang".into()], ..DEFAULT },
             Settings { styles: vec!["для клієнтів = Ввічливо, a = b.".into()], ..DEFAULT },
         ] {
@@ -332,8 +346,8 @@ mod tests {
     #[test]
     fn news_are_shown_once() {
         let seen = |v: &str| Settings { seen: v.into(), ..DEFAULT };
-        assert!(seen("").has_news("1.1.0") && seen("1.0").has_news("1.1.3") && seen("").has_news("1.10.0"));
-        assert!(!seen("1.1").has_news("1.1.1") && !seen("").has_news("1.0.2") && !seen("2.0").has_news("2.0.0"));
+        assert!(seen("").has_news("1.2.0") && seen("1.1").has_news("1.2.3") && seen("1.1").has_news("1.10.0"));
+        assert!(!seen("1.2").has_news("1.2.1") && !seen("").has_news("1.1.0") && !seen("2.0").has_news("2.0.0"));
     }
 
     #[test]

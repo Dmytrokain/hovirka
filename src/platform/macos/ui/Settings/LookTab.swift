@@ -3,75 +3,39 @@
 import SwiftUI
 import TADCore
 
-/// A line of a card: a name, and its control.
-struct LookRow<Control: View>: View {
-    let title: String
-    @ViewBuilder var control: Control
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(title)
-            Spacer()
-            control
-        }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 40)
-    }
-}
-
 struct LookTab: View {
     @EnvironmentObject var core: Core
     @Environment(\.themeColor) private var themeColor
 
     var body: some View {
-        ScrollView {
+        Page {
             if let s = core.state, let looks = core.looks, looks.themes.indices.contains(s.look.theme) {
-                VStack(alignment: .leading, spacing: 10) {
-                    if !s.permitted {
-                        Card {
-                            ForEach(s.permissions) { p in
-                                LookRow(title: p.name) { PermissionButton(p: p) }
-                            }
-                        }
-                    }
-                    LookPreview(look: s.look, theme: looks.themes[s.look.theme], sizes: looks.sizes, lang: lang(s), keyName: stageKey(s))
-                    Text(verbatim: tr("Theme")).font(.headline)
-                    themes(s.look, looks)
-                    Text(verbatim: tr("Words on screen")).font(.headline)
-                    onScreen(s.look, looks)
-                    Text(verbatim: tr("Windows")).font(.headline)
-                    Card {
-                        languageRow(s.uiChosen)
-                        Divider().padding(.leading, 14)
-                        LookRow(title: tr("Light or dark")) {
-                            Segments(label: tr("Light or dark"), options: [tr("As the system"), tr("Light"), tr("Dark")], chosen: s.look.windows) { i in
-                                core.setLook("windows", ["", "light", "dark"][i])
-                            }
-                        }
-                    }
-                    HStack {
-                        Text(verbatim: tr("The theme colours the buttons here too.")).font(.callout).foregroundStyle(.secondary)
-                        Spacer()
-                        Button(tr("Back to the original look")) { core.then { tad_reset_look() } }.buttonStyle(.link)
-                    }
+                if !s.permitted { PermissionsBlock() }
+                LookPreview(look: s.look, theme: looks.themes[s.look.theme], sizes: looks.sizes, lang: lang(s), keyName: stageKey(s))
+                Text(verbatim: tr("Theme")).font(.headline).accessibilityAddTraits(.isHeader)
+                themes(s.look, looks).found("Theme")
+                Block(title: tr("Windows")) {
+                    SettingRow(title: "Language of the windows")
+                    Line()
+                    SettingRow(title: "Light or dark")
                 }
-                .padding(20)
-            }
-        }
-    }
-
-    /// The language of the windows: `chosen` is empty while the system's is taken.
-    func languageRow(_ chosen: String) -> some View {
-        let codes = ["", "en", "uk"]
-        // Each language by its own name, so that it's found from the other one.
-        let names = [
-            tr("As the system"),
-            "English", // not translated
-            "Українська", // not translated
-        ]
-        return LookRow(title: tr("Language of the windows")) {
-            Segments(label: tr("Language of the windows"), options: names, chosen: codes.firstIndex(of: chosen) ?? 0) { i in
-                core.then { codes[i].withCString { tad_set_ui($0) } }
+                Block(title: tr("Words on screen")) {
+                    colourRow(s.look, looks)
+                    Line()
+                    sizeRows
+                    Line()
+                    placeRow(s.look, looks)
+                    Line()
+                    SettingRow(title: "Wave that moves with your voice")
+                    Line()
+                    SettingRow(title: "Language and key beside it")
+                }
+                HStack {
+                    Text(verbatim: tr("The theme colours the buttons here too.")).font(.callout).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(tr("Back to the original look")) { core.then { tad_reset_look() } }.buttonStyle(.link)
+                }
+                .found("Back to the original look")
             }
         }
     }
@@ -112,49 +76,41 @@ struct LookTab: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    func onScreen(_ look: LookState, _ looks: Looks) -> some View {
-        Card {
-            // In two parts, as a view builder takes at most ten views.
-            sizes(look, looks)
-            LookRow(title: tr("Place")) {
-                Text(verbatim: looks.places.indices.contains(look.place) ? tr(looks.places[look.place]) : "").font(.callout).foregroundStyle(.secondary)
-                places(look, looks)
+    func colourRow(_ look: LookState, _ looks: Looks) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Text(verbatim: tr("Colour"))
+                Spacer()
+                colours(look, looks)
             }
-            Divider().padding(.leading, 14)
-            SwitchRow(title: tr("Wave that moves with your voice"), isOn: Binding(
-                get: { look.wave },
-                set: { on in core.setLook("wave", on ? "1" : "0") }
-            ))
-            .padding(.horizontal, 2)
-            Divider().padding(.leading, 14)
-            SwitchRow(title: tr("Language and key beside it"), isOn: Binding(
-                get: { look.tags },
-                set: { on in core.setLook("tags", on ? "1" : "0") }
-            ))
-            .padding(.horizontal, 2)
+            .cardRow()
+            if look.color != look.accent {
+                Text(verbatim: tr("Made a little easier to read on this background.")).font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+            }
         }
+        .found("Colour")
     }
 
-    @ViewBuilder func sizes(_ look: LookState, _ looks: Looks) -> some View {
-        LookRow(title: tr("Colour")) { colours(look, looks) }
-        if look.color != look.accent {
-            Text(verbatim: tr("Made a little easier to read on this background.")).font(.caption).foregroundStyle(.secondary)
-                .padding(.horizontal, 14)
-                .padding(.bottom, 8)
+    // In parts, as a view builder takes at most ten views.
+    @ViewBuilder var sizeRows: some View {
+        SettingRow(title: "Size")
+        Line()
+        SettingRow(title: "Lines")
+        Line()
+        SettingRow(title: "Background")
+    }
+
+    func placeRow(_ look: LookState, _ looks: Looks) -> some View {
+        HStack(spacing: 10) {
+            Text(verbatim: tr("Place"))
+            Spacer()
+            Text(verbatim: looks.places.indices.contains(look.place) ? tr(looks.places[look.place]) : "").font(.callout).foregroundStyle(.secondary)
+            places(look, looks)
         }
-        Divider().padding(.leading, 14)
-        LookRow(title: tr("Size")) {
-            Segments(label: tr("Size"), options: ["S", "M", "L", "XL"], chosen: look.size) { i in core.setLook("size", "\(i)") } // not translated
-        }
-        Divider().padding(.leading, 14)
-        LookRow(title: tr("Lines")) {
-            Segments(label: tr("Lines"), options: ["1", "2", "3"], chosen: look.lines - 1) { i in core.setLook("lines", "\(i + 1)") }
-        }
-        Divider().padding(.leading, 14)
-        LookRow(title: tr("Background")) {
-            Segments(label: tr("Background"), options: [tr("Soft"), tr("Solid")], chosen: look.solid ? 1 : 0) { i in core.setLook("solid", "\(i)") }
-        }
-        Divider().padding(.leading, 14)
+        .cardRow()
+        .found("Place")
     }
 
     func colours(_ look: LookState, _ looks: Looks) -> some View {

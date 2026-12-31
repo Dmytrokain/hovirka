@@ -1,8 +1,10 @@
 //! The welcome tour (`--tour`) and "What's new" (`--news`) on Windows and Linux: a stage that plays what a feature does,
 //! and under it the switches for it. `demo::Stage` says what happens when; this draws it. macOS has its own, in Swift.
 
+use std::sync::OnceLock;
 use std::time::Duration;
 
+use eframe::egui::emath::TSTransform;
 use eframe::egui::{self, Align, Color32, FontId, Frame, Layout, Margin, PointerButton, Pos2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, pos2, text::LayoutJob, text::TextFormat, vec2};
 
 use crate::cloud::{Service, Target};
@@ -42,17 +44,8 @@ static SLANG: [Demo; SETS.len()] = {
     all
 };
 
-/// What the news play, with the slang of each set they may start from, and without any.
-static NEWS_WITH_SLANG: [[Demo; 5]; SETS.len()] = {
-    let mut all = [[Demo::Friendlier, Demo::Slang(0), Demo::Free, Demo::Line, Demo::Snippet]; SETS.len()];
-    let mut i = 0;
-    while i < all.len() {
-        all[i][1] = Demo::Slang(i);
-        i += 1;
-    }
-    all
-};
-const NEWS_PLAYS: &[Demo] = &[Demo::Friendlier, Demo::Free, Demo::Line, Demo::Snippet];
+/// What the news play.
+const NEWS_PLAYS: &[Demo] = &[Demo::Typed, Demo::Works, Demo::Bad];
 
 /// The languages of the user's that have sets of slang.
 fn slang_langs(s: &Settings) -> Vec<&'static str> {
@@ -79,13 +72,6 @@ fn sets_of(lang: Option<&str>) -> &'static [Demo] {
     &SLANG[from..from + many]
 }
 
-fn news_plays(s: &Settings) -> &'static [Demo] {
-    match sets_of(slang_lang(s, None)).first() {
-        Some(&Demo::Slang(i)) => &NEWS_WITH_SLANG[i],
-        _ => NEWS_PLAYS,
-    }
-}
-
 /// The stage is dark in both themes, in the colors of the words on screen (`label`).
 const NIGHT: Color32 = Color32::from_rgb(10, 22, 48);
 const PAPER: Color32 = Color32::from_rgb(250, 250, 252);
@@ -93,6 +79,7 @@ const PALE: Color32 = Color32::from_rgb(200, 220, 255);
 const BLUE: Color32 = Color32::from_rgb(90, 200, 250);
 const CHIP: Color32 = Color32::from_rgb(23, 38, 74);
 const EDGE: Color32 = Color32::from_rgb(42, 59, 99);
+const RED: Color32 = Color32::from_rgb(255, 143, 143);
 const INK: Color32 = Color32::from_rgb(26, 26, 26);
 const SLANG_INK: Color32 = Color32::from_rgb(0, 88, 168);
 /// How often the stage is drawn while something moves.
@@ -121,8 +108,13 @@ pub(crate) struct Show {
     was: Option<(bool, bool, bool, String, Service)>,
 }
 
-/// Whether the system says to leave animations out.
-fn still() -> bool {
+/// Whether the system says to leave animations out. Asked once, as on Linux it takes a while.
+pub(crate) fn still() -> bool {
+    static STILL: OnceLock<bool> = OnceLock::new();
+    *STILL.get_or_init(ask_still)
+}
+
+fn ask_still() -> bool {
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW};
@@ -195,7 +187,7 @@ impl Show {
     /// What the stage of a step plays, and that of the news.
     fn plays(&self, w: &Window, step: Step) -> &'static [Demo] {
         match step {
-            _ if w.mode == Mode::News => news_plays(&w.s),
+            _ if w.mode == Mode::News => NEWS_PLAYS,
             Step::Speak => &[Demo::Hold, Demo::Free],
             Step::Commands => &[Demo::Line, Demo::Um, Demo::Undo],
             Step::Words => &[Demo::Name, Demo::Snippet, Demo::Own],
@@ -214,22 +206,25 @@ impl Show {
         let s = &w.s;
         let is = (s.hands_free, s.commands, s.fillers, s.name.clone(), s.service);
         let now = Self::now(ui);
-        let news = w.mode == Mode::News;
         let Some(was) = self.was.replace(is.clone()) else {
-            // The news start with the user's own slang, which is known by now.
-            if news {
-                self.stage = Stage::new(self.plays(w, self.step), self.still, now);
+            // They start once the window is there.
+            if w.mode == Mode::News {
+                self.stage = Stage::new(NEWS_PLAYS, self.still, now);
             }
             return;
         };
-        let playing = self.stage.view(&self.options(w), now).demo;
-        if (news || self.step == Step::Speak) && was.0 != is.0 {
-            self.stage.play(if is.0 || news { Demo::Free } else { Demo::Hold }, now);
+        // The news show nothing that is switched beside them.
+        if w.mode == Mode::News {
+            return;
         }
-        if (news || self.step == Step::Commands) && was.1 != is.1 {
+        let playing = self.stage.view(&self.options(w), now).demo;
+        if self.step == Step::Speak && was.0 != is.0 {
+            self.stage.play(if is.0 { Demo::Free } else { Demo::Hold }, now);
+        }
+        if self.step == Step::Commands && was.1 != is.1 {
             self.stage.play(if playing == Demo::Undo { Demo::Undo } else { Demo::Line }, now);
         }
-        if self.step == Step::Commands && !news && was.2 != is.2 {
+        if self.step == Step::Commands && was.2 != is.2 {
             self.stage.play(Demo::Um, now);
         }
         if self.step == Step::Rewrite && (was.3 != is.3 || was.4 != is.4) {
@@ -296,7 +291,7 @@ impl Show {
         let height = if news { 290.0 } else { 300.0 };
         let (all, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         let now = Self::now(ui);
-        let key_name = &w.s.binds.first().map(|b| b.key).or(Hotkey::first(0)).map_or(String::new(), |k| k.name());
+        let key_name = &w.s.binds.first().map(|b| b.key).or(Hotkey::first(0)).map_or(String::new(), |k| k.shown());
         let under = Rect::from_min_max(pos2(all.left(), all.bottom() - 64.0), pos2(all.right(), all.bottom() - 20.0));
         let keyed = !news && self.step == Step::Speak;
 
@@ -328,14 +323,7 @@ impl Show {
         } else {
             let named = |all: &[(Demo, &'static str)]| all.iter().map(|&(d, label)| (d, tr(label), false)).collect::<Vec<_>>();
             let labels: Vec<(Demo, &str, bool)> = match self.step {
-                _ if news => {
-                    let labels = [(Demo::Friendlier, "Rewrite"), (Demo::Free, "Hands-free"), (Demo::Line, "New line"), (Demo::Snippet, "Snippet")];
-                    let mut all = named(&labels);
-                    if let Some(&d) = news_plays(&w.s).iter().find(|d| matches!(d, Demo::Slang(_))) {
-                        all.insert(1, (d, tr("Slang"), false));
-                    }
-                    all
-                }
+                _ if news => named(&[(Demo::Typed, "Typed"), (Demo::Works, "AI at work"), (Demo::Bad, "Something’s wrong")]),
                 Step::Commands => named(&[(Demo::Line, "New line"), (Demo::Um, "Um"), (Demo::Undo, "Undo that")]),
                 Step::Words => named(&[(Demo::Name, "A name"), (Demo::Snippet, "A snippet"), (Demo::Own, "Yours")]),
                 // The sets themselves, those that are on with a tick.
@@ -413,7 +401,7 @@ impl Show {
     fn tour(&mut self, w: &mut Window, ui: &mut Ui) {
         let step = self.step;
         let c = colors(ui);
-        let key = w.s.binds.first().map(|b| b.key).or(Hotkey::first(0)).map_or(String::new(), |k| k.name());
+        let key = w.s.binds.first().map(|b| b.key).or(Hotkey::first(0)).map_or(String::new(), |k| k.shown());
         let (title, subtitle) = match step {
             Step::Speak => (tr("Hold, speak, let go"), fill("Hold {key} in any app and talk. Your words are typed when you let go. With hands-free on, two quick taps do it too.", &[("key", &key)])),
             Step::Commands => (tr("Say the line breaks too"), tr("“New line”, “new paragraph” and “undo that” do what they say. “Um” can be left out.").into()),
@@ -691,6 +679,7 @@ fn words_and_wave(p: &egui::Painter, all: Rect, v: &View, key: &str, middle: f32
             Look::Command => BLUE,
             Look::Unsure => PALE.gamma_multiply(0.6),
             Look::Skipped => PALE,
+            Look::Problem => RED,
         };
         let format = TextFormat { font_id: font.clone(), color, line_height: Some(26.0), ..Default::default() };
         if i > 0 {
@@ -702,32 +691,50 @@ fn words_and_wave(p: &egui::Painter, all: Rect, v: &View, key: &str, middle: f32
     let words = p.layout_job(job);
     let high = words.size().y.max(26.0);
     let top = middle - (high + 6.0 + 24.0) / 2.0;
-    p.galley(pos2(all.center().x, top), words, PAPER);
+    let y = top + high + 6.0 + 12.0;
+    let sign = pos2(all.center().x, y);
+    // Drawn into the check mark, and faded only at its end.
+    let size = 1.0 - v.pull;
+    if size > 0.02 {
+        let shape = egui::epaint::TextShape::new(pos2(all.center().x, top), words, PAPER).with_opacity_factor((size / 0.4).min(1.0));
+        let mut shape = egui::Shape::Text(shape);
+        if v.pull > 0.0 {
+            shape.transform(TSTransform::new(sign.to_vec2() * v.pull, size));
+        }
+        p.add(shape);
+    }
 
     let small = |text: &str, color| p.layout_no_wrap(text.into(), FontId::proportional(13.0), color);
     let (lang, key) = (small(v.lang, PALE), small(key, if v.loud >= 0.2 { BLUE } else { PALE }));
-    let y = top + high + 6.0 + 12.0;
     let left = all.center().x - (lang.size().x + 12.0 + 200.0 + 12.0 + key.size().x) / 2.0;
     let from = left + lang.size().x + 12.0;
-    p.galley(pos2(left, y - lang.size().y / 2.0), lang, PALE);
-    p.galley(pos2(from + 212.0, y - key.size().y / 2.0), key, PALE);
-    wave(p, pos2(from, y), v.loud, now);
+    let middle = pos2(from + 100.0, y);
+    // Nothing goes beside the spark.
+    let beside = (1.0 - v.spark) * (size / 0.4).min(1.0);
+    if beside > 0.0 && size > 0.02 {
+        for (x, text) in [(left, lang), (from + 212.0, key)] {
+            let at = pos2(x, y - text.size().y / 2.0);
+            let mut shape = egui::Shape::Text(egui::epaint::TextShape::new(at, text, PALE).with_opacity_factor(beside));
+            if v.pull > 0.0 {
+                shape.transform(TSTransform::new(middle.to_vec2() * v.pull, size));
+            }
+            p.add(shape);
+        }
+    }
+    // Where the words' middle is, once it's a sign.
+    let part = v.spark.max(v.check);
+    wave(p, middle + (sign - middle) * part, v, part, now);
 }
 
-/// 200 points wide, fading at its ends.
-fn wave(p: &egui::Painter, from: Pos2, loud: f32, now: Duration) {
-    let t = now.as_secs_f32() * 1000.0;
-    let points = (0..=60)
-        .map(|k| {
-            let x = k as f32 / 60.0;
-            let envelope = (std::f32::consts::PI * x).sin().max(0.0).powf(1.6);
-            let swing = 0.75 * (x * 21.0 - t / 90.0).sin() + 0.25 * (x * 9.0 + t / 140.0).sin();
-            pos2(from.x + x * 200.0, from.y - envelope * loud * 10.0 * swing)
-        })
-        .collect();
-    let stroke = egui::epaint::PathStroke::new_uv(2.0, |r, at| {
+/// Fading at its ends, as far as it isn't a sign yet: `part` of the way.
+fn wave(p: &egui::Painter, middle: Pos2, v: &View, part: f32, now: Duration) {
+    let points = v.line(now).iter().map(|[x, y]| middle + vec2(*x, *y)).collect();
+    let [r, g, b] = v.color();
+    let color = Color32::from_rgb(r, g, b);
+    let stroke = egui::epaint::PathStroke::new_uv(2.0, move |r, at| {
         let x = (at.x - r.left()) / r.width();
-        BLUE.gamma_multiply((x.min(1.0 - x) / 0.2).clamp(0.0, 1.0))
+        let end = (x.min(1.0 - x) / 0.2).clamp(0.0, 1.0);
+        color.gamma_multiply(end + (1.0 - end) * part)
     });
     p.add(egui::Shape::line(points, stroke));
 }
@@ -832,15 +839,17 @@ mod tests {
             }
             let mut d = window(Mode::News, long());
             d.draw(0.0, vec![]);
-            for &demo in news_plays(&d.w.s) {
+            for &demo in NEWS_PLAYS {
                 d.show.stage.play(demo, Duration::from_secs_f64(d.time));
-                assert!(d.draw(1.0, vec![]) <= 560.0 && d.draw(10.0, vec![]) <= 560.0, "{speaks:?} {demo:?}");
+                for later in [1.0, 1.5, 0.1, 0.1, 0.1, 0.1, 1.0, 10.0] {
+                    assert!(d.draw(later, vec![]) <= 560.0, "{speaks:?} {demo:?}");
+                }
             }
         }
     }
 
     /// Names, keys, and the words the sets of slang have in Latin letters.
-    const NAMES: [&str; 14] = ["Hovirka", "UK", "Claude", "GPT", "API", "Anthropic", "OpenAI", "GitHub", "Telegram", "Right Ctrl", "Right Option", "Jarvis", "Max", "EN"];
+    const NAMES: [&str; 14] = ["Hovirka", "UK", "Claude", "GPT", "API", "Anthropic", "OpenAI", "GitHub", "Telegram", "Ctrl", "Option", "Jarvis", "Max", "EN"];
     /// Said by the other files of these windows, which have tables of their own.
     const OTHERS: [&str; 6] = ["Ready", "Download", "Downloading", "Try again", "Reset", "Waiting for the download"];
 
@@ -891,10 +900,8 @@ mod tests {
         let bind = |lang: &str| Settings { binds: vec![Bind { key: Hotkey::first(0).unwrap(), lang: lang.into() }], ..settings::get() };
         let mut d = window(Mode::Tour, bind("de"));
         assert_eq!(Show::steps(&d.w).len(), 5);
-        assert!(!news_plays(&d.w.s).iter().any(|d| matches!(d, Demo::Slang(_))));
         d.w.s = bind("en");
         assert_eq!(Show::steps(&d.w).len(), 6);
-        assert!(news_plays(&d.w.s).contains(&Demo::Slang(4)));
         // The language goes while its step is shown.
         d.show.go(&mut d.w, Step::Slang, Duration::ZERO);
         d.draw(0.0, vec![]);
@@ -956,12 +963,21 @@ mod tests {
     }
 
     #[test]
-    fn a_switch_in_the_news_plays_its_example() {
+    fn the_news_show_each_sign() {
+        tr::set(Speaks::English);
         let mut d = window(Mode::News, Settings { hands_free: false, ..settings::get() });
         d.draw(0.0, vec![]);
+        // What is switched elsewhere doesn't interrupt them.
         d.w.s.hands_free = true;
-        d.draw(1.0, vec![]);
-        assert_eq!(d.view().demo, Demo::Free);
+        let mut played = Vec::new();
+        for _ in 0..300 {
+            d.draw(0.1, vec![]);
+            let v = d.view();
+            played.push(v.demo);
+            assert_eq!(d.texts.iter().any(|t| t == "No speech heard"), v.color() == [255, 107, 107]);
+        }
+        played.dedup();
+        assert_eq!(played, NEWS_PLAYS);
     }
 
     #[test]

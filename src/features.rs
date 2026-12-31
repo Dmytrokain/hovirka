@@ -122,6 +122,17 @@ impl Feature {
         })
     }
 
+    /// The section of the settings on Windows and Linux, where the user's own text has a section for each kind. `tab`
+    /// stays as it is for the tabs of the macOS window.
+    pub fn section(self) -> Option<&'static str> {
+        match self {
+            Feature::Slang => Some("slang"),
+            Feature::Snippets => Some("snippets"),
+            Feature::Rules => Some("apps"),
+            _ => self.tab(),
+        }
+    }
+
     /// `key`: whether an API key is saved for the chosen service, if that is known.
     pub fn state(self, s: &Settings, key: Option<bool>) -> State {
         match self {

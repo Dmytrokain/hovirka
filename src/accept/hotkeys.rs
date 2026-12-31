@@ -179,3 +179,40 @@ fn says_what_to_know_about_a_key() {
         assert!(judge(&[side(CTRL, false), side(ALT, false), code("E")]).unwrap().note.is_some());
     }
 }
+
+#[test]
+fn keys_are_named_in_ukrainian() {
+    use crate::tr::{self, Ui};
+    for k in KEYS {
+        let key = Hotkey { with: 0, code: Some(k.code) };
+        tr::set(Ui::English);
+        assert_eq!(key.shown(), k.name);
+        tr::set(Ui::Ukrainian);
+        let shown = key.shown();
+        // Written so on the keys themselves.
+        if k.name.starts_with("Page ") {
+            assert_eq!(shown, k.name);
+            continue;
+        }
+        for english in ["Left", "Right", "Numpad", "Space", "Up", "Down", "key"] {
+            assert!(!shown.split(' ').any(|w| w == english), "{shown}");
+        }
+        assert!(!shown.is_empty());
+    }
+    let right = if cfg!(target_os = "macos") { ("Right Option", "Правий Option") } else { ("Right Alt", "Правий Alt") };
+    assert_eq!(Hotkey::named(right.0).unwrap().shown(), right.1);
+    let space = Hotkey { with: CTRL | SHIFT, ..Hotkey::named("Space").unwrap() };
+    assert_eq!(space.shown(), space.name().replace("Space", "Пробіл"));
+}
+
+/// The settings file is read by other versions, and in another language later.
+#[test]
+fn the_file_keeps_the_english_names() {
+    use crate::tr::{self, Ui};
+    tr::set(Ui::Ukrainian);
+    for k in KEYS {
+        let key = Hotkey { with: 0, code: Some(k.code) };
+        assert_eq!(key.name(), k.name);
+        assert_eq!(Hotkey::named(&key.name()), Some(key));
+    }
+}

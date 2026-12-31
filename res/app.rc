@@ -2,16 +2,11 @@
 
 // Keep the version the same as in Cargo.toml.
 1 ICON "app.ico"
-// The tray icon: light for a dark taskbar, dark for a light one, and crossed out while paused.
-2 ICON "tray-light.ico"
-3 ICON "tray-dark.ico"
-4 ICON "tray-light-off.ico"
-5 ICON "tray-dark-off.ico"
 1 RT_MANIFEST "app.manifest"
 
 1 VERSIONINFO
-FILEVERSION 1,1,0,0
-PRODUCTVERSION 1,1,0,0
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
@@ -19,8 +14,8 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "Hovirka"
             VALUE "ProductName", "Hovirka"
-            VALUE "FileVersion", "1.1.0"
-            VALUE "ProductVersion", "1.1.0"
+            VALUE "FileVersion", "1.2.0"
+            VALUE "ProductVersion", "1.2.0"
         END
     END
     BLOCK "VarFileInfo"
