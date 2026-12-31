@@ -326,7 +326,8 @@
    "files": [
     "src/settings_window/panel.rs",
     "src/settings_window/setup.rs",
-    "res/ui/uk/sides.tsv"
+    "res/ui/uk/sides.tsv",
+    "src/tour_window.rs"
    ],
    "criteria": [
     {
