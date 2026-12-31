@@ -5,6 +5,7 @@ use eframe::egui::{self, Align, Color32, FontId, Frame, Key, Label, Layout, Marg
 use super::*;
 use crate::look::THEMES;
 use crate::slang::{SETS, Set};
+use crate::tr::{fill, tr};
 
 const FIND: &str = "find a word";
 /// More sets than this for one language, and the model can't be told of all their words.
@@ -33,10 +34,10 @@ impl Window {
         ui.horizontal(|ui| {
             ui.add_space(4.0);
             ui.spacing_mut().item_spacing.x = 0.0;
-            ui.label(RichText::new("Slang").heading());
+            ui.label(RichText::new(tr("Slang")).heading());
             if langs.len() > 1 {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let names: Vec<&str> = langs.iter().map(|l| langs::name(l).unwrap_or(l)).collect();
+                    let names: Vec<&str> = langs.iter().map(|l| tr(langs::name(l).unwrap_or(l))).collect();
                     if let Some(i) = segments(ui, &names, chosen) {
                         self.slang.lang = Some(langs[i]);
                     }
@@ -53,11 +54,11 @@ impl Window {
                 self.set_row(ui, set);
             }
         });
-        caption(ui, if sets().filter(|s| self.s.slang.is_on(s)).count() > FEW {
+        caption(ui, tr(if sets().filter(|s| self.s.slang.is_on(s)).count() > FEW {
             "The app listens closely for only about 60 words, yours first. One or two sets at a time work best."
         } else {
             "Ready lists for the way you talk. Open one to see its words, to leave some out or to add yours."
-        });
+        }));
     }
 
     fn set_row(&mut self, ui: &mut Ui, set: &'static Set) {
@@ -65,7 +66,7 @@ impl Window {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::hover());
         let mut right = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::right_to_left(Align::Center)));
         let mut on = self.s.slang.is_on(set);
-        if switch(&mut right, &mut on, set.name) {
+        if switch(&mut right, &mut on, tr(set.name)) {
             self.s.slang.switch(set, on);
         }
         let room = rect.with_max_x(right.min_rect().left() - 14.0);
@@ -77,9 +78,9 @@ impl Window {
         let mut left = ui.new_child(UiBuilder::new().max_rect(room.with_max_x(room.right() - 18.0)).layout(Layout::top_down(Align::Min)));
         left.spacing_mut().item_spacing.y = 1.0;
         left.add_space(9.0);
-        left.label(RichText::new(set.name).family(bold()));
+        left.label(RichText::new(tr(set.name)).family(bold()));
         left.add(Label::new(RichText::new(set.few(&self.s.slang)).size(12.5).color(c.quiet)).truncate());
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}: see its words", set.name)));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, fill("{set}: see its words", &[("set", tr(set.name))])));
         if r.clicked() {
             (self.slang.open, self.slang.typed) = (Some(set), String::new());
         }
@@ -95,7 +96,7 @@ impl Window {
             let color = accent_text(ui);
             chevron(ui, r.center(), -1.0, color);
             ui.spacing_mut().item_spacing.x = 6.0;
-            if link(ui, "Words").clicked() {
+            if link(ui, tr("Words")).clicked() {
                 self.slang.open = None;
             }
         });
@@ -103,11 +104,11 @@ impl Window {
             ui.add_space(4.0);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
-                ui.label(RichText::new(set.name).font(FontId::new(20.0, bold())));
-                let mut about = langs::name(set.lang).unwrap_or(set.lang).to_string();
-                for (n, what) in [(slang.own(set).count(), "of yours"), (slang.missing(set), "left out")] {
+                ui.label(RichText::new(tr(set.name)).font(FontId::new(20.0, bold())));
+                let mut about = tr(langs::name(set.lang).unwrap_or(set.lang)).to_string();
+                for (n, what) in [(slang.own(set).count(), "{count} of yours"), (slang.missing(set), "{count} left out")] {
                     if n > 0 {
-                        about += &format!(" · {n} {what}");
+                        about += &format!(" · {}", fill(what, &[("count", &n.to_string())]));
                     }
                 }
                 quiet(ui, &about);
@@ -115,7 +116,7 @@ impl Window {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(4.0);
                 let mut on = slang.is_on(set);
-                if switch(ui, &mut on, "Use this set") {
+                if switch(ui, &mut on, tr("Use this set")) {
                     slang.switch(set, on);
                 }
             });
@@ -133,7 +134,7 @@ impl Window {
         if let Some(ways) = set.both_ways() {
             card(ui, |ui| {
                 row(ui, |ui| {
-                    ui.label("Borrowed words");
+                    ui.label(tr("Borrowed words"));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if let Some(i) = segments(ui, &ways, slang.in_latin(set) as usize) {
                             slang.write_latin(set, i == 1);
@@ -145,10 +146,11 @@ impl Window {
         let typed = &mut self.slang.typed;
         ui.horizontal(|ui| {
             let can = slang.can_add(set, typed);
-            let width = ui.available_width() - if can { 64.0 } else { 0.0 };
-            let r = ui.add(field(typed, "Find or add a word", width).id(egui::Id::unique(FIND)));
+            let add = ui.painter().layout_no_wrap(tr("Add").into(), egui::TextStyle::Button.resolve(ui.style()), c.text).size().x;
+            let width = ui.available_width() - if can { add + 34.0 + ui.spacing().item_spacing.x } else { 0.0 };
+            let r = ui.add(field(typed, tr("Find or add a word"), width).id(egui::Id::unique(FIND)));
             let entered = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            if (can && accent_button(ui, "Add", true).clicked() || entered) && slang.add(set, typed) {
+            if (can && accent_button(ui, tr("Add"), true).clicked() || entered) && slang.add(set, typed) {
                 typed.clear();
                 r.request_focus();
             }
@@ -161,10 +163,10 @@ impl Window {
         ui.horizontal(|ui| {
             ui.set_min_height(32.0);
             ui.add_space(4.0);
-            quiet(ui, if slang.own(set).next().is_some() { "What you add works while this set is on." } else { "Other forms of a word come with it. Add your own, too." });
+            quiet(ui, tr(if slang.own(set).next().is_some() { "What you add works while this set is on." } else { "Other forms of a word come with it. Add your own, too." }));
             if slang.missing(set) > 0 {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if link(ui, "Turn all on").clicked() {
+                    if link(ui, tr("Turn all on")).clicked() {
                         slang.all_back(set);
                     }
                 });
@@ -185,11 +187,11 @@ fn words_of(ui: &mut Ui, set: &Set, slang: &mut crate::slang::Chosen, find: &str
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
         person(ui, rect.left_center() + vec2(9.0, 0.0), accent_text(ui));
         let mut right = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::right_to_left(Align::Center)));
-        if cross(&mut right).on_hover_text("Remove").clicked() {
+        if cross(&mut right).on_hover_text(tr("Remove")).clicked() {
             slang.remove(set, &entry);
         }
         let cases = !set.cases(&entry).is_empty();
-        texts(ui, rect.with_max_x(rect.right() - 36.0), &entry, if cases { "Yours, with its cases" } else { "Yours" }, c.text);
+        texts(ui, rect.with_max_x(rect.right() - 36.0), &entry, tr(if cases { "Yours, with its cases" } else { "Yours" }), c.text);
     }
     let latin = slang.in_latin(set);
     for w in set.words().iter().filter(|w| matches(&[w.word, w.latin, w.meaning])) {
@@ -214,7 +216,7 @@ fn words_of(ui: &mut Ui, set: &Set, slang: &mut crate::slang::Chosen, find: &str
     }
     if none {
         ui.add_space(14.0);
-        ui.add(Label::new(RichText::new("Not in this set yet. Press Add, or write how it sounds = how to write it.").color(c.quiet)).wrap());
+        ui.add(Label::new(RichText::new(tr("Not in this set yet. Press Add, or write how it sounds = how to write it.")).color(c.quiet)).wrap());
     }
 }
 

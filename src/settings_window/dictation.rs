@@ -6,52 +6,54 @@ use super::*;
 use crate::langs::Model;
 use crate::models;
 use crate::platform::{self, Access};
+use crate::tr::{fill, tr};
 
 impl Window {
     pub(super) fn dictation_tab(&mut self, ui: &mut Ui) {
-        section(ui, "Dictation");
+        section(ui, tr("Dictation"));
         card(ui, |ui| {
-            option_row(ui, &mut self.s.hands_free, "Hands-free", "Tap a language's key twice quickly, then speak without holding it. Press it once more to finish.");
+            option_row(ui, &mut self.s.hands_free, tr("Hands-free"), tr("Tap a language's key twice quickly, then speak without holding it. Press it once more to finish."));
             line(ui);
-            option_row(ui, &mut self.s.commands, "Spoken commands", "Say \"new line\" or \"new paragraph\" with a short pause around it, or only \"undo that\". Ukrainian, English, Russian, Polish, German, Spanish and French.");
+            option_row(ui, &mut self.s.commands, tr("Spoken commands"), tr("Say \"new line\" or \"new paragraph\" with a short pause around it, or only \"undo that\". Ukrainian, English, Russian, Polish, German, Spanish and French."));
             line(ui);
-            option_row(ui, &mut self.s.fillers, "Leave out \"um\"", "Sounds of hesitation aren't typed: \"Um, yes\" becomes \"Yes\".");
+            option_row(ui, &mut self.s.fillers, tr("Leave out \"um\""), tr("Sounds of hesitation aren't typed: \"Um, yes\" becomes \"Yes\"."));
         });
 
-        section(ui, "Options");
+        section(ui, tr("Options"));
         card(ui, |ui| {
             self.microphone(ui);
             line(ui);
-            switch_row(ui, &mut self.s.live, "Show live words while speaking");
+            switch_row(ui, &mut self.s.live, tr("Show live words while speaking"));
             line(ui);
             let mut on = self.autostart;
-            if switch_row(ui, &mut on, "Start when you sign in") && self.real {
+            if switch_row(ui, &mut on, tr("Start when you sign in")) && self.real {
                 match platform::set_autostart(on) {
                     Ok(()) => self.autostart = on,
-                    Err(e) => self.problem = Some(format!("Can't change the startup setting: {e}")),
+                    Err(e) => self.problem = Some(fill("Can't change the startup setting: {error}", &[("error", &e.to_string())])),
                 }
             }
             line(ui);
-            switch_row(ui, &mut self.s.greet, "Show that it’s on when it starts");
+            switch_row(ui, &mut self.s.greet, tr("Show that it’s on when it starts"));
         });
 
         if !self.permissions.is_empty() {
-            section(ui, "Permissions");
+            section(ui, tr("Permissions"));
             self.permission_rows(ui);
         }
 
         let used: Vec<&Model> = self.wanted().into_iter().flatten().collect();
         let unused = models::unused(&used);
         if !unused.is_empty() {
-            section(ui, "Storage");
+            section(ui, tr("Storage"));
             card(ui, |ui| {
                 row(ui, |ui| {
-                    ui.label("Languages you no longer use");
+                    ui.label(tr("Languages you no longer use"));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button(format!("Delete {} download{}", unused.len(), if unused.len() == 1 { "" } else { "s" })).clicked() && self.real {
+                        let many = if unused.len() == 1 { "Delete {count} download" } else { "Delete {count} downloads" };
+                        if ui.button(fill(many, &[("count", &unused.len().to_string())])).clicked() && self.real {
                             for m in unused {
                                 if let Err(e) = models::delete(m) {
-                                    self.problem = Some(format!("Can't delete a model: {e}"));
+                                    self.problem = Some(fill("Can't delete a model: {error}", &[("error", &e.to_string())]));
                                 }
                             }
                         }
@@ -62,17 +64,17 @@ impl Window {
     }
 
     fn microphone(&mut self, ui: &mut Ui) {
-        const DEFAULT: &str = "System default";
+        let default = tr("System default");
         let name = match &self.s.mic {
-            None => DEFAULT,
-            Some(id) => self.mics.iter().find(|m| m.0 == *id).map_or("Chosen microphone (not connected)", |m| &m.1),
+            None => default,
+            Some(id) => self.mics.iter().find(|m| m.0 == *id).map_or_else(|| tr("Chosen microphone (not connected)"), |m| &m.1),
         };
         row(ui, |ui| {
-            ui.label("Microphone");
+            ui.label(tr("Microphone"));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ComboBox::from_id_salt("microphone").width(280.0).truncate().selected_text(name).show_ui(ui, |ui| {
                     compact(ui);
-                    ui.selectable_value(&mut self.s.mic, None, DEFAULT);
+                    ui.selectable_value(&mut self.s.mic, None, default);
                     for (id, name) in &self.mics {
                         ui.selectable_value(&mut self.s.mic, Some(id.clone()), name);
                     }
@@ -92,14 +94,14 @@ impl Window {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 1.0;
                         ui.add_space(5.0);
-                        ui.label(p.name);
-                        quiet(ui, p.why);
+                        ui.label(tr(p.name));
+                        quiet(ui, tr(p.why));
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if p.access == Access::Granted {
-                            ui.label(RichText::new("Allowed").size(12.5).color(c.quiet));
+                            ui.label(RichText::new(tr("Allowed")).size(12.5).color(c.quiet));
                             dot(ui, c.good);
-                        } else if accent_button(ui, if p.access == Access::NotAsked { "Allow" } else { "Open settings" }, true).clicked() && self.real {
+                        } else if accent_button(ui, tr(if p.access == Access::NotAsked { "Allow" } else { "Open settings" }), true).clicked() && self.real {
                             platform::ask_permission(p.need);
                         }
                     });

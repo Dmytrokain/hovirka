@@ -6,6 +6,7 @@ use eframe::egui::{self, Align, Color32, CornerRadius, FontData, FontFamily, Fon
 
 use crate::look::{self, Look};
 use crate::platform;
+use crate::tr::tr;
 
 /// The color of the chosen theme's buttons, for whatever is switched on, chosen or in progress: see `apply_look`.
 pub(crate) fn accent(ui: &Ui) -> Color32 {
@@ -274,7 +275,7 @@ pub(super) fn cross(ui: &mut Ui) -> Response {
     let x = rect.shrink(9.5);
     ui.painter().line_segment([x.left_top(), x.right_bottom()], stroke);
     ui.painter().line_segment([x.right_top(), x.left_bottom()], stroke);
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Remove"));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Remove")));
     r
 }
 
