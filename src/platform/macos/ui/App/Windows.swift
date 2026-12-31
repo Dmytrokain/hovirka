@@ -67,9 +67,11 @@ enum Windows {
     }
 
     /// `slang` opens that set in its section.
-    static func openSettings(tab: SettingsTab? = nil, slang: String? = nil) {
+    /// `row` is one of that section to go to, by its title for the search.
+    static func openSettings(tab: SettingsTab? = nil, slang: String? = nil, row: String? = nil) {
         if let tab {
             Tabs.shared.go(tab, slang: slang)
+            if let row { Tabs.shared.found = Found(title: row) }
         }
         tad_read_key()
         open(&settings, title: tr("Hovirka Settings"), plain: false, tall: true) {

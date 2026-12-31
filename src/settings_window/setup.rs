@@ -1,6 +1,6 @@
 //! The first run: the permissions, the languages, the microphone, and a try.
 
-use eframe::egui::{self, Align, Color32, FontId, Layout, RichText, Sense, Stroke, Ui, pos2, vec2};
+use eframe::egui::{self, Align, Color32, FontId, Layout, RichText, Sense, Ui, vec2};
 
 use super::*;
 use crate::langs;
@@ -68,7 +68,7 @@ impl Window {
                 self.all_ready()
             }
             2 => {
-                wave(ui, self.mic.heard);
+                self.mic_wave(ui);
                 ui.add_space(8.0);
                 card(ui, |ui| {
                     self.mic_row(ui);
@@ -136,26 +136,4 @@ impl Window {
             ui.colored_label(c.bad, p);
         }
     }
-}
-
-/// A picture of what the check has heard: a wave, or a flat line, which is red once nothing was. It doesn't move, as
-/// the bar below shows the voice.
-fn wave(ui: &mut Ui, heard: Option<Heard>) {
-    const NIGHT: Color32 = Color32::from_rgb(10, 22, 48);
-    const BLUE: Color32 = Color32::from_rgb(90, 200, 250);
-    const RED: Color32 = Color32::from_rgb(255, 107, 107);
-    let (all, _) = ui.allocate_exact_size(vec2(ui.available_width(), 86.0), Sense::hover());
-    ui.painter().rect_filled(all, 8.0, NIGHT);
-    let (loud, color) = match heard {
-        Some(Heard::Well) => (26.0, BLUE),
-        Some(Heard::Nothing) => (0.0, RED),
-        _ => (0.0, BLUE),
-    };
-    let width = all.width() * 0.8;
-    let points = (0..=80).map(|k| {
-        let x = k as f32 / 80.0;
-        let swell = (std::f32::consts::PI * x).sin().max(0.0).powf(1.6);
-        pos2(all.center().x + (x - 0.5) * width, all.center().y - loud * swell * (x * 21.0).sin())
-    });
-    ui.painter().add(egui::Shape::line(points.collect(), Stroke::new(2.0, color)));
 }

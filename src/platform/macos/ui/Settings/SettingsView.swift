@@ -100,6 +100,21 @@ struct PermissionsBlock: View {
     }
 }
 
+/// Lets the arrows choose, with no ring around the menu: the chosen section shows well enough where one is. Before
+/// macOS 14 the ring can't be left out, so there the arrows are.
+private struct Arrows: ViewModifier {
+    let focused: FocusState<Bool>.Binding
+    let move: (MoveCommandDirection) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(macOS 14, *) {
+            content.focusable().focusEffectDisabled().focused(focused).onMoveCommand(perform: move)
+        } else {
+            content
+        }
+    }
+}
+
 /// The sections, one under another, with the search above them. The arrows choose the next one.
 struct SideMenu: View {
     @ObservedObject private var tabs = Tabs.shared
@@ -120,9 +135,7 @@ struct SideMenu: View {
                     item(t)
                 }
             }
-            .focusable()
-            .focused($inMenu)
-            .onMoveCommand(perform: move)
+            .modifier(Arrows(focused: $inMenu, move: move))
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)

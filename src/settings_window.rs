@@ -311,6 +311,8 @@ impl Window {
     fn go_to(&mut self, at: &str) {
         let (tab, set) = at.split_once(':').unwrap_or((at, ""));
         self.slang.open = SETS.iter().find(|s| s.id == set);
+        // Or a row of the section, by its anchor for the search.
+        self.found = tabs::Found::named(set);
         // A set was once on the page of the words, and is still asked for there.
         self.tab = if self.slang.open.is_some() && tab == "words" { Tab::Slang } else { Tab::named(tab) };
         if let Some(show) = self.show.as_mut().filter(|_| self.mode == Mode::Tour && at == "all") {

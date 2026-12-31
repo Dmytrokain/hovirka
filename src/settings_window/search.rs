@@ -74,7 +74,7 @@ pub const ITEMS: &[Item] = &[
     item("look", "Back to the original look", "", "look reset default вигляд скинути початковий"),
     item("help", "What Hovirka can do", "", "help features everything довідка допомога можливості"),
     item("help", "See it played, step by step", "Help", "help tour tutorial guide довідка тур навчання"),
-    item("help", "What’s new in 1.1", "Help", "help news version update довідка новини версія оновлення"),
+    item("help", "What’s new in 1.2", "Help", "help news version update довідка новини версія оновлення"),
     item("help", "Write to us: @jstginger on Telegram", "Help", "help contact support bug feedback telegram довідка зв'язок підтримка помилка відгук"),
 ];
 

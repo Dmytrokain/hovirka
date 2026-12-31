@@ -155,7 +155,7 @@ struct SetupView: View {
     /// The check of the microphone. It's open only from the button, and closed with the step.
     var microphone: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HeardWave(heard: mic.now.heard)
+            HeardWave(now: mic.now)
             Card {
                 HStack {
                     Text(verbatim: tr("Microphone"))

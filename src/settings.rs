@@ -44,7 +44,7 @@ const DEFAULT: Settings = Settings {
 };
 
 /// The latest version with something to show in "What's new".
-pub const NEWS: &str = "1.1";
+pub const NEWS: &str = "1.2";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -346,8 +346,8 @@ mod tests {
     #[test]
     fn news_are_shown_once() {
         let seen = |v: &str| Settings { seen: v.into(), ..DEFAULT };
-        assert!(seen("").has_news("1.1.0") && seen("1.0").has_news("1.1.3") && seen("").has_news("1.10.0"));
-        assert!(!seen("1.1").has_news("1.1.1") && !seen("").has_news("1.0.2") && !seen("2.0").has_news("2.0.0"));
+        assert!(seen("").has_news("1.2.0") && seen("1.1").has_news("1.2.3") && seen("1.1").has_news("1.10.0"));
+        assert!(!seen("1.2").has_news("1.2.1") && !seen("").has_news("1.1.0") && !seen("2.0").has_news("2.0.0"));
     }
 
     #[test]

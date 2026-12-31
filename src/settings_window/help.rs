@@ -14,7 +14,7 @@ impl Window {
         caption(ui, if elsewhere { tr("It’s in the tray panel, under the last text.") } else { tr("Click one to go to its settings.") });
         section(ui, tr("Help"));
         card(ui, |ui| {
-            for (title, button, window) in [("See it played, step by step", "Take the tour", "--tour"), ("What’s new in 1.1", "Show", "--news")] {
+            for (title, button, window) in [("See it played, step by step", "Take the tour", "--tour"), ("What’s new in 1.2", "Show", "--news")] {
                 row(ui, |ui| {
                     ui.label(tr(title));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

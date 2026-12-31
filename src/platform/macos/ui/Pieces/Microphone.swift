@@ -125,26 +125,59 @@ struct MicNotes: View {
     }
 }
 
-/// A picture of what the check has heard: a wave, or a flat line, which is red once nothing was. It doesn't move, as the
-/// bar below shows the voice.
+/// The voice as a wave, for the setup: it grows and settles with what is heard, and is a flat line in silence, red once
+/// nothing was heard for long.
 struct HeardWave: View {
-    let heard: String
+    let now: MicState
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var moving = false
+    @State private var swell = Swell()
+
+    /// The loudness as it's drawn, which glides between what the app measures. Not observed: each frame reads it.
+    private final class Swell {
+        private var level = 0.0
+        private var last: Date?
+
+        /// Quickly up, slowly down, so that it neither jumps nor stops dead.
+        func glide(to: Double, at date: Date) -> Double {
+            let dt = min(max(date.timeIntervalSince(last ?? date), 0), 0.1)
+            last = date
+            level += (to - level) * (1 - exp(-dt / (to > level ? 0.06 : 0.22)))
+            if to == 0 && level < 0.004 { level = 0 }
+            return level
+        }
+    }
 
     var body: some View {
-        Canvas { context, size in
-            let loud: Double = heard == "well" ? 26 : 0
-            let width = size.width * 0.8
-            var line = Path()
-            for k in 0...80 {
-                let x = Double(k) / 80
-                let swell = pow(max(sin(Double.pi * x), 0), 1.6)
-                let p = CGPoint(x: size.width / 2 + (x - 0.5) * width, y: size.height / 2 - loud * swell * sin(x * 21))
-                if k == 0 { line.move(to: p) } else { line.addLine(to: p) }
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !moving)) { frame in
+            Canvas { context, size in
+                // Paused, it may be drawn once more much later, and then it's flat.
+                let high = moving ? 30 * swell.glide(to: now.on ? now.level : 0, at: frame.date) : 0
+                // Whole turns are left out, as the clock's number is large.
+                let time = still ? 0 : frame.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2 * Double.pi)
+                let width = size.width * 0.8
+                var line = Path()
+                for k in 0...80 {
+                    let x = Double(k) / 80
+                    let envelope = pow(max(sin(Double.pi * x), 0), 1.6)
+                    let swing = 0.75 * sin(x * 21 - time * 9) + 0.25 * sin(x * 9 + time * 5)
+                    let p = CGPoint(x: size.width / 2 + (x - 0.5) * width, y: size.height / 2 - high * envelope * swing)
+                    if k == 0 { line.move(to: p) } else { line.addLine(to: p) }
+                }
+                context.stroke(line, with: .color(Color(hex: now.heard == "nothing" ? "#ff6b6b" : "#5ac8fa")), lineWidth: 2)
             }
-            context.stroke(line, with: .color(Color(hex: heard == "nothing" ? "#ff6b6b" : "#5ac8fa")), lineWidth: 2)
         }
         .frame(height: 86)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(hex: "#0a1630")))
         .accessibilityHidden(true)
+        .task(id: now.on) {
+            if now.on {
+                moving = true
+            } else {
+                // Until it has settled.
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if !Task.isCancelled { moving = false }
+            }
+        }
     }
 }

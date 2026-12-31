@@ -62,6 +62,17 @@ pub(super) struct Found {
     scrolled: bool,
 }
 
+impl Found {
+    fn new(anchor: &'static str) -> Found {
+        Found { anchor, until: Instant::now() + SHOWN_FOR, scrolled: false }
+    }
+
+    /// The row with this anchor, if there is one.
+    pub(super) fn named(anchor: &str) -> Option<Found> {
+        search::ITEMS.iter().find(|i| i.anchor == anchor).map(|i| Found::new(i.anchor))
+    }
+}
+
 impl Window {
     pub(super) fn settings(&mut self, ui: &mut Ui) {
         let all = ui.available_rect_before_wrap();
@@ -218,7 +229,7 @@ impl Window {
         caption(ui, tr("Simple switches and choices work right here."));
         if let Some(item) = open {
             self.go(Tab::named(item.entry.tab));
-            self.found = Some(Found { anchor: item.anchor, until: Instant::now() + SHOWN_FOR, scrolled: false });
+            self.found = Some(Found::new(item.anchor));
             ui.ctx().request_repaint();
         }
     }
@@ -598,7 +609,7 @@ mod tests {
         assert!(w.found.as_ref().is_some_and(|f| f.scrolled));
         // Also a row that is below what one sees.
         w.go(Tab::Dictation);
-        w.found = Some(Found { anchor: "Milestones", until: Instant::now() + SHOWN_FOR, scrolled: false });
+        w.found = Some(Found::new("Milestones"));
         draw(&mut w, vec![]);
         assert!(w.found.as_ref().is_some_and(|f| f.scrolled));
     }
