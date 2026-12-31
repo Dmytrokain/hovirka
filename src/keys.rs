@@ -464,14 +464,12 @@ const ESC: u32 = if cfg!(windows) { 0x1B } else if cfg!(target_os = "macos") { 5
 
 /// Collects what is pressed while the user chooses a hotkey.
 #[derive(Default)]
-#[allow(dead_code)] // until the windows use it
 pub struct Recorder {
     down: Vec<u32>,
     /// What is down has been given out already.
     done: bool,
 }
 
-#[allow(dead_code)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pressed {
     /// Nothing new.
@@ -485,14 +483,12 @@ pub enum Pressed {
 }
 
 /// A hotkey that can be used, and what the user should know about it.
-#[allow(dead_code)]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choice {
     pub hotkey: Hotkey,
     pub note: Option<String>,
 }
 
-#[allow(dead_code)]
 impl Recorder {
     pub fn event(&mut self, code: u32, down: bool) -> Pressed {
         if down {
@@ -519,7 +515,6 @@ impl Recorder {
 }
 
 /// What is held, as it will be named: one key with its side, several without.
-#[allow(dead_code)]
 fn shown(held: &[u32]) -> String {
     let name = |c: &u32| key(*c).map_or("?", |k| k.name);
     if let [one] = held {
@@ -531,7 +526,6 @@ fn shown(held: &[u32]) -> String {
 }
 
 /// Whether the keys held together can be a hotkey. If not, why, for the user.
-#[allow(dead_code)]
 pub fn judge(held: &[u32]) -> Result<Choice, String> {
     let [ctrl, alt, shift, meta] = KINDS.map(|k| k.1);
     let Some(keys) = held.iter().map(|&c| key(c)).collect::<Option<Vec<_>>>() else {

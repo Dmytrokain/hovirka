@@ -37,7 +37,7 @@ impl Window {
                 for (i, s) in steps.iter().enumerate() {
                     let on = i == shown;
                     let (r, _) = ui.allocate_exact_size(vec2(widths[i], 24.0), Sense::hover());
-                    ui.painter().rect_filled(r, 12.0, if on { ACCENT } else { c.line });
+                    ui.painter().rect_filled(r, 12.0, if on { accent(ui) } else { c.line });
                     let font = if on { FontId::new(12.0, bold()) } else { FontId::proportional(12.0) };
                     ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, format!("{} · {s}", i + 1), font, if on { Color32::WHITE } else { c.text });
                 }

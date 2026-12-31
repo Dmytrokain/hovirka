@@ -18,7 +18,9 @@ pub(super) struct ApiKey {
     /// As typed, until it's saved.
     pub(super) typed: String,
     /// Whether one is kept; None until the store has answered.
-    saved: Option<bool>,
+    pub(super) saved: Option<bool>,
+    /// The box for another one is open, though one is kept.
+    changing: bool,
     /// The answer on its way.
     waiting: Option<Receiver<(bool, Result<(), String>)>>,
     problem: Option<String>,
@@ -29,7 +31,7 @@ impl ApiKey {
     fn ask_store(&mut self, service: Service, change: Option<Option<String>>, ctx: &egui::Context) {
         let (tx, rx) = channel();
         self.waiting = Some(rx);
-        self.problem = None;
+        (self.problem, self.changing) = (None, false);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let r = change.map_or(Ok(()), |v| platform::set_secret(service.key(), v.as_deref()));
@@ -45,7 +47,8 @@ impl ApiKey {
         self.saved = Some(saved);
         match r {
             Ok(()) => self.typed.clear(),
-            Err(e) => self.problem = Some(e),
+            // What was typed is still there to try again.
+            Err(e) => (self.problem, self.changing) = (Some(e), !self.typed.is_empty()),
         }
     }
 }
@@ -141,28 +144,34 @@ impl Window {
     }
 
     /// Takes the name the user is done typing. What was heard belongs to the old one.
+    pub(super) fn ai_tab(&mut self, ui: &mut Ui) {
+        self.rewriting(ui);
+        self.styles_section(ui);
+    }
+
     pub(super) fn rewriting(&mut self, ui: &mut Ui) {
         self.hear_answers();
         let c = colors(ui);
         let service = self.s.service;
         let key = &mut self.keys[service as usize];
         // The store is asked only about the service on screen, and only by the real window: it may ask the user first.
-        if self.mode == Mode::Settings && key.saved.is_none() && key.waiting.is_none() {
+        if self.real && self.mode == Mode::Settings && key.saved.is_none() && key.waiting.is_none() {
             key.ask_store(service, None, ui.ctx());
         }
         let server = service == Service::Server;
         section(ui, "Rewriting");
         card(ui, |ui| {
-            option_row(ui, &mut self.s.cloud, "Rewrite with AI", "End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this computer.");
-            line(ui);
             row(ui, |ui| {
                 mark(ui, 24.0);
                 ui.label(RichText::new(format!("Hovirka + {}", service.who())).family(bold()));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if let Some(i) = segments(ui, &["Claude", "GPT", "Other server"], service as usize) {
-                        self.s.service = Service::ALL[i];
-                    }
-                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| _ = switch(ui, &mut self.s.cloud, "Rewrite with AI"));
+            });
+            note_below(ui, "End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this computer.");
+            line(ui);
+            row(ui, |ui| {
+                if let Some(i) = segments(ui, &["Claude", "GPT", "Other server"], service as usize) {
+                    self.s.service = Service::ALL[i];
+                }
             });
             line(ui);
             if server {
@@ -216,20 +225,24 @@ impl Window {
         let server = service == Service::Server;
         let key = &mut self.keys[service as usize];
         let trial = &mut self.trial;
+        let real = self.real;
         row(ui, |ui| {
             ui.label("API key");
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let free = key.waiting.is_none();
-                if key.saved == Some(true) {
-                    if ui.add_enabled(free, egui::Button::new("Remove")).clicked() {
-                        key.ask_store(service, Some(None), ui.ctx());
-                        if server {
-                            *trial = None;
-                        }
+                if key.saved == Some(true) && !key.changing {
+                    if ui.add_enabled(free, egui::Button::new("Change…")).clicked() {
+                        key.changing = true;
                     }
                     ui.label(RichText::new("Saved").size(12.5).color(c.quiet));
                     dot(ui, c.good);
                     return;
+                }
+                if key.changing && ui.add_enabled(free, egui::Button::new("Remove")).clicked() && real {
+                    key.ask_store(service, Some(None), ui.ctx());
+                    if server {
+                        *trial = None;
+                    }
                 }
                 let typed = key.typed.trim().to_string();
                 // A server may need no key, so there's nothing to save until one is typed.
@@ -240,6 +253,7 @@ impl Window {
                     Service::Gpt => ("sk-…", 260.0),
                     Service::Server => ("Only if the server asks for one", if button { 200.0 } else { 260.0 }),
                 };
+                let width: f32 = if key.changing { f32::min(width, 190.0) } else { width };
                 // A box of its own for each, with its own undo history.
                 let r = ui.add(field(&mut key.typed, hint, width).password(true).id(egui::Id::unique(("key", service.id()))));
                 if server && r.changed() {
@@ -247,7 +261,7 @@ impl Window {
                 }
                 // The server's has no button until something is typed, so leaving the box saves it too.
                 let done = r.lost_focus() && (server || ui.input(|i| i.key_pressed(egui::Key::Enter)));
-                if (save || done) && free && !typed.is_empty() {
+                if (save || done) && free && real && !typed.is_empty() {
                     key.ask_store(service, Some(Some(typed)), ui.ctx());
                 }
             });
@@ -261,7 +275,7 @@ impl Window {
         let result = self.trial.as_ref().and_then(|t| t.result.clone());
         row(ui, |ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add_enabled(!testing && to.url().is_ok(), egui::Button::new("Test")).clicked() {
+                if ui.add_enabled(!testing && to.url().is_ok(), egui::Button::new("Test")).clicked() && self.real {
                     self.start_test(ui.ctx());
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -317,7 +331,7 @@ impl Window {
                         return;
                     }
                     // There is one microphone, so one at a time.
-                    if ui.add_enabled(self.listening.is_none(), egui::Button::new("Say it")).clicked() {
+                    if ui.add_enabled(self.listening.is_none(), egui::Button::new("Say it")).clicked() && self.real {
                         self.listen(&lang, ui.ctx());
                     }
                     if let Some(name) = &heard {

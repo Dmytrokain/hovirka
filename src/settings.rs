@@ -76,7 +76,6 @@ pub struct Settings {
 }
 
 /// What a hotkey is for: a language, by its place in `binds`, or taking back the last text.
-#[allow(dead_code)] // until the windows use it
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Slot {
     Lang(usize),
@@ -89,7 +88,6 @@ impl Settings {
         Hotkey::firsts().find(|k| self.undo_key != Some(*k) && self.binds.iter().all(|b| b.key != *k))
     }
 
-    #[allow(dead_code)]
     pub fn hotkey(&self, slot: Slot) -> Option<Hotkey> {
         match slot {
             Slot::Lang(i) => self.binds.get(i).map(|b| b.key),
@@ -98,13 +96,11 @@ impl Settings {
     }
 
     /// Who else uses this hotkey.
-    #[allow(dead_code)]
     pub fn user_of(&self, key: Hotkey, except: Slot) -> Option<Slot> {
         (0..self.binds.len()).map(Slot::Lang).chain([Slot::Undo]).find(|s| *s != except && self.hotkey(*s) == Some(key))
     }
 
     /// Gives the hotkey to this one. Whoever had it gets the old one, so that no key means two things.
-    #[allow(dead_code)]
     pub fn give(&mut self, slot: Slot, key: Hotkey) {
         let (old, other) = (self.hotkey(slot), self.user_of(key, slot));
         for (slot, key) in [(Some(slot), Some(key)), (other, old)] {

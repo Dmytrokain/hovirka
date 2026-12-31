@@ -8,7 +8,8 @@ use eframe::egui::{self, Align, Color32, FontId, Frame, Layout, Margin, PointerB
 use crate::cloud::{Service, Target};
 use crate::demo::{Demo, Look, Options, Stage, View};
 use crate::keys::Hotkey;
-use crate::settings_window::{ACCENT, Mode, Window, accent_button, bold, card, colors, field, keycap, line, open, row, segments, switch_row};
+use crate::settings::Slot;
+use crate::settings_window::{Mode, Window, accent, accent_button, bold, card, colors, field, line, link, open_tab, row, segments, switch_row};
 use crate::{langs, words};
 
 pub(crate) const CHANGES_URL: &str = "https://github.com/Dmytrokain/hovirka/releases";
@@ -244,7 +245,7 @@ impl Show {
         }
         let p = ui.painter().with_clip_rect(all.intersect(ui.clip_rect()));
         p.rect_filled(all, 0.0, NIGHT);
-        let box_bottom = paper(&p, all, &v.typed);
+        let box_bottom = paper(&p, all, &v.typed, accent(ui));
         words_and_wave(&p, all, &v, key_name, (box_bottom + under.top()) / 2.0, now);
 
         if let Some((rect, name, focused)) = key {
@@ -315,7 +316,7 @@ impl Show {
         for i in 0..5 {
             let width = if i == step { 16.0 } else { 7.0 };
             let dot = Rect::from_min_size(pos2(x, footer.center().y - 3.5), vec2(width, 7.0));
-            ui.painter().rect_filled(dot, 3.5, if i == step { ACCENT } else { c.quiet.gamma_multiply(0.45) });
+            ui.painter().rect_filled(dot, 3.5, if i == step { accent(ui) } else { c.quiet.gamma_multiply(0.45) });
             x += width + 7.0;
         }
         let mut left = ui.new_child(UiBuilder::new().max_rect(footer).layout(Layout::left_to_right(Align::Center)));
@@ -343,14 +344,19 @@ impl Show {
         let (Some(b), Some(model)) = (w.s.binds.first().cloned(), w.wanted().first().copied()) else { return };
         card(ui, |ui| {
             row(ui, |ui| {
-                keycap(ui, &b.key.name());
-                ui.label(langs::name(&b.lang).unwrap_or("?"));
+                // The key can be chosen right here.
+                w.key_button(ui, Slot::Lang(0));
+                w.reset_link(ui, Slot::Lang(0));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if let Some(m) = model {
                         w.status(ui, m, false);
                     }
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        ui.add(egui::Label::new(langs::name(&b.lang).unwrap_or("?")).truncate());
+                    });
                 });
             });
+            w.key_note(ui, Slot::Lang(0));
         });
     }
 
@@ -395,7 +401,7 @@ impl Show {
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.button("Set it up…").clicked() {
-                        w.problem = open("--settings").err();
+                        w.problem = open_tab("ai").err();
                     }
                 });
             });
@@ -436,7 +442,7 @@ fn snippet(phrase: &str, text: &str) -> Option<String> {
 }
 
 /// The program's text box with its cursor. Returns its bottom.
-fn paper(p: &egui::Painter, all: Rect, typed: &str) -> f32 {
+fn paper(p: &egui::Painter, all: Rect, typed: &str, cursor: Color32) -> f32 {
     let mut job = LayoutJob::simple(typed.into(), FontId::proportional(15.0), INK, 332.0);
     job.wrap.max_rows = 4;
     job.sections.iter_mut().for_each(|s| s.format.line_height = Some(22.0));
@@ -447,7 +453,7 @@ fn paper(p: &egui::Painter, all: Rect, typed: &str) -> f32 {
     let end = text.pos_from_cursor(egui::text::CCursor::new(typed.chars().count()));
     p.galley(at, text, INK);
     let caret = Rect::from_min_size(at + vec2(end.left() + 1.0, end.top() + 2.0), vec2(2.0, 18.0));
-    p.rect_filled(caret, 0.0, ACCENT);
+    p.rect_filled(caret, 0.0, cursor);
     rect.bottom()
 }
 
@@ -512,11 +518,6 @@ pub(crate) fn centered(ui: &mut Ui, text: &str, font: FontId, color: Color32, wi
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), galley.size().y), Sense::hover());
     ui.painter().galley(pos2(r.center().x, r.top()), galley, color);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
-}
-
-pub(crate) fn link(ui: &mut Ui, text: &str) -> egui::Response {
-    let color = if ui.visuals().dark_mode { Color32::from_rgb(0x99, 0xEB, 0xFF) } else { ACCENT };
-    ui.add(egui::Button::new(RichText::new(text).color(color)).frame(false))
 }
 
 #[cfg(test)]

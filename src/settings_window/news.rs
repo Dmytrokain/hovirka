@@ -4,7 +4,7 @@ use eframe::egui::{self, Align, FontId, Layout, RichText, Sense, Ui, UiBuilder, 
 
 use super::*;
 use crate::settings::NEWS;
-use crate::tour_window::{CHANGES_URL, Show, centered, link};
+use crate::tour_window::{CHANGES_URL, Show, centered};
 
 impl Show {
     pub(crate) fn news(&mut self, w: &mut Window, ui: &mut Ui) {
@@ -13,10 +13,14 @@ impl Show {
         ui.add_space(8.0);
         centered(ui, "End a dictation with a request, and it’s rewritten or translated. Everything here is off until you want it.", FontId::proportional(14.0), c.quiet, 340.0);
         ui.add_space(20.0);
-        let mut settings = false;
+        let mut tab = None;
         card(ui, |ui| {
-            let mut set_up = |ui: &mut Ui, button: &str| settings |= ui.button(button).clicked();
-            item(ui, "Rewrite with AI", "With Claude, GPT or a server of your own.", |ui| set_up(ui, "Set it up…"));
+            let mut set_up = |ui: &mut Ui, button: &str, at: &'static str| {
+                if ui.button(button).clicked() {
+                    tab = Some(at);
+                }
+            };
+            item(ui, "Rewrite with AI", "With Claude, GPT or a server of your own.", |ui| set_up(ui, "Set it up…", "ai"));
             line(ui);
             item(ui, "Hands-free", "Tap the key twice, then speak without holding it.", |ui| _ = switch(ui, &mut w.s.hands_free, "Hands-free"));
             line(ui);
@@ -24,12 +28,14 @@ impl Show {
                 self.commands_chosen |= switch(ui, &mut w.s.commands, "Spoken commands");
             });
             line(ui);
-            item(ui, "Undo key", "One press takes back what was just dictated.", |ui| set_up(ui, "Choose a key…"));
+            item(ui, "Undo key", "One press takes back what was just dictated.", |ui| set_up(ui, "Choose a key…", "languages"));
             line(ui);
-            item(ui, "Snippets and app rules", "A phrase for a longer text; a style for each app.", |ui| set_up(ui, "Add some…"));
+            item(ui, "Snippets and app rules", "A phrase for a longer text; a style for each app.", |ui| set_up(ui, "Add some…", "words"));
+            line(ui);
+            item(ui, "Make it yours", "Themes, colours and keys of your own.", |ui| set_up(ui, "Choose…", "look"));
         });
-        if settings {
-            w.problem = open("--settings").err();
+        if let Some(tab) = tab {
+            w.problem = open_tab(tab).err();
         }
         if let Some(p) = &w.problem {
             ui.add(egui::Label::new(RichText::new(p).size(12.5).color(c.bad)).wrap());

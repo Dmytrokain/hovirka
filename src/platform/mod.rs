@@ -45,7 +45,7 @@ pub use secrets::{secret, set_secret};
 
 #[cfg(unix)]
 mod single;
-mod text;
+pub mod text;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -57,7 +57,6 @@ const RECORD_FOR: Duration = Duration::from_secs(30);
 const LET_GO: Duration = Duration::from_secs(2);
 
 /// Keys are recorded while this lives: see `record`.
-#[allow(dead_code)] // until the windows use it
 pub struct Recording(Arc<AtomicBool>);
 
 impl Drop for Recording {
@@ -68,7 +67,6 @@ impl Drop for Recording {
 
 /// What a recording has taken from other programs, where it's one by one (Windows and macOS).
 #[cfg(not(target_os = "linux"))]
-#[allow(dead_code)] // until the windows use it
 struct Recorded {
     on_key: Box<dyn FnMut(u32, bool) + Send>,
     over: Arc<AtomicBool>,
@@ -80,7 +78,6 @@ struct Recorded {
 }
 
 #[cfg(not(target_os = "linux"))]
-#[allow(dead_code)]
 impl Recorded {
     fn new(on_key: impl FnMut(u32, bool) + Send + 'static) -> (Recorded, Recording) {
         let over = Arc::new(AtomicBool::new(false));

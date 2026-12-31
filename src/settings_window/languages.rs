@@ -3,12 +3,13 @@
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
-use eframe::egui::{self, Align, ComboBox, Layout, PopupCloseBehavior, RichText, ScrollArea, Sense, Ui, vec2};
+use eframe::egui::{self, Align, Layout, PopupCloseBehavior, RichText, ScrollArea, Sense, Ui, vec2};
 
 use super::*;
-use crate::keys::{Bind, Hotkey};
+use crate::keys::Bind;
 use crate::langs::{self, Model};
 use crate::models;
+use crate::settings::Slot;
 
 // ---- Downloads ----
 
@@ -51,7 +52,7 @@ impl Window {
             return;
         }
         let Some(d) = self.downloads.get(m.name).cloned() else {
-            if download {
+            if download && self.real {
                 self.start_download(m, ui.ctx());
             } else {
                 quiet(ui, "Not downloaded");
@@ -73,7 +74,7 @@ impl Window {
                 quiet(ui, &format!("{:.0}%", part * 100.0));
                 let (bar, r) = ui.allocate_exact_size(vec2(64.0, 4.0), Sense::hover());
                 ui.painter().rect_filled(bar, 2.0, c.line);
-                ui.painter().rect_filled(bar.with_max_x(bar.left() + bar.width() * part), 2.0, ACCENT);
+                ui.painter().rect_filled(bar.with_max_x(bar.left() + bar.width() * part), 2.0, accent(ui));
                 r.on_hover_text(format!("Downloading {} MB, once", m.bytes / 1_000_000));
             }
         }
@@ -103,23 +104,6 @@ impl Window {
         clicked
     }
 
-    pub(super) fn key_box(&mut self, ui: &mut Ui, row: usize) {
-        let old = self.s.binds[row].key;
-        let mut key = old;
-        ComboBox::from_id_salt(("key", row)).width(140.0).selected_text(key.name()).show_ui(ui, |ui| {
-            compact(ui);
-            for h in Hotkey::firsts() {
-                // The undo key can't also dictate.
-                ui.add_enabled_ui(self.s.undo_key != Some(h), |ui| ui.selectable_value(&mut key, h, h.name()));
-            }
-        });
-        // One key can't mean two languages: they swap.
-        if key != old {
-            self.s.binds.iter_mut().filter(|b| b.key == key).for_each(|b| b.key = old);
-            self.s.binds[row].key = key;
-        }
-    }
-
     /// The chosen languages, each with its status, its key and a way to remove it; then a way to add one.
     pub(super) fn languages(&mut self, ui: &mut Ui) {
         let wanted = self.wanted();
@@ -130,25 +114,54 @@ impl Window {
                 line(ui);
             }
             for (i, model) in wanted.into_iter().enumerate() {
+                // Removed or replaced elsewhere during this frame.
+                let Some(lang) = self.s.binds.get(i).map(|b| b.lang.clone()) else { break };
                 row(ui, |ui| {
-                    ui.label(langs::name(&self.s.binds[i].lang).unwrap_or("?"));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if cross(ui).on_hover_text("Remove this language").clicked() {
                             remove = Some(i);
                         }
-                        self.key_box(ui, i);
-                        if let Some(m) = model {
+                        self.key_button(ui, Slot::Lang(i));
+                        self.reset_link(ui, Slot::Lang(i));
+                        // The setup waits for them all, so there it says that one is ready too.
+                        if let Some(m) = model.filter(|m| self.mode == Mode::Setup || models::find(m).is_none()) {
                             self.status(ui, m, true);
                         }
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                            ui.add(egui::Label::new(langs::name(&lang).unwrap_or("?")).truncate());
+                        });
                     });
                 });
+                self.key_note(ui, Slot::Lang(i));
                 line(ui);
             }
             row(ui, |ui| self.add_button(ui));
         });
         if let Some(i) = remove {
             self.s.binds.remove(i);
+            // What was being chosen or said is about places that have moved.
+            (self.choosing, self.note) = (None, None);
         }
+    }
+
+    pub(super) fn languages_tab(&mut self, ui: &mut Ui) {
+        section(ui, "Languages and their keys");
+        self.languages(ui);
+        caption(ui, "Click a key, then press the one you want, or several together, such as Ctrl + Alt + Space. Esc cancels.");
+        section(ui, "Undo key");
+        card(ui, |ui| {
+            row(ui, |ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    self.key_button(ui, Slot::Undo);
+                    self.reset_link(ui, Slot::Undo);
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        ui.add(egui::Label::new("Takes back what was just dictated").truncate());
+                    });
+                });
+            });
+            self.key_note(ui, Slot::Undo);
+        });
+        caption(ui, "Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.");
     }
 
     pub(super) fn add_button(&mut self, ui: &mut Ui) {

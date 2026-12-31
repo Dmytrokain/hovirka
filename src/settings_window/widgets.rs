@@ -4,10 +4,26 @@ use std::sync::Arc;
 
 use eframe::egui::{self, Align, Color32, CornerRadius, FontData, FontFamily, FontId, Frame, Layout, Margin, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextStyle, Theme, Ui, Vec2, pos2, vec2};
 
+use crate::look::{self, Look};
 use crate::platform;
 
-/// The system's accent blue, for whatever is switched on, chosen or in progress.
-pub(crate) const ACCENT: Color32 = Color32::from_rgb(0x00, 0x67, 0xC0);
+/// The color of the chosen theme's buttons, for whatever is switched on, chosen or in progress: see `apply_look`.
+pub(crate) fn accent(ui: &Ui) -> Color32 {
+    ui.visuals().selection.bg_fill
+}
+
+/// Colors the windows as the user chose: the theme's buttons, and light or dark.
+pub(crate) fn apply_look(ctx: &egui::Context, look: &Look) {
+    let [r, g, b] = look.theme().button;
+    for theme in [Theme::Dark, Theme::Light] {
+        ctx.style_mut_of(theme, |s| s.visuals.selection.bg_fill = Color32::from_rgb(r, g, b));
+    }
+    ctx.set_theme(match look.windows {
+        look::Windows::System => egui::ThemePreference::System,
+        look::Windows::Light => egui::ThemePreference::Light,
+        look::Windows::Dark => egui::ThemePreference::Dark,
+    });
+}
 
 pub(crate) struct Colors {
     pub(crate) page: Color32,
@@ -91,7 +107,8 @@ pub(crate) fn style(ctx: &egui::Context) {
             v.window_stroke = Stroke::new(1.0, c.line);
             v.menu_corner_radius = CornerRadius::same(8);
             v.extreme_bg_color = c.control;
-            v.selection.bg_fill = ACCENT;
+            let [r, g, b] = look::THEMES[0].button;
+            v.selection.bg_fill = Color32::from_rgb(r, g, b);
             v.selection.stroke = Stroke::new(1.0, Color32::WHITE);
             v.error_fg_color = c.bad;
             v.override_text_color = Some(c.text);
@@ -180,13 +197,28 @@ pub(crate) fn caption(ui: &mut Ui, text: &str) {
 }
 
 pub(crate) fn accent_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
-    let b = egui::Button::new(RichText::new(text).color(Color32::WHITE)).fill(ACCENT).stroke(Stroke::NONE).min_size(vec2(0.0, 32.0));
+    let b = egui::Button::new(RichText::new(text).color(Color32::WHITE)).fill(accent(ui)).stroke(Stroke::NONE).min_size(vec2(0.0, 32.0));
     ui.add_enabled(enabled, b)
 }
 
 /// The accent as text, readable on either theme.
 pub(crate) fn accent_text(ui: &Ui) -> Color32 {
-    if ui.visuals().dark_mode { Color32::from_rgb(0x99, 0xEB, 0xFF) } else { ACCENT }
+    let accent = accent(ui);
+    if !ui.visuals().dark_mode {
+        return accent;
+    }
+    // The usual blue has the system's own pale one; another is made lighter until it can be read.
+    if accent == Color32::from_rgb(0x00, 0x67, 0xC0) {
+        return Color32::from_rgb(0x99, 0xEB, 0xFF);
+    }
+    let [r, g, b] = look::readable([accent.r(), accent.g(), accent.b()], [DARK.card.r(), DARK.card.g(), DARK.card.b()]);
+    Color32::from_rgb(r, g, b)
+}
+
+/// The accent as text to click.
+pub(crate) fn link(ui: &mut Ui, text: &str) -> Response {
+    let color = accent_text(ui);
+    ui.add(egui::Button::new(RichText::new(text).color(color)).frame(false))
 }
 
 /// Closer lines for the lists that open.
@@ -203,7 +235,7 @@ pub(crate) fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
     let (rect, r) = ui.allocate_exact_size(SIZE, Sense::click());
     let t = ui.ctx().animate_bool_responsive(r.id, *on);
     let p = ui.painter();
-    let fill = c.card.lerp_to_gamma(ACCENT, t);
+    let fill = c.card.lerp_to_gamma(accent(ui), t);
     p.rect_filled(rect, SIZE.y / 2.0, fill);
     if t < 1.0 {
         p.rect_stroke(rect, SIZE.y / 2.0, Stroke::new(1.0, c.quiet.gamma_multiply(1.0 - t)), StrokeKind::Inside);
@@ -212,7 +244,7 @@ pub(crate) fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
     let knob = if *on { Color32::WHITE } else { c.quiet };
     p.circle_filled(pos2(x, rect.center().y), if r.hovered() { 7.0 } else { 6.0 }, knob);
     if r.has_focus() {
-        p.rect_stroke(rect.expand(3.0), SIZE.y / 2.0 + 3.0, Stroke::new(2.0, ACCENT), StrokeKind::Outside);
+        p.rect_stroke(rect.expand(3.0), SIZE.y / 2.0 + 3.0, Stroke::new(2.0, accent(ui)), StrokeKind::Outside);
     }
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, *on, label));
     if r.clicked() {
@@ -277,10 +309,10 @@ pub(crate) fn segments(ui: &mut Ui, names: &[&str], chosen: usize) -> Option<usi
         let r = ui.interact(part, ui.scope_id().with(("segment", i)), Sense::click());
         let on = i == chosen;
         if on || r.hovered() {
-            ui.painter().rect_filled(part, 4.0, if on { ACCENT } else { c.hover });
+            ui.painter().rect_filled(part, 4.0, if on { accent(ui) } else { c.hover });
         }
         if r.has_focus() {
-            ui.painter().rect_stroke(part, 4.0, Stroke::new(2.0, ACCENT), StrokeKind::Outside);
+            ui.painter().rect_stroke(part, 4.0, Stroke::new(2.0, accent(ui)), StrokeKind::Outside);
         }
         ui.painter().galley(part.center() - text.size() / 2.0, text, if on { Color32::WHITE } else { c.text });
         r.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, names[i]));

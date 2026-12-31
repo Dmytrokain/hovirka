@@ -176,7 +176,7 @@ fn menu_row(ui: &mut Ui, title: &str, new: bool) -> bool {
     let text = ui.painter().text(pos2(r.left() + 10.0, r.center().y), egui::Align2::LEFT_CENTER, title, FontId::proportional(14.0), c.text);
     if new {
         let mark = egui::Rect::from_min_size(pos2(text.right() + 8.0, r.center().y - 9.0), vec2(36.0, 18.0));
-        ui.painter().rect_filled(mark, 9.0, ACCENT);
+        ui.painter().rect_filled(mark, 9.0, accent(ui));
         ui.painter().text(mark.center(), egui::Align2::CENTER_CENTER, "New", FontId::new(11.0, bold()), Color32::WHITE);
     }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
