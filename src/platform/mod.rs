@@ -168,6 +168,7 @@ pub enum Tell {
     Setup,
     Pause,
     Resume,
+    Update,
 }
 
 /// Only Windows has the panel.

@@ -65,14 +65,16 @@ fn open_with(args: &[&str]) -> Result<(), String> {
     std::env::current_exe().and_then(|e| program(e).args(args).spawn()).map(reap).map_err(|e| format!("Can't open the window: {e}"))
 }
 
-/// What the running app gives the panel, in its environment: the last text, and whether dictation is paused.
+/// What the running app gives the panel, in its environment: the last text, whether dictation is paused, and whether the
+/// app can look for updates.
 pub const LAST_TEXT: &str = "HOVIRKA_LAST_TEXT";
 pub const PAUSED: &str = "HOVIRKA_PAUSED";
+pub const UPDATES: &str = "HOVIRKA_UPDATES";
 
 /// To start a program that isn't given what the panel was: the last text is no business of the browser's.
 fn program(path: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     let mut c = std::process::Command::new(path);
-    c.env_remove(LAST_TEXT).env_remove(PAUSED);
+    c.env_remove(LAST_TEXT).env_remove(PAUSED).env_remove(UPDATES);
     c
 }
 
@@ -169,9 +171,10 @@ pub(crate) struct Window {
     /// The setup's step: the permissions (if the system has any), the languages, a try.
     step: usize,
     try_text: String,
-    /// The panel: the last text and whether dictation is paused, from the running app.
+    /// The panel: the last text, whether dictation is paused and whether there can be updates, from the running app.
     last: String,
     paused: bool,
+    updates: bool,
     /// The panel: the last text as the user corrects it, and the entries that suggests.
     corrected: String,
     suggested: Vec<String>,
@@ -231,6 +234,7 @@ impl Window {
             suggested: Vec::new(),
             height: 0.0,
             paused: std::env::var_os(PAUSED).is_some(),
+            updates: std::env::var_os(UPDATES).is_some(),
             frames: 0,
             was_focused: false,
             show: matches!(mode, Mode::Tour | Mode::News).then(|| Show::new(mode)),
