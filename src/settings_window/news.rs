@@ -24,7 +24,7 @@ impl Show {
             line(ui);
             item(ui, tr("Slang"), tr("Ready words for IT, games, friends and more."), |ui| {
                 if ui.button(tr("Choose…")).clicked() {
-                    tab = Some("words");
+                    tab = Some("slang");
                 }
             });
             line(ui);
