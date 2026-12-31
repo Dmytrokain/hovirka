@@ -8,8 +8,8 @@ No languages chosen	Мови не вибрано
 Hovirka is on	Hovirka працює
 Hold {key} to speak	Утримуйте {key} і говоріть
 Not rewritten: {error}	Не переписано: {error}
-Not typed, as you switched windows. It's kept as the last text	Вікно змінилося, тому текст не надруковано. Він збережений як останній
-Your words weren't typed, as you switched windows. They're kept as the last text	Вікно змінилося, тому ваші слова не надруковано. Вони збережені як останній текст
+Not typed, as you switched windows. It's kept as the last text	Вікно змінилося, тому текст не надруковано. Його збережено як останній
+Your words weren't typed, as you switched windows. They're kept as the last text	Вікно змінилося, тому ваші слова не надруковано. Їх збережено як останній текст
 Can't open the settings: {error}	Не вдалося відкрити налаштування: {error}
 Can't open the panel: {error}	Не вдалося відкрити панель: {error}
 Settings…	Налаштування…
