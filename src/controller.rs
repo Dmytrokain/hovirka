@@ -219,6 +219,10 @@ pub fn paused() -> bool {
 /// A key went down or up. Returns whether to hide that from other programs. Must be quick.
 pub fn key_event(code: u32, down: bool) -> bool {
     INPUTS.fetch_add(1, Relaxed);
+    // A modifier whose release wasn't seen must not turn combinations on, or keep them from working.
+    if down {
+        let_go_of_missed();
+    }
     let mut keys = KEYS.lock().unwrap();
     if paused() && keys.held().is_none() {
         if down {
@@ -227,7 +231,13 @@ pub fn key_event(code: u32, down: bool) -> bool {
         return false;
     }
     let (was_locked, was_undoing) = (keys.locked(), keys.undo_modifier_down());
-    let (action, hide) = keys.event(code, down);
+    let (mut action, mut hide) = keys.event(code, down);
+    let undoing = keys.undo_modifier_down() && !was_undoing;
+    // The settings are choosing a hotkey. Asked only now, as it reads a file.
+    if (matches!(action, Action::Start(_) | Action::Undo) || undoing) && platform::recording_elsewhere() {
+        keys.ignore();
+        (action, hide) = (Action::None, false);
+    }
     if keys.locked() && !was_locked {
         send(Msg::Locked);
     }
@@ -242,6 +252,14 @@ pub fn key_event(code: u32, down: bool) -> bool {
         send(Msg::Key(action, Instant::now()));
     }
     hide
+}
+
+/// Lets go of the modifiers that the system says are up.
+fn let_go_of_missed() {
+    let gone = KEYS.lock().unwrap().missed(platform::is_down); // `key_event` below locks them again
+    for code in gone {
+        key_event(code, false);
+    }
 }
 
 fn send(msg: Msg) {
@@ -400,6 +418,9 @@ fn tag(lang: &str) -> String {
 fn key_tag(lang: &str) -> String {
     let Some(b) = settings::get().binds.into_iter().find(|b| b.lang == lang) else { return String::new() };
     let name = b.key.name();
+    if b.key.with != 0 {
+        return name; // all of a combination has to be said
+    }
     let short = if cfg!(target_os = "macos") {
         [("Option", "⌥"), ("Command", "⌘"), ("Control", "⌃")].iter().find(|(n, _)| name.contains(n)).map(|(_, k)| *k)
     } else {
@@ -480,6 +501,10 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
         };
         match msg {
             Ok(Msg::Key(Action::Start(lang), at)) => {
+                // A combination that grew out of the key already held takes over.
+                if label.listening.is_some() {
+                    _ = audio.send(Cmd::Cancel);
+                }
                 _ = audio.send(Cmd::Start(lang.clone(), at));
                 platform::hotkey_pressed();
                 label::tags(&tag(&lang), &key_tag(&lang));
@@ -514,7 +539,16 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 label.rest();
             }
             // Deleting takes a while, and may wait for typing; the label has to keep moving.
-            Ok(Msg::Key(Action::Undo, _)) => _ = std::thread::spawn(undo),
+            Ok(Msg::Key(Action::Undo, _)) => {
+                // An undo combination may have grown out of a dictation key that's being held.
+                if label.listening.is_some() && !KEYS.lock().unwrap().locked() {
+                    _ = audio.send(Cmd::Cancel);
+                    label.listening = None;
+                    label.rest();
+                }
+                platform::hotkey_pressed(); // the rest of a combination is still to be let go
+                std::thread::spawn(undo);
+            }
             Ok(Msg::Key(Action::None, _)) => {}
             Ok(Msg::Notice(t)) => {
                 if label.listening.is_none() {
@@ -575,6 +609,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
 
 /// If the release wasn't seen (screen locked, or a program in front that hides its keys), don't keep recording.
 fn release_if_missed(since: Instant) {
+    let_go_of_missed();
     let mut keys = KEYS.lock().unwrap();
     if since.elapsed() >= MAX_LOCKED && keys.unlock() {
         return send(Msg::Key(Action::Stop, Instant::now()));

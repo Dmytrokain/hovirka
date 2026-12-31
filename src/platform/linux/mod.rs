@@ -2,6 +2,7 @@
 //! and a StatusNotifierItem tray icon. On Wayland this only reaches programs that run through XWayland.
 
 mod label;
+mod record;
 mod tray;
 mod typing;
 mod update;
@@ -19,9 +20,11 @@ use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, GrabMode, ModMask, W
 use x11rb::rust_connection::RustConnection;
 
 use super::{APP, single};
-use crate::keys::{KEYS, Hotkey};
+use crate::keys::{ALT, CTRL, KEYS, META, SHIFT};
 use crate::{controller, settings};
 pub use single::quit_running;
+#[allow(unused_imports)] // until the windows use it
+pub use record::{record, recording_elsewhere};
 pub use typing::{backspace, type_text};
 
 /// The connection that watches the keys.
@@ -102,18 +105,31 @@ pub fn focus() -> Option<u64> {
     active_window().map(|(_, w)| w as u64)
 }
 
-/// Grabs the hotkeys that other programs shouldn't get. Raw events keep reporting them to us.
+/// Grabs the hotkeys that other programs shouldn't get; a combination's key only with its modifiers. Raw events keep reporting them to us.
 pub fn hotkeys_changed() {
     let Some((conn, root)) = X.get() else { return };
     let s = settings::get();
     for k in KEYS.iter().filter(|k| k.modifier == 0) {
-        let h = Hotkey::alone(k.code);
         _ = conn.ungrab_key(k.code as u8, *root, ModMask::ANY).map(|c| c.ignore_error());
-        if s.binds.iter().any(|b| b.key == h) || s.undo_key == Some(h) {
-            _ = conn.grab_key(false, *root, ModMask::ANY, k.code as u8, GrabMode::ASYNC, GrabMode::ASYNC).map(|c| c.ignore_error());
+        for h in s.binds.iter().map(|b| b.key).chain(s.undo_key).filter(|h| h.code == Some(k.code)) {
+            for mods in grab_masks(h.with) {
+                _ = conn.grab_key(false, *root, mods, k.code as u8, GrabMode::ASYNC, GrabMode::ASYNC).map(|c| c.ignore_error());
+            }
         }
     }
     _ = conn.flush();
+}
+
+/// What to grab a key with: any modifiers for a key alone. A combination's, also with Caps Lock and Num Lock on, as
+/// X11 counts them as modifiers.
+fn grab_masks(with: u8) -> Vec<ModMask> {
+    if with == 0 {
+        return vec![ModMask::ANY];
+    }
+    let kinds = [(CTRL, ModMask::CONTROL), (ALT, ModMask::M1), (SHIFT, ModMask::SHIFT), (META, ModMask::M4)];
+    let mask = kinds.iter().filter(|k| with & k.0 != 0).fold(0, |all, k| all | u16::from(k.1));
+    let locks = [0, u16::from(ModMask::LOCK), u16::from(ModMask::M2), u16::from(ModMask::LOCK) | u16::from(ModMask::M2)];
+    locks.iter().map(|l| ModMask::from(mask | l)).collect()
 }
 
 pub fn hotkey_pressed() {}

@@ -8,6 +8,7 @@ use std::ffi::c_void;
 use std::path::PathBuf;
 use std::process::Command;
 use std::ptr::{NonNull, null, null_mut};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicPtr, Ordering::Relaxed};
 use std::sync::mpsc::channel;
 use std::time::Duration;
@@ -24,7 +25,7 @@ use objc2_quartz_core::CATransaction;
 use objc2_foundation::{NSLocale, NSPoint, NSRect, NSSize};
 
 use super::text::Text;
-use super::{APP, Access, Need, Permission, single};
+use super::{APP, Access, Need, Permission, Recorded, Recording, single};
 use crate::controller;
 use crate::settings::{self, NEWS};
 
@@ -45,6 +46,8 @@ struct Ui {
 
 thread_local!(static UI: OnceCell<Ui> = const { OnceCell::new() });
 static TAP: AtomicPtr<CFMachPort> = AtomicPtr::new(null_mut());
+/// Set while a hotkey is being chosen.
+static RECORDED: Mutex<Option<Recorded>> = Mutex::new(None);
 
 pub fn run(first_run: bool) -> Result<(), String> {
     if !single::start(|| on_main(|_| quit()))? {
@@ -180,14 +183,43 @@ fn listen() -> bool {
     true
 }
 
-/// The bit that says this very modifier key is down; the usual flags don't tell left from right.
+/// The bit that says this very modifier key is down (NX_DEVICE...KEYMASK); the usual flags don't tell left from right.
 fn modifier_bit(code: u32) -> Option<u64> {
     match code {
+        59 => Some(0x1),
+        56 => Some(0x2),
+        60 => Some(0x4),
+        55 => Some(0x8),
         54 => Some(0x10),
+        58 => Some(0x20),
         61 => Some(0x40),
         62 => Some(0x2000),
         _ => None,
     }
+}
+
+/// Takes the keys for the caller: see `platform`.
+#[allow(dead_code)] // until the windows use it
+pub fn record(on_key: impl FnMut(u32, bool) + Send + 'static) -> Result<Recording, String> {
+    if !listening() {
+        return Err(format!("Allow {APP} under Accessibility in System Settings first."));
+    }
+    let (recorded, recording) = Recorded::new(on_key);
+    *RECORDED.lock().unwrap() = Some(recorded);
+    Ok(recording)
+}
+
+/// Whether the recording takes this event, and whether to hide it then. None if there's no recording.
+fn recorded(code: u32, down: bool, repeat: bool) -> Option<bool> {
+    // Taken out while it runs, so that what it calls may start another recording.
+    let mut r = RECORDED.lock().unwrap().take()?;
+    if r.finished() {
+        return None;
+    }
+    // A repeat of a key that wasn't taken: it's held since before.
+    let hide = r.event(code, down, repeat);
+    RECORDED.lock().unwrap().get_or_insert(r);
+    Some(hide)
 }
 
 /// Sees every key press and click. Of the keys only the hotkeys matter; nothing is stored. Must return fast.
@@ -214,6 +246,10 @@ unsafe extern "C-unwind" fn on_event(_: CGEventTapProxy, kind: CGEventType, even
         // Another modifier changing counts as a key press if any flag of it is on; that is close enough to cancel.
         _ => modifier_bit(code).map_or(true, |b| CGEvent::flags(e).0 & b != 0),
     };
+    let repeat = CGEvent::integer_value_field(e, CGEventField::KeyboardEventAutorepeat) != 0;
+    if let Some(hide) = recorded(code, down, repeat) {
+        return if hide { null_mut() } else { pass };
+    }
     if controller::key_event(code, down) && kind != CGEventType::FlagsChanged { null_mut() } else { pass }
 }
 
@@ -223,11 +259,13 @@ pub fn hotkeys_changed() {}
 pub fn hotkey_pressed() {}
 
 pub fn is_down(code: u32) -> Option<bool> {
-    // The key state is always "up" for the right-hand modifiers; their flag isn't.
+    // The key state is always "up" for the right-hand modifiers; their flag isn't. It's the same for both sides, which
+    // is enough: in a combination either counts.
     let flag = match code {
-        54 => Some(CGEventFlags::MaskCommand),
-        61 => Some(CGEventFlags::MaskAlternate),
-        62 => Some(CGEventFlags::MaskControl),
+        54 | 55 => Some(CGEventFlags::MaskCommand),
+        58 | 61 => Some(CGEventFlags::MaskAlternate),
+        59 | 62 => Some(CGEventFlags::MaskControl),
+        56 | 60 => Some(CGEventFlags::MaskShift),
         _ => None,
     };
     Some(match flag {
@@ -278,7 +316,9 @@ const SHIFT: u16 = 56;
 /// With Command or Control still down, letters would act as shortcuts, and Backspace would take whole words.
 fn wait_for_modifiers() {
     let held = CGEventFlags::MaskCommand | CGEventFlags::MaskControl | CGEventFlags::MaskAlternate | CGEventFlags::MaskShift;
-    while CGEventSource::flags_state(CGEventSourceStateID::CombinedSessionState).intersects(held) {
+    let since = std::time::Instant::now();
+    // Not forever: a stuck key mustn't keep the words.
+    while CGEventSource::flags_state(CGEventSourceStateID::CombinedSessionState).intersects(held) && since.elapsed() < Duration::from_secs(10) {
         std::thread::sleep(Duration::from_millis(10));
     }
 }

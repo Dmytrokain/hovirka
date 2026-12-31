@@ -1,6 +1,6 @@
 //! Putting text into other programs.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::DataExchange::*;
@@ -31,10 +31,12 @@ fn press(vk: u16, flags: u32) -> INPUT {
     key(vk, unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) } as u16, flags)
 }
 
-/// With Ctrl or Alt still down, letters would act as shortcuts, and Backspace would take whole words.
+/// With Ctrl or Alt still down, letters would act as shortcuts, and Backspace would take whole words. Not forever:
+/// the system may be wrong about a key, and then the words mustn't be stuck.
 fn wait_for_modifiers() {
     let held = || [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN].iter().any(|&k| unsafe { GetAsyncKeyState(k as i32) } < 0);
-    while held() {
+    let since = Instant::now();
+    while held() && since.elapsed() < Duration::from_secs(10) {
         std::thread::sleep(Duration::from_millis(10));
     }
 }

@@ -1,6 +1,7 @@
 //! Windows: a low-level keyboard hook, `SendInput`, and plain Win32 windows.
 
 mod overlay;
+mod record;
 mod tray;
 mod typing;
 mod update;
@@ -26,6 +27,8 @@ use crate::controller;
 use tray::Choice;
 pub use typing::{backspace, mask_alt as hotkey_pressed, type_text};
 use win::w;
+#[allow(unused_imports)] // until the windows use it
+pub use record::record;
 
 const CLASS: &str = "hovirka";
 
@@ -91,10 +94,11 @@ pub fn run(first_run: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Layouts with AltGr send a fake Left Ctrl with this scan code along with Right Alt.
+const ALTGR_FAKE_CTRL: (u32, u32) = (0xA2, 0x21D);
+
 /// Sees every key press. Only the hotkeys matter; nothing is stored. Must return fast.
 unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    /// Layouts with AltGr send a fake Left Ctrl with this scan code along with Right Alt.
-    const ALTGR_FAKE_CTRL: (u32, u32) = (0xA2, 0x21D);
     unsafe {
         if code == HC_ACTION as i32 {
             let k = &*(lp as *const KBDLLHOOKSTRUCT);
