@@ -566,7 +566,7 @@ mod tests {
                 Tab::Dictation => (may.hands_free, may.commands, may.fillers, may.mic, may.live, may.greet) = (now.hands_free, now.commands, now.fillers, now.mic.clone(), now.live, now.greet),
                 Tab::Words => (may.words, may.snippets, may.rules, may.slang) = (now.words.clone(), now.snippets.clone(), now.rules.clone(), now.slang.clone()),
                 Tab::Ai => (may.cloud, may.service, may.server, may.model, may.name, may.heard, may.styles) = (now.cloud, now.service, now.server.clone(), now.model.clone(), now.name.clone(), now.heard.clone(), now.styles.clone()),
-                Tab::Look => may.look = now.look.clone(),
+                Tab::Look => (may.look, may.ui) = (now.look.clone(), now.ui), // and the language of the windows
                 Tab::Help => {}
             }
             assert_eq!(now, may, "{title}");
