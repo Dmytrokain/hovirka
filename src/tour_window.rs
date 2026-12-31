@@ -296,7 +296,7 @@ impl Show {
         let height = if news { 290.0 } else { 300.0 };
         let (all, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         let now = Self::now(ui);
-        let key_name = &w.s.binds.first().map(|b| b.key).or(Hotkey::first(0)).map_or(String::new(), |k| k.name());
+        let key_name = &w.s.binds.first().map(|b| b.key).or(Hotkey::first(0)).map_or(String::new(), |k| k.shown());
         let under = Rect::from_min_max(pos2(all.left(), all.bottom() - 64.0), pos2(all.right(), all.bottom() - 20.0));
         let keyed = !news && self.step == Step::Speak;
 
@@ -413,7 +413,7 @@ impl Show {
     fn tour(&mut self, w: &mut Window, ui: &mut Ui) {
         let step = self.step;
         let c = colors(ui);
-        let key = w.s.binds.first().map(|b| b.key).or(Hotkey::first(0)).map_or(String::new(), |k| k.name());
+        let key = w.s.binds.first().map(|b| b.key).or(Hotkey::first(0)).map_or(String::new(), |k| k.shown());
         let (title, subtitle) = match step {
             Step::Speak => (tr("Hold, speak, let go"), fill("Hold {key} in any app and talk. Your words are typed when you let go. With hands-free on, two quick taps do it too.", &[("key", &key)])),
             Step::Commands => (tr("Say the line breaks too"), tr("“New line”, “new paragraph” and “undo that” do what they say. “Um” can be left out.").into()),
@@ -839,8 +839,9 @@ mod tests {
         }
     }
 
-    /// Names, keys, and the words the sets of slang have in Latin letters.
-    const NAMES: [&str; 14] = ["Hovirka", "UK", "Claude", "GPT", "API", "Anthropic", "OpenAI", "GitHub", "Telegram", "Right Ctrl", "Right Option", "Jarvis", "Max", "EN"];
+    /// Names, keys, and the words the sets of slang have in Latin letters. The button that chooses a key still says
+    /// "Right Ctrl" as the file does.
+    const NAMES: [&str; 15] = ["Hovirka", "UK", "Claude", "GPT", "API", "Anthropic", "OpenAI", "GitHub", "Telegram", "Right Ctrl", "Ctrl", "Option", "Jarvis", "Max", "EN"];
     /// Said by the other files of these windows, which have tables of their own.
     const OTHERS: [&str; 6] = ["Ready", "Download", "Downloading", "Try again", "Reset", "Waiting for the download"];
 
