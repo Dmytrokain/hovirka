@@ -1,0 +1,79 @@
+# Slang sets: how they were made
+
+Eight tab-separated files, UTF-8 without BOM, one header line, 70 to 80 base words each, most useful first.
+
+## How the words were chosen
+
+- I drew up each list from several glossaries, articles and forums together, then checked every word by script against the text of about 700 downloaded pages. Meanings are my own wording. No list was copied as a whole.
+- `sources` are pages where the word, or one of its forms, was found. A few were only seen in search results: Merriam-Webster (cottagecore, copium), esports.gg (crossplay), an nlu.edu.ua manual (КСП).
+- A source shows that the word is used, not always that it explains it. For product names it is often the product's own site.
+- `sure`: high = found on two sites, no ordinary meaning; medium = one site, or the word also has an ordinary meaning; low = not confirmed, no source.
+- Order: first the words a recognizer most likely gets wrong, then the rest, then words with an ordinary meaning, then unconfirmed ones. **The order is judgement, not measured with the speech model.**
+
+## Using the columns
+
+- `ordinary: yes`: use the word as a hint at most, never as the left side of a replacement. The flag covers the forms too (катка, because of "каток").
+- `misheard`: all are guesses, none was tested with the model. Test before using them as `heard = written`.
+- `latin` is one form only. "Pull requests" and the like are not listed.
+- Some words are in two sets (імба, білд, донатити/донат, РПГ with two meanings). Merge them if a user switches on both sets.
+- The apostrophe is the plain `'` (рев'ю, аб'юз). The app should also accept `’`.
+
+## Main sources
+
+- uk-it: DOU articles and forums, dev.ua (GlobalLogic word list), Hillel blog, FoxmindEd, Slovotvir
+- uk-gaming: maidan.kyiv.ua, KTC, Talkpal, Acer, games.24tv.ua, gamedev.dou.ua, PlayUA, Mezha, Slovotvir
+- uk-youth: Osvitoria, Zaxid, Vikna, UNN, Telegraf, Obozrevatel, Wonderzine, two university papers, Slovotvir
+- uk-military: ArmyInform (its 2019 mini-glossary and reports), theses from KNU, NaUKMA and Sumy, a Grinchenko University article, Texty, Suspilne
+- en-tech: official documentation, the Kubernetes, GitHub and MDN glossaries, the Stack Overflow survey, dev-terms, crystl.dev
+- en-gaming: PlayStation, Dictionary.com, BlueStacks, CoinGate, PC Gamer, Tom's Guide, Wikipedia
+- en-internet: Dictionary.com slang pages, Wiktionary, Wikipedia, Yahoo, Buffer, Later, Metricool, Capital FM
+- en-business: Shopify, Capsule, ChartMogul, AWS Startups, ProductLed, AIHR, Gainsight, Wikipedia
+
+## Left out, and why
+
+- Ordinary words with a slang sense, which a blind replacement would break and the model knows: пташка, бавовна, плита, броня, жиза, база, душнила; cap, goat, slay, tea, mid, bet, drip, runway, leverage, bandwidth.
+- Insults and words that dehumanize people: names for enemy soldiers and for people of a region, скуф, альтушка, аватар (for a drinker), ТЦКшник.
+- Sexual words and profanity, also when hidden in an abbreviation: gyatt, lmao, enshittification, shitposting, факап.
+- Russian forms: розгрузка, учебка, радєйка. "Розгрузка" does occur in several sources; the Ukrainian "розвантажка" was not found, so neither is in.
+- Unit names, places and call signs.
+- One-season memes: 6-7, гітара/палітра.
+
+Dated words that stayed: лойс, cheugy, poggers, yeet. "Грумінг" (IT) is being replaced by "рефайнмент", and one DOU discussion calls it outdated.
+
+## Spellings for a native speaker to decide
+
+Counts are how often each spelling occurred in the downloaded pages, so they are only a hint.
+
+| Chosen | Alternative | Note |
+|---|---|---|
+| крінж (40) | кринж (24) | кринж follows the orthography (и after р); крінж is commoner |
+| сеньйор (86) | синьйор, сіньйор (about 10) | |
+| продакшен (52) | продакшн (25) | |
+| мердж (25) | мерж (13) | |
+| дейлік | дейлик, дейлі | few examples |
+| бронік (44) | броник (20) | on 5 pages against 3; броник follows the norm |
+| бусик (10) | бусік (11) | chosen by the norm |
+| хаймарс (9) | хімарс (2) | |
+| чиназес (10) | чіназес (3) | |
+| сигма (44) | сігма (3) | |
+| гостинг | гостінг, ґостинг | also a homonym of web hosting |
+| рілс, сторіс | рілз; Reels, Stories | few examples |
+| різ | різз; rizz | "різ" is also "cut"; perhaps leave it out |
+| тільт | тильт, тілт | |
+| ефпівішка | фпвішка | one source |
+| павербанк | повербанк | |
+| екофлоу | EcoFlow | the Latin spelling may be what people want |
+
+Also to decide:
+
+- Genitive -а or -у. Usage wavers for many loanwords, so both are listed (білду/білда, тікета/тікету).
+- First-person and imperative forms made by rule, rarely seen in writing: крафчу, доначу, флекшу, форшу, шеймлю, нерфлю, агрю, закоміть, здебажити, захейтити.
+- Whether the two words двохсотий and трьохсотий belong in a ready-made set.
+- Whether гітхаб, докер, джира should be written in Cyrillic or as GitHub, Docker, Jira.
+
+## Not verified
+
+- Every `sure: low` row, 24 in all.
+- The inflected forms, which were generated by rule and read through, not checked in a dictionary.
+- The pages of Ukrainian Wikipedia, ITC.ua, Red Bull and Pulsar refused automated reading and were not used.
+- Whether the speech model really gets these words wrong.

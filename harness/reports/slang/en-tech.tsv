@@ -1,0 +1,76 @@
+word	forms	latin	misheard	meaning	ordinary	sources	sure
+kubectl			cube cuttle?; kube control?; kube cuddle?; cube ctl?	command-line tool for Kubernetes	no	https://kubernetes.io/docs/reference/glossary/?all=true	medium
+Kubernetes			cooper netties?; kuber netes?; kubernetties?	system that runs containers across many machines	no	https://kubernetes.io/docs/reference/glossary/?all=true ; https://nginx.org/en/	high
+nginx			engine ex?; en jinx?	popular web server and proxy	no	https://nginx.org/en/ ; https://docs.docker.com/reference/dockerfile/	high
+PostgreSQL			postgres queue el?; postgre SQL?	open-source relational database	no	https://www.postgresql.org/about/ ; https://kafka.apache.org/intro	high
+OAuth			oh auth?; o auth?	standard for logging in through another service	no	https://docs.github.com/en/get-started/learning-about-github/github-glossary ; https://kubernetes.io/docs/reference/glossary/?all=true	high
+YAML			yammel?; yamel?	indentation-based configuration format	no	https://kubernetes.io/docs/reference/glossary/?all=true ; https://docs.ansible.com/ansible/latest/getting_started/introduction.html	high
+gRPC			gee RPC?; g RPC?	fast protocol for calls between services	no	https://kubernetes.io/docs/reference/glossary/?all=true ; https://developers.cloudflare.com/	high
+GraphQL			graph QL?; graph queue el?	query language for APIs	no	https://docs.github.com/en/get-started/learning-about-github/github-glossary ; https://graphql.org/learn/	high
+Supabase			super base?; supa base?	hosted Postgres backend	no	https://supabase.com/docs ; https://survey.stackoverflow.co/2024/technology	high
+Vercel			ver cell?; versel?	web hosting platform	no	https://nextjs.org/docs ; https://supabase.com/docs	high
+PyTorch			pie torch?; pi torch?	machine learning library	no	https://pytorch.org/ ; https://huggingface.co/docs/transformers/index	high
+NumPy			num pie?; numb pie?	Python library for arrays	no	https://survey.stackoverflow.co/2024/technology ; https://developers.google.com/machine-learning/glossary	high
+Claude Code			clawed code?	Anthropic's coding agent	no	https://code.claude.com/docs/en/overview ; https://survey.stackoverflow.co/2025/technology	high
+LLM	LLMs		el el em?; L L M?	large language model	no	https://docs.github.com/en/get-started/learning-about-github/github-glossary ; https://www.elastic.co/elasticsearch	high
+webhook	webhooks		web hook?; web hooks?	a call one service makes to another when something happens	no	https://docs.github.com/en/get-started/learning-about-github/github-glossary ; https://kubernetes.io/docs/reference/glossary/?all=true	high
+Postgres			post gres?; postgress?	everyday short name for PostgreSQL	no	https://supabase.com/docs	medium
+Redis			reddis?; redice?	in-memory data store	no	https://kubernetes.io/docs/reference/glossary/?all=true ; https://survey.stackoverflow.co/2025/technology	high
+Grafana			graffana?; gra fauna?	dashboards for metrics	no	https://prometheus.io/docs/introduction/overview/	medium
+Ansible			antsible?	tool for automating server setup	no	https://docs.ansible.com/ansible/latest/getting_started/introduction.html ; https://about.gitlab.com/topics/ci-cd/	high
+CI/CD			CICD?; CI CD?; see eye see dee?	automatic building, testing and releasing	no	https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow ; https://about.gitlab.com/topics/ci-cd/	high
+stdout			std out?	a program's normal output	no	https://docs.docker.com/reference/dockerfile/ ; https://docs.python.org/3/glossary.html	high
+stdin			std in?	a program's input stream	no	https://kubernetes.io/docs/reference/kubectl/ ; https://docs.docker.com/reference/dockerfile/	high
+async			a sync?; ay sync?	not waiting for each step to finish	no	https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow ; https://docs.docker.com/reference/dockerfile/	high
+mutex	mutexes		mew tex?	lock that lets one thread in at a time	no	https://doc.rust-lang.org/std/sync/struct.Mutex.html	medium
+regex	regexes		reg ex?	pattern for matching text	no	https://docs.python.org/3/howto/regex.html	medium
+npm			en pee em?	package manager for Node.js	no	https://developers.cloudflare.com/ ; https://eslint.org/	high
+Next.js			next jay ess?; nextjs?	React framework	no	https://nextjs.org/docs ; https://supabase.com/docs	high
+Node.js			node jay ess?; nodejs?	runs JavaScript outside the browser	no	https://developer.mozilla.org/en-US/docs/Glossary ; https://docs.npmjs.com/about-npm	high
+SQLite			sequel light?; SQL light?	database kept in a single file	no	https://developers.cloudflare.com/ ; https://simonwillison.net/2025/Mar/19/vibe-coding/	high
+RabbitMQ			rabbit MQ?; rabbit em queue?	message broker	no	https://www.rabbitmq.com/	medium
+ESLint			ES lint?; yes lint?	linter for JavaScript	no	https://eslint.org/	medium
+LGTM			el gee tee em?	"looks good to me", an approval in review	no	https://crystl.dev/blog/footgun-and-other-things-claude-says	medium
+monorepo	monorepos		mono repo?	one repository for many projects	no	https://monorepo.tools/ ; https://vercel.com/docs	high
+footgun	footguns		foot gun?; foot guns?	feature that makes it easy to hurt yourself	no	https://raw.githubusercontent.com/joecritch/dev-terms/master/README.md ; https://crystl.dev/blog/footgun-and-other-things-claude-says	high
+bikeshedding	bikeshed		bike shedding?	long arguing over trivial details	no	https://raw.githubusercontent.com/joecritch/dev-terms/master/README.md ; https://crystl.dev/blog/footgun-and-other-things-claude-says	high
+yak shaving			yack shaving?; yak-shaving?	chain of side tasks before the real one	no	https://raw.githubusercontent.com/joecritch/dev-terms/master/README.md ; https://crystl.dev/blog/footgun-and-other-things-claude-says	high
+idempotent	idempotency		item potent?; idem potent?	safe to repeat with the same result	no	https://developer.mozilla.org/en-US/docs/Glossary	medium
+chmod			ch mod?; see h mod?	command that changes file permissions	no	https://kubernetes.io/docs/reference/kubectl/ ; https://docs.docker.com/reference/dockerfile/	high
+sudo			sue doe?	run a command as administrator	no	https://kubernetes.io/docs/reference/kubectl/	medium
+tmux			tee mux?; T mucks?	terminal window manager	no	https://neovim.io/ ; https://github.com/tmux/tmux/wiki	high
+Neovim			neo vim?	modern version of the Vim editor	no	https://neovim.io/ ; https://survey.stackoverflow.co/2024/technology	high
+localhost			local host?	your own machine as a server	no	https://docs.docker.com/reference/dockerfile/	medium
+GitHub			git hub?; get hub?	service for hosting code	no	https://docs.github.com/en/get-started/learning-about-github/github-glossary ; https://kubernetes.io/docs/reference/glossary/?all=true	high
+TypeScript			type script?	JavaScript with types	no	https://developer.mozilla.org/en-US/docs/Glossary ; https://supabase.com/docs	high
+JSON			jay son?	text format for structured data	yes (sounds like the name Jason)	https://kubernetes.io/docs/reference/glossary/?all=true ; https://developer.mozilla.org/en-US/docs/Glossary	medium
+MySQL				relational database	no	https://kubernetes.io/docs/reference/glossary/?all=true ; https://supabase.com/docs	high
+MongoDB			mongo DB?; mango DB?	document database	no	https://www.mongodb.com/docs/manual/ ; https://survey.stackoverflow.co/2025/technology	high
+linter	linters			tool that flags mistakes in code	no	https://eslint.org/ ; https://en.wikipedia.org/wiki/Glossary_of_computer_science	high
+rebase	rebasing; rebased		re base?	replay commits on a new base	no	https://docs.github.com/en/get-started/learning-about-github/github-glossary ; https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow	high
+refactor	refactoring; refactored; refactors		re factor?	restructure code without changing what it does	no	https://www.elastic.co/elasticsearch ; https://crystl.dev/blog/footgun-and-other-things-claude-says	high
+ChatGPT			chat GPT?; chat GBT?	OpenAI's chat assistant	no	https://simonwillison.net/2025/Mar/19/vibe-coding/ ; https://survey.stackoverflow.co/2024/technology	high
+vibe coding	vibe code; vibe coded; vibe coder		vibe-coding?	programming by prompting an AI and hardly reading the code	no	https://simonwillison.net/2025/Mar/19/vibe-coding/ ; https://www.ibm.com/think/topics/vibe-coding	high
+GitLab			git lab?	service for hosting code and pipelines	no	https://about.gitlab.com/topics/ci-cd/ ; https://code.claude.com/docs/en/overview	high
+JavaScript			java script?	programming language of the web	no	https://developer.mozilla.org/en-US/docs/Glossary ; https://www.postgresql.org/about/	high
+Elasticsearch			elastic search?	search and analytics engine	no	https://www.elastic.co/elasticsearch	medium
+Dockerfile	Dockerfiles		docker file?	recipe for building a container image	no	https://docs.docker.com/reference/dockerfile/ ; https://eslint.org/	high
+DevOps			dev ops?	practice joining development and operations	no	https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow ; https://about.gitlab.com/topics/ci-cd/	high
+Cloudflare			cloud flare?; cloud flair?	network, security and hosting service	no	https://developers.cloudflare.com/ ; https://survey.stackoverflow.co/2024/technology	high
+microservice	microservices		micro service?; micro services?	small independent service	no	https://kubernetes.io/docs/reference/glossary/?all=true ; https://about.gitlab.com/topics/ci-cd/	high
+heisenbug	heisenbugs		heisen bug?; Heisenberg bug?	bug that vanishes when you look for it	no	https://raw.githubusercontent.com/joecritch/dev-terms/master/README.md ; https://crystl.dev/blog/footgun-and-other-things-claude-says	high
+hotfix	hotfixes		hot fix?	urgent repair in production	no	https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow	medium
+cron job	cron jobs; cron		chron job?; cronjob?	task run on a schedule	no	https://docs.github.com/en/get-started/learning-about-github/github-glossary ; https://kubernetes.io/docs/reference/glossary/?all=true	high
+Kanban			con bon?	board method for tracking work	no	https://www.atlassian.com/agile/kanban ; https://en.wikipedia.org/wiki/Glossary_of_computer_science	high
+VS Code			vscode?; VS cold?	Microsoft's code editor	no	https://code.claude.com/docs/en/overview ; https://survey.stackoverflow.co/2025/technology	high
+i18n			eye eighteen en?	internationalization	no	https://developer.mozilla.org/en-US/docs/Glossary	medium
+k8s			k eights?	written short form of Kubernetes	no	https://kubernetes.io/docs/reference/glossary/?all=true	medium
+WebAssembly			web assembly?	fast binary code for browsers	no	https://developer.mozilla.org/en-US/docs/Glossary ; https://supabase.com/docs	high
+WebSocket	WebSockets		web socket?; web sockets?	two-way connection for the web	no	https://developer.mozilla.org/en-US/docs/Glossary	medium
+Terraform			terra form?	tool that describes infrastructure as code	yes (terraform: make a planet habitable)	https://developers.cloudflare.com/ ; https://supabase.com/docs	medium
+Prometheus				monitoring system	yes (figure of Greek myth)	https://prometheus.io/docs/introduction/overview/	medium
+Kafka			cafca?	platform for streams of events	yes (surname of a writer)	https://kafka.apache.org/intro	medium
+Hugging Face				hub for machine learning models	yes (ordinary words "hugging face")	https://huggingface.co/docs/transformers/index	medium
+repo	repos		ree po?	code repository	yes (repo: repossession; finance term)	https://kubernetes.io/docs/reference/glossary/?all=true ; https://developer.mozilla.org/en-US/docs/Glossary	medium
+dogfooding	dogfood		dog fooding?	using your own product	yes (dogfood: food for dogs)	https://raw.githubusercontent.com/joecritch/dev-terms/master/README.md ; https://crystl.dev/blog/footgun-and-other-things-claude-says	medium
+boilerplate			boiler plate?	repeated standard code	yes (standard text in contracts)	https://docs.docker.com/reference/dockerfile/ ; https://raw.githubusercontent.com/joecritch/dev-terms/master/README.md	medium
