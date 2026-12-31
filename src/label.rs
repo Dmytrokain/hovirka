@@ -822,7 +822,7 @@ mod tests {
     fn a_preview_is_what_the_label_draws() {
         let mut screen = Fake(Place { scale: 1.25, width: 900.0, glass: true });
         let (text, marks) = ("We can confirm the date, new line, and I'll send the notes to everyone on the team today", [25..34]);
-        for look in [Look::FIRST, Look { theme: 3, size: 3, lines: 3, place: 2, ..Look::FIRST }, Look { solid: true, wave: false, ..Look::FIRST }] {
+        for look in [Look::FIRST, Look { theme: 3, size: 3, lines: 3, place: 2, solid: false, ..Look::FIRST }, Look { wave: false, ..Look::FIRST }] {
             let shown = preview(&mut screen, &look, text, &marks, ["EN", "Right Ctrl"], 3.0);
             // As on screen: it appears, and lives for three seconds.
             let mut l = Label::default();
@@ -846,7 +846,7 @@ mod tests {
         let text = "слово ".repeat(60);
         // How dense the background is where the newest line can begin, at its middle.
         let mut at_the_end = |theme: usize, lines: usize| {
-            let f = preview(&mut screen, &Look { theme, lines, ..Look::FIRST }, &text, &[], ["", ""], 3.0);
+            let f = preview(&mut screen, &Look { theme, lines, solid: false, ..Look::FIRST }, &text, &[], ["", ""], 3.0);
             let y = f.h - f.edges[3] - (WAVE + LINE / 2.0) as usize;
             f.pixels[(y * f.w + f.edges[0] - 1) * 4 + 3]
         };
