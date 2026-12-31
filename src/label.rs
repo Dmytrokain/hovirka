@@ -1,7 +1,8 @@
 //! The words at an edge of the screen: no frame, just a soft gradient behind them, and a short line below that moves
 //! with the voice, with the language and the key held beside it. The newest line is the larger one, and its last word
 //! stays dim while it may still change; the lines before it move up, dim and disappear. The colors, the place, the
-//! size and what of this is shown at all are the user's: see `look`.
+//! size and what of this is shown at all are the user's: see `look`. While a service rewrites, the line is a spark,
+//! and once the text is typed it turns into a check mark: see `signs`.
 //!
 //! It's drawn here, the same for every system, on a thread of its own so that neither the keys nor the recognition
 //! wait for it. The system only turns lines into pictures and puts the result on screen (`Screen`).
@@ -14,6 +15,7 @@ pub mod signs;
 use std::collections::{BTreeMap, VecDeque};
 use std::ops::Range;
 use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -33,6 +35,9 @@ pub enum Mood {
     Live,
     /// The key is up, the text isn't ready yet.
     Working,
+    /// An AI service is at work on the text.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    Ai,
     Problem,
 }
 
@@ -105,12 +110,16 @@ enum Message {
     Text(Mood, String, Vec<Range<usize>>),
     /// A card by the tray icon, with a title and a note. It goes by itself.
     Card(String, String),
+    /// The text is typed.
+    Done,
     Hide,
 }
 
 static LABEL: OnceLock<Sender<Message>> = OnceLock::new();
 /// What is shown at the two ends of the wave: the language, and the key that is held.
 static TAGS: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
+/// The system's animations are off.
+static STILL: AtomicBool = AtomicBool::new(false);
 
 /// Sets what the next label shows beside the wave.
 pub fn tags(language: &str, key: &str) {
@@ -137,41 +146,59 @@ pub fn show_live(text: &str, marks: Vec<Range<usize>>) {
     _ = LABEL.get().map(|l| l.send(Message::Text(Mood::Live, text.into(), marks)));
 }
 
-/// Shows for a moment, by the tray icon, that the app is on. A dictation takes its place.
+/// Shows for a moment a card by the tray icon. While the words are on screen, it waits until they are gone; a
+/// dictation takes its place.
 pub fn hello(title: &str, note: &str) {
     _ = LABEL.get().map(|l| l.send(Message::Card(title.into(), note.into())));
 }
 
+/// The text is typed: the wave or the spark turns into a check mark, which goes by itself. Without a wave, the label
+/// just hides.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub fn done() {
+    _ = LABEL.get().map(|l| l.send(Message::Done));
+}
+
+/// Takes the label off the screen at once, with no check mark: for what was cancelled.
 pub fn hide() {
     _ = LABEL.get().map(|l| l.send(Message::Hide));
+}
+
+/// For when the system's animations are off: everything appears at once, and the spark doesn't move.
+#[allow(dead_code)]
+pub fn still(on: bool) {
+    STILL.store(on, Ordering::Relaxed);
 }
 
 fn run<S: Screen>(mut screen: S, rx: Receiver<Message>) {
     let mut label = Label::default();
     let mut card: Option<card::Card> = None;
+    // A card that came while the words were on screen.
+    let mut waiting: Option<(String, String)> = None;
     let mut last = Instant::now();
     loop {
         // Nothing runs while the label is hidden.
-        let mut msg = if label.idle() && card.is_none() {
+        let first = if label.idle() && card.is_none() {
             let Ok(m) = rx.recv() else { return };
             last = Instant::now();
             Some(m)
         } else {
             None
         };
-        // Only the latest matters.
-        while let Ok(m) = rx.try_recv() {
-            msg = Some(m);
-        }
-        match msg {
-            Some(Message::Text(mood, text, marks)) => {
-                card = None;
-                label.set(&mut screen, &settings::get().look, mood, &text, &marks);
+        label.still = STILL.load(Ordering::Relaxed);
+        let mut messages = first.into_iter().chain(rx.try_iter()).peekable();
+        while let Some(message) = messages.next() {
+            match message {
+                // Only the latest text matters, and laying one out takes a while.
+                Message::Text(..) if matches!(messages.peek(), Some(Message::Text(..))) => {}
+                Message::Text(mood, text, marks) => {
+                    card = None;
+                    label.set(&mut screen, &settings::get().look, mood, &text, &marks);
+                }
+                Message::Card(title, note) => waiting = Some((title, note)),
+                Message::Done => label.finish(),
+                Message::Hide => (label.leaving, card) = (true, None),
             }
-            Some(Message::Card(title, note)) if label.idle() => card = Some(card::Card::new(&mut screen, &settings::get().look, &title, &note)),
-            Some(Message::Card(..)) => {} // a dictation matters more
-            Some(Message::Hide) => (label.leaving, card) = (true, None),
-            None => {}
         }
         let now = Instant::now();
         let dt = (now - last).as_secs_f32().min(0.1);
@@ -179,6 +206,13 @@ fn run<S: Screen>(mut screen: S, rx: Receiver<Message>) {
         label.step(dt, audio::level());
         if card.as_mut().is_some_and(|c| !c.step(dt)) {
             card = None;
+        }
+        if label.idle() {
+            if let Some((title, note)) = waiting.take() {
+                let mut new = card::Card::new(&mut screen, &settings::get().look, &title, &note);
+                new.still = label.still;
+                card = Some(new);
+            }
         }
         if let Some(c) = &card {
             screen.show(&c.draw());
@@ -217,6 +251,12 @@ const PREVIEW: f32 = 2.0;
 const PREVIEW_STEP: f32 = 1.0 / 64.0;
 /// Seconds to appear and to disappear.
 const FADE: f32 = 0.16;
+/// How far it rises as it appears, in units, and for how many seconds.
+const RISE: f32 = 10.0;
+const RISING: f32 = 0.26;
+/// Seconds for the wave to turn into the spark or the check mark, and how long the check mark then stays.
+const TURNING: f32 = 0.3;
+const HELD: f32 = 0.45;
 // In units of 1/96 inch, at the usual size.
 const TEXT_WIDTH: f32 = 640.0;
 /// A narrow screen takes from the background before it makes the lines shorter than this.
@@ -255,8 +295,18 @@ const TRAVEL: f32 = 0.55;
 /// Loudness is remembered this many times a second.
 const RATE: f32 = 60.0;
 
-/// For problems; made darker where it couldn't be seen.
-const ORANGE: look::Rgb = [255, 159, 10];
+/// How much of a turn is done after `time` seconds: fast at first, and settling.
+fn eased(time: f32) -> f32 {
+    1.0 - (1.0 - (time / TURNING).clamp(0.0, 1.0)).powi(3)
+}
+
+/// The wave, which fades out at its ends, and what it is turning into. In pixels around its middle.
+struct Stroke {
+    points: signs::Line,
+    /// How strong it is at each point.
+    strength: [f32; signs::POINTS],
+    color: Rgb,
+}
 
 /// A line on screen.
 struct Row {
@@ -300,6 +350,13 @@ struct Label {
     back: ([usize; 2], Vec<u8>),
     /// The language and the key, beside the wave.
     tags: [Mask; 2],
+    /// Seconds since it appeared, and since a service began its work.
+    age: f32,
+    turned: f32,
+    /// Seconds since the text was typed. The wave and the spark stop there, and turn into the check mark.
+    done: Option<f32>,
+    /// Nothing is animated.
+    still: bool,
 }
 
 impl Label {
@@ -347,9 +404,40 @@ impl Label {
         (width, [left, above, right, below])
     }
 
+    /// The text is typed.
+    fn finish(&mut self) {
+        if self.idle() || self.leaving {
+            return;
+        }
+        if self.look.wave {
+            self.done.get_or_insert(0.0);
+        } else {
+            self.leaving = true;
+        }
+    }
+
+    /// How much of the way from the wave to the spark is done.
+    fn sparked(&self) -> f32 {
+        if self.mood != Some(Mood::Ai) || !self.look.wave {
+            0.0
+        } else if self.still {
+            1.0
+        } else {
+            eased(self.turned)
+        }
+    }
+
+    /// And from either of them to the check mark.
+    fn checked(&self) -> f32 {
+        self.done.map_or(0.0, |t| if self.still { 1.0 } else { eased(t) })
+    }
+
     fn set(&mut self, screen: &mut impl Screen, look: &Look, mood: Mood, text: &str, marks: &[Range<usize>]) {
         let place = screen.place();
-        let fresh = self.idle();
+        let gone = self.idle();
+        // A new dictation takes the place of the check mark at once, and nothing is left of it after it has gone.
+        let checked = self.done.take().is_some();
+        let fresh = gone || checked;
         // Read only now, so that nothing changes its look while it's on screen.
         if fresh {
             self.look = look.clone();
@@ -365,9 +453,17 @@ impl Label {
         let width = self.measure(place).0;
         self.width = width;
         self.lines.set(text, |t| screen.width(t, s) <= width);
+        if fresh || self.mood != Some(mood) {
+            self.turned = 0.0;
+        }
         if fresh || moved || self.mood != Some(mood) {
-            let (language, key) = TAGS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-            self.tag(screen, s, [&language, &key]);
+            // Nothing goes beside the spark. What was there stays in place while it fades.
+            if mood != Mood::Ai || !self.look.wave {
+                let (language, key) = TAGS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                self.tag(screen, s, [&language, &key]);
+            } else if fresh {
+                self.tags = Default::default();
+            }
         }
 
         // One more than can be seen, for while they move.
@@ -415,8 +511,12 @@ impl Label {
             self.height = self.wanted_height();
         }
         if fresh {
-            (self.opacity, self.level) = (0.0, 0.0);
+            self.level = 0.0;
             self.heard.clear();
+        }
+        // Over a check mark it's there already.
+        if gone {
+            (self.opacity, self.age) = (0.0, 0.0);
         }
     }
 
@@ -441,16 +541,26 @@ impl Label {
         let height = self.wanted_height();
         glide(&mut self.height, height, 0.10, 0.005);
         glide(&mut self.bottom, self.lines.ends.len().max(1) as f32 - 1.0, 0.10, 0.005);
+        let still = self.still;
         for r in self.rows.values_mut() {
             glide(&mut r.width, r.mask.w as f32, 0.07, 0.3);
-            r.opacity = (r.opacity + dt / FADE).min(1.0);
+            r.opacity = if still { 1.0 } else { (r.opacity + dt / FADE).min(1.0) };
         }
-        let fade = if place.glass { dt / FADE } else { 1.0 };
+        let fade = if place.glass && !still { dt / FADE } else { 1.0 };
         self.opacity = (self.opacity + if self.leaving { -fade } else { fade }).clamp(0.0, 1.0);
+        self.age += dt;
+        // The wave and the spark stand as they were, for the check mark to start from.
+        if let Some(t) = &mut self.done {
+            *t += dt;
+            // Without motion, it's there from the first frame.
+            self.leaving |= *t >= if still { HELD } else { TURNING + HELD };
+            return;
+        }
         self.time += dt;
+        self.turned += dt;
 
         let level = match self.mood {
-            Some(Mood::Working) => 0.45 * (0.5 + 0.5 * (self.time * 11.0).sin()).powi(2),
+            Some(Mood::Working | Mood::Ai) => 0.45 * (0.5 + 0.5 * (self.time * 11.0).sin()).powi(2),
             Some(Mood::Problem) => 0.0,
             _ => level,
         };
@@ -478,7 +588,10 @@ impl Label {
         let theme = self.look.theme();
         let [back, text, pale] = [theme.back, theme.text, theme.pale].map(rgb);
         let accent = rgb(self.look.accent());
-        let color = if self.mood == Some(Mood::Problem) { rgb(look::readable(ORANGE, theme.back)) } else { accent };
+        let problem = self.mood == Some(Mood::Problem);
+        let alarm = problem.then(|| rgb(self.look.problem_words()));
+        let color = if problem { rgb(self.look.problem()) } else { accent };
+        let (sparked, checked) = (self.sparked(), self.checked());
         let light_theme = look::contrast(theme.back, [0; 3]) > look::contrast(theme.back, [255; 3]);
         let (older, dim) = if light_theme { ([LIGHT, LIGHT - 0.08], LIGHT) } else { (OLDER, UNSURE) };
         let (top_edge, column) = (self.look.place < 3, self.look.place % 3);
@@ -506,7 +619,6 @@ impl Label {
             self.back = ([w, h], pixels);
         }
         let mut px = self.back.1.clone();
-        let mut blend = |x: usize, y: usize, rgb: Rgb, a: f32| mix(&mut px[(y * w + x) * 4..][..4], rgb, a);
 
         // The wave, between the language and the key: in the middle, or at the side the words are at.
         let gap = 12.0 * s;
@@ -522,23 +634,52 @@ impl Label {
         let axis = floor - WAVE * s * 0.42;
         let reach = 9.0 * s;
         let height = |x: f32| {
+            if problem {
+                return 0.0;
+            }
             let ago = (x.abs() / half).min(1.0);
             let heard = (self.heard(ago) * 2.0 + self.heard((ago - 0.06).max(0.0)) + self.heard((ago + 0.06).min(1.0))) / 4.0;
             // Two waves of different lengths, so that it doesn't look mechanical.
             let shape = 0.72 * (x / s * 0.068 - self.time * 6.3).sin() + 0.28 * (x / s * 0.031 + self.time * 3.7).sin();
             shape * (0.05 + 0.95 * heard) * reach * smooth((1.0 - ago) * 1.6)
         };
-        for x in (middle - half).max(0.0) as usize..((middle + half) as usize).min(w) {
-            let dx = x as f32 + 0.5 - middle;
-            let (y0, slope) = (height(dx), height(dx + 0.5) - height(dx - 0.5));
-            let steep = (1.0 + slope * slope).sqrt();
-            let ends = smooth((1.0 - dx.abs() / half) * 2.5);
-            let span = (0.9 * s + 1.0) * steep;
-            for y in (axis + y0 - span).max(0.0) as usize..((axis + y0 + span) as usize + 1).min(h) {
-                let d = (y as f32 + 0.5 - axis - y0).abs() / steep;
-                blend(x, y, color, (0.5 + 0.9 * s - d).clamp(0.0, 1.0) * ends);
+        let ends = |dx: f32| smooth((1.0 - dx.abs() / half) * 2.5);
+        let thick = 0.9 * s;
+        if sparked > 0.0 || checked > 0.0 {
+            // The same wave as a line through points, on its way to a sign.
+            let wave: signs::Line = std::array::from_fn(|i| {
+                let dx = half * (i as f32 / (signs::POINTS - 1) as f32 * 2.0 - 1.0);
+                if half > 0.0 { [dx / s, height(dx) / s] } else { [0.0; 2] }
+            });
+            let ai = rgb(self.look.ai());
+            let mut points = signs::between(&wave, &signs::spark(if self.still { 0.0 } else { self.time }), sparked);
+            let mut from: Rgb = std::array::from_fn(|c| accent[c] + (ai[c] - accent[c]) * sparked);
+            let part = if checked > 0.0 {
+                points = signs::between(&points, &signs::check(), checked);
+                from = std::array::from_fn(|c| from[c] + (accent[c] - from[c]) * checked);
+                checked.max(sparked)
+            } else {
+                sparked
+            };
+            let strength = std::array::from_fn(|i| {
+                let end = if half > 0.0 { ends(wave[i][0] * s) } else { 0.0 };
+                end + (1.0 - end) * part
+            });
+            let line = Stroke { points: points.map(|p| p.map(|v| v * s)), strength, color: from };
+            stroke(&mut px, [w, h], [middle, axis], thick, &line);
+        } else {
+            for x in (middle - half).max(0.0) as usize..((middle + half) as usize).min(w) {
+                let dx = x as f32 + 0.5 - middle;
+                let (y0, slope) = (height(dx), height(dx + 0.5) - height(dx - 0.5));
+                let steep = (1.0 + slope * slope).sqrt();
+                let span = (thick + 1.0) * steep;
+                for y in (axis + y0 - span).max(0.0) as usize..((axis + y0 + span) as usize + 1).min(h) {
+                    let d = (y as f32 + 0.5 - axis - y0).abs() / steep;
+                    mix(&mut px[(y * w + x) * 4..][..4], color, (0.5 + thick - d).clamp(0.0, 1.0) * ends(dx));
+                }
             }
         }
+        let mut blend = |x: usize, y: usize, rgb: Rgb, a: f32| mix(&mut px[(y * w + x) * 4..][..4], rgb, a);
 
         // The language on the left of the wave, the key on its right.
         for (i, t) in self.tags.iter().enumerate() {
@@ -552,7 +693,7 @@ impl Label {
                     let (xx, yy) = (left + x as f32, top + y as f32);
                     let a = t.alpha[y * t.w + x] as f32 / 255.0;
                     if a > 0.0 && xx >= 0.0 && yy >= 0.0 && (xx as usize) < w && (yy as usize) < h {
-                        blend(xx as usize, yy as usize, pale, a * 0.75);
+                        blend(xx as usize, yy as usize, pale, a * 0.75 * (1.0 - sparked) * (1.0 - checked));
                     }
                 }
             }
@@ -562,7 +703,7 @@ impl Label {
         let sweep = self.mood != Some(Mood::Live) && self.mood != Some(Mood::Problem);
         for (i, r) in &self.rows {
             let up = self.bottom - *i as f32;
-            let strength = strength(up, self.most(), older).max(0.0) * smooth(r.opacity);
+            let strength = strength(up, self.most(), older).max(0.0) * smooth(r.opacity) * (1.0 - checked);
             if strength <= 0.0 {
                 continue;
             }
@@ -587,7 +728,8 @@ impl Label {
                 let sure = 1.0 - (1.0 - dim) * unsure;
                 let tint = if r.big { unsure } else { 1.0 };
                 let followed = r.colored.iter().any(|&(from, to)| (from..to).contains(&(x as f32 + 0.5)));
-                let ink: Rgb = if followed { accent } else { std::array::from_fn(|c| text[c] + (pale[c] - text[c]) * tint) };
+                let plain = || std::array::from_fn(|c| text[c] + (pale[c] - text[c]) * tint);
+                let ink: Rgb = alarm.unwrap_or_else(|| if followed { accent } else { plain() });
                 // A light that passes over the text while there's nothing to read yet.
                 let light = if sweep { 0.62 + 0.38 * (1.0 - ((at / (150.0 * s) - self.time * 0.9).rem_euclid(2.0) - 1.0).abs() * 2.2).max(0.0) } else { 1.0 };
                 let cover = |y: usize| r.mask.alpha.get(y * r.mask.w + x).copied().unwrap_or(0) as f32 / 255.0;
@@ -606,7 +748,51 @@ impl Label {
         if o < 1.0 {
             px.iter_mut().for_each(|p| *p = (*p as f32 * o) as u8);
         }
-        Frame { w, h, pixels: px, edges: [e_left, above, e_right, below].map(|v| v as usize), radius: RADIUS * s, place: self.look.place }
+        // It comes from the edge of the screen it is at.
+        let mut edges = [e_left, above, e_right, below].map(|v| v as usize);
+        if place.glass && !self.still {
+            let left = 1.0 - (self.age / RISING).min(1.0);
+            edges[if top_edge { 1 } else { 3 }] += (RISE * s * left.powi(3)).round() as usize;
+        }
+        Frame { w, h, pixels: px, edges, radius: RADIUS * s, place: self.look.place }
+    }
+}
+
+/// A line of one thickness through its points, drawn by how far each pixel is from the nearest part of it.
+fn stroke(px: &mut [u8], [w, h]: [usize; 2], [left, top]: [f32; 2], thick: f32, line: &Stroke) {
+    let reach = thick + 1.0;
+    let at = line.points.map(|[x, y]| [left + x, top + y]);
+    let (mut from, mut to) = ([f32::MAX; 2], [f32::MIN; 2]);
+    for p in at {
+        for c in 0..2 {
+            (from[c], to[c]) = (from[c].min(p[c] - reach), to[c].max(p[c] + reach));
+        }
+    }
+    let [x0, y0] = from.map(|v| v.max(0.0) as usize);
+    let (x1, y1) = ((to[0].max(0.0) as usize + 1).min(w), (to[1].max(0.0) as usize + 1).min(h));
+    if x0 >= x1 || y0 >= y1 {
+        return;
+    }
+    // The strongest of the parts counts, so that the joints aren't darker.
+    let wide = x1 - x0;
+    let mut cover = vec![0f32; wide * (y1 - y0)];
+    for (i, s) in at.windows(2).enumerate() {
+        let (a, b) = (s[0], s[1]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let long = (dx * dx + dy * dy).max(1e-6);
+        for y in (a[1].min(b[1]) - reach).max(y0 as f32) as usize..((a[1].max(b[1]) + reach).max(0.0) as usize + 1).min(y1) {
+            for x in (a[0].min(b[0]) - reach).max(x0 as f32) as usize..((a[0].max(b[0]) + reach).max(0.0) as usize + 1).min(x1) {
+                let (px, py) = (x as f32 + 0.5 - a[0], y as f32 + 0.5 - a[1]);
+                let t = ((px * dx + py * dy) / long).clamp(0.0, 1.0);
+                let strength = line.strength[i] + (line.strength[i + 1] - line.strength[i]) * t;
+                let alpha = (0.5 + thick - (px - t * dx).hypot(py - t * dy)).clamp(0.0, 1.0) * strength;
+                let c = &mut cover[(y - y0) * wide + x - x0];
+                *c = c.max(alpha);
+            }
+        }
+    }
+    for (i, a) in cover.into_iter().enumerate().filter(|(_, a)| *a > 0.0) {
+        mix(&mut px[((y0 + i / wide) * w + x0 + i % wide) * 4..][..4], line.color, a);
     }
 }
 
@@ -636,6 +822,10 @@ pub fn demo(text: &str) {
     wait(2500);
     show(Mood::Working, "Transcribing…");
     wait(1300);
+    show(Mood::Ai, "Rewriting with Claude…");
+    wait(2000);
+    done();
+    wait(1200);
     show(Mood::Problem, "No speech heard");
     wait(1300);
     hide();
@@ -758,6 +948,113 @@ mod tests {
                 assert!(l.idle());
             }
         }
+    }
+
+    #[test]
+    fn the_check_mark_goes_by_itself() {
+        let mut screen = Fake(Place { scale: 1.0, width: 1000.0, glass: true });
+        let lived = |l: &mut Label, seconds: f32| {
+            for _ in 0..(seconds * 60.0) as usize {
+                l.step(1.0 / 60.0, 0.5);
+            }
+        };
+        let shown = |screen: &mut Fake, look: Look| {
+            let mut l = Label::default();
+            l.set(screen, &look, Mood::Live, "one", &[]);
+            lived(&mut l, 1.0);
+            l.finish();
+            l
+        };
+        let mut l = shown(&mut screen, Look::FIRST);
+        lived(&mut l, TURNING + HELD - 0.05);
+        assert!(!l.idle() && l.opacity == 1.0 && l.checked() == 1.0);
+        lived(&mut l, FADE + 0.1);
+        assert!(l.idle());
+        l.set(&mut screen, &Look::FIRST, Mood::Listening, "Listening", &[]);
+        assert!(l.done.is_none() && !l.idle());
+        // Without a wave there's nothing to turn into one.
+        let mut l = shown(&mut screen, Look { wave: false, ..Look::FIRST });
+        assert!(l.leaving && l.done.is_none());
+        lived(&mut l, FADE + 0.05);
+        assert!(l.idle());
+        // A new dictation takes its place, with no wait.
+        let mut l = shown(&mut screen, Look::FIRST);
+        lived(&mut l, 0.2);
+        l.set(&mut screen, &Look::FIRST, Mood::Listening, "Listening", &[]);
+        assert!(l.done.is_none() && l.opacity == 1.0 && !l.leaving);
+    }
+
+    /// With the wave off, the words are all that tells of it.
+    #[test]
+    fn a_problem_is_told_in_red() {
+        for (theme, t) in look::THEMES.iter().enumerate() {
+            for wave in [true, false] {
+                let look = Look { theme, wave, ..Look::FIRST };
+                assert!(look::contrast(look.problem_words(), t.back) >= 4.5, "{}", t.name);
+                let mut screen = Fake(Place { scale: 1.0, width: 1000.0, glass: false });
+                let mut l = Label::default();
+                l.set(&mut screen, &look, Mood::Problem, "No speech heard", &[]);
+                l.step(1.0, 0.0);
+                // All that differs from the background: the words, and the line if there is one.
+                let f = l.draw();
+                let drawn: Vec<_> = f.pixels.chunks_exact(4).zip(l.back.1.chunks_exact(4)).filter(|(a, b)| a != b).map(|(a, _)| a).collect();
+                assert!(drawn.len() > 500, "{}", t.name);
+                // Blue, green, red. The faintest edges are mostly the background.
+                let strongest = drawn.iter().filter(|p| p[2] as u32 > p[1] as u32 + 40 && p[2] as u32 > p[0] as u32 + 30).count();
+                assert!(strongest * 2 > drawn.len(), "{} {wave}: {strongest} of {}", t.name, drawn.len());
+            }
+        }
+    }
+
+    /// The spark and the check mark stay in the part for the contents, even where there is nothing below it.
+    #[test]
+    fn signs_stay_in_their_place() {
+        for (glass, scale) in [(true, 1.0), (false, 1.25), (false, 2.0)] {
+            for place in 0..look::PLACES.len() {
+                let look = Look { place, solid: false, ..Look::FIRST };
+                let mut screen = Fake(Place { scale, width: 1000.0, glass });
+                let mut l = Label::default();
+                l.set(&mut screen, &look, Mood::Ai, "", &[]);
+                // Without motion, so that the background is where it stays.
+                l.still = true;
+                l.step(0.1, 0.0);
+                for turn in 0..2 {
+                    // The spark as it breathes and turns, then the check mark.
+                    for n in 0..100 {
+                        l.still = false;
+                        (l.age, l.turned, l.opacity, l.time) = (1.0, 1.0, 1.0, n as f32 * 0.03);
+                        l.done = (turn == 1).then_some(n as f32 * 0.01);
+                        // With no words and no tags, all that differs from the background is the sign.
+                        let with = l.draw();
+                        let [_, above, _, below] = with.edges;
+                        for (i, (a, b)) in with.pixels.chunks_exact(4).zip(l.back.1.chunks_exact(4)).enumerate() {
+                            let y = i / with.w;
+                            assert!(a == b || (y + 1 >= above && y <= with.h - below), "{place} {turn} {n}: {y} of {}", with.h);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn still_is_all_there_at_once() {
+        let mut screen = Fake(Place { scale: 1.0, width: 1000.0, glass: true });
+        let mut l = Label { still: true, ..Label::default() };
+        l.set(&mut screen, &Look::FIRST, Mood::Ai, "Rewriting", &[]);
+        l.step(1.0 / 60.0, 0.0);
+        let first = l.draw();
+        assert_eq!((l.opacity, l.sparked()), (1.0, 1.0));
+        // The spark doesn't move.
+        l.step(0.3, 0.0);
+        let spark = |f: &Frame| f.pixels.chunks_exact(4).enumerate().filter(|(_, p)| p[2] > 200 && p[1] < 180).map(|(i, _)| i).collect::<Vec<_>>();
+        let later = l.draw();
+        assert!(!spark(&first).is_empty() && spark(&first) == spark(&later) && first.edges == later.edges);
+        l.finish();
+        assert_eq!(l.checked(), 1.0);
+        l.step(HELD, 0.0);
+        l.step(0.01, 0.0);
+        assert!(l.idle());
     }
 
     /// Puts a language and a key beside the wave, without the ones that all tests share.
