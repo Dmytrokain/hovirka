@@ -532,7 +532,7 @@ mod tests {
     #[test]
     fn the_setup_fits_in_ukrainian() {
         let (mut w, ctx) = window(Mode::Setup, long());
-        for step in [1, 2] {
+        for step in [1, 2, 3] {
             for tried in ["", "Так"] {
                 (w.step, w.try_text) = (step, tried.into());
                 check("setup", texts(&mut w, &ctx, Window::setup), &[]);

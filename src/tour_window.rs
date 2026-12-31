@@ -839,9 +839,8 @@ mod tests {
         }
     }
 
-    /// Names, keys, and the words the sets of slang have in Latin letters. The button that chooses a key still says
-    /// "Right Ctrl" as the file does.
-    const NAMES: [&str; 15] = ["Hovirka", "UK", "Claude", "GPT", "API", "Anthropic", "OpenAI", "GitHub", "Telegram", "Right Ctrl", "Ctrl", "Option", "Jarvis", "Max", "EN"];
+    /// Names, keys, and the words the sets of slang have in Latin letters.
+    const NAMES: [&str; 14] = ["Hovirka", "UK", "Claude", "GPT", "API", "Anthropic", "OpenAI", "GitHub", "Telegram", "Ctrl", "Option", "Jarvis", "Max", "EN"];
     /// Said by the other files of these windows, which have tables of their own.
     const OTHERS: [&str; 6] = ["Ready", "Download", "Downloading", "Try again", "Reset", "Waiting for the download"];
 

@@ -407,14 +407,3 @@ pub(crate) fn note_below(ui: &mut Ui, note: &str) {
     ui.add(egui::Label::new(RichText::new(note).size(12.5).color(c)).wrap());
     ui.add_space(10.0);
 }
-
-/// A box for a list with one entry in each line. True if it was changed.
-pub(super) fn list_box(ui: &mut Ui, id: &str, text: &mut String, hint: &str) -> bool {
-    card(ui, |ui| {
-        ui.add_space(6.0);
-        let edit = egui::TextEdit::multiline(text).id(egui::Id::unique(id)).desired_rows(3).desired_width(f32::INFINITY).hint_text(hint);
-        let changed = ScrollArea::vertical().id_salt(id).max_height(120.0).show(ui, |ui| ui.add(edit)).inner.changed();
-        ui.add_space(6.0);
-        changed
-    })
-}

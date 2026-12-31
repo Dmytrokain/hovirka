@@ -138,17 +138,17 @@ impl Window {
     }
 }
 
-/// A picture of what the check has heard: a wave, or a flat line, which is orange once nothing was. It doesn't move, as
+/// A picture of what the check has heard: a wave, or a flat line, which is red once nothing was. It doesn't move, as
 /// the bar below shows the voice.
 fn wave(ui: &mut Ui, heard: Option<Heard>) {
     const NIGHT: Color32 = Color32::from_rgb(10, 22, 48);
     const BLUE: Color32 = Color32::from_rgb(90, 200, 250);
-    const ORANGE: Color32 = Color32::from_rgb(255, 159, 10);
+    const RED: Color32 = Color32::from_rgb(255, 107, 107);
     let (all, _) = ui.allocate_exact_size(vec2(ui.available_width(), 86.0), Sense::hover());
     ui.painter().rect_filled(all, 8.0, NIGHT);
     let (loud, color) = match heard {
         Some(Heard::Well) => (26.0, BLUE),
-        Some(Heard::Nothing) => (0.0, ORANGE),
+        Some(Heard::Nothing) => (0.0, RED),
         _ => (0.0, BLUE),
     };
     let width = all.width() * 0.8;

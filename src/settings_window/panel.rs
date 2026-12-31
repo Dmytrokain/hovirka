@@ -154,7 +154,7 @@ impl Window {
                             }
                         } else {
                             let (text, color) = if i == 0 { (&self.corrected, c.text) } else { (&self.recent[i], c.quiet) };
-                            two_lines(ui, text, color);
+                            short(ui, text, if i == 0 { 2 } else { 1 }, color);
                         }
                     });
                 });
@@ -271,12 +271,12 @@ impl Window {
     }
 }
 
-/// A text in two lines at most, ending in "…" if there is more.
-fn two_lines(ui: &mut Ui, text: &str, color: Color32) {
-    // An empty line would take one of the two.
+/// A text in so many lines at most, ending in "…" if there is more.
+fn short(ui: &mut Ui, text: &str, lines: usize, color: Color32) {
+    // An empty line would take one of them.
     let shown = text.lines().filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n");
     let mut job = LayoutJob::simple(shown, FontId::proportional(14.0), color, ui.available_width());
-    job.wrap.max_rows = 2;
+    job.wrap.max_rows = lines;
     let galley = ui.painter().layout_job(job);
     // As high as the button beside it, at least.
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), galley.size().y.max(20.0) + 8.0), Sense::hover());
