@@ -185,8 +185,9 @@ fn timeout(service: Service) -> Duration {
 const SYSTEM: &str = "You rewrite dictated text. The user's message is a JSON object: \"dictation\" is text they \
 dictated to be typed into another program, and \"request\" says how they want it rewritten.
 
-Rewrite the dictation as the request asks. Your reply is typed as it is, so give only the rewritten text: no \
-introduction, no quotation marks around it, no comments and no Markdown.
+Rewrite the dictation as the request asks. Lines in it that say what a name means are the user's own styles, and \
+part of what they ask. Your reply is typed as it is, so give only the rewritten text: no introduction, no quotation \
+marks around it, no comments and no Markdown.
 
 Keep the language of the dictation unless the request asks for another. Don't invent anything and don't lose \
 anything: names, numbers, dates and facts stay. Fix obvious speech recognition mistakes.

@@ -173,6 +173,83 @@ pub fn own_names(s: &Settings, lang: &str) -> Vec<String> {
     out
 }
 
+/// How many characters of a style's explanation are sent: someone may paste a whole page there.
+const HOW_LONG: usize = 1000;
+
+fn too_short(name: &str) -> bool {
+    name.chars().filter(|c| c.is_alphanumeric()).count() < 3
+}
+
+/// What to tell the user about a style of their own as they set it up, if something is wrong with it.
+#[allow(dead_code)]
+pub fn style_error(name: &str, how: &str) -> Option<&'static str> {
+    if too_short(name) {
+        Some("Give the style a name of at least three letters or digits")
+    } else if name.contains('=') {
+        // It's what parts the name from the rest in the settings.
+        Some("The name can't have \"=\" in it")
+    } else if how.trim().is_empty() {
+        Some("Say how to write in this style")
+    } else if how.trim().chars().count() > HOW_LONG {
+        Some("Make the explanation shorter, up to 1000 characters")
+    } else {
+        None
+    }
+}
+
+/// A way of rewriting that the user has set up.
+struct Style<'a> {
+    name: &'a str,
+    words: Vec<(usize, usize, String)>,
+    how: &'a str,
+}
+
+/// The finished ones of `Settings::styles`. Of two with one name the newer counts.
+fn styles(entries: &[String]) -> Vec<Style<'_>> {
+    let mut out: Vec<Style> = Vec::new();
+    for (name, how) in entries.iter().rev().filter_map(|e| e.split_once('=')) {
+        let (name, how) = (name.trim(), how.trim());
+        let words = words(name);
+        if !too_short(name) && !how.is_empty() && !out.iter().any(|s| same(&s.words, &words)) {
+            out.push(Style { name, words, how });
+        }
+    }
+    out
+}
+
+fn same(a: &[(usize, usize, String)], b: &[(usize, usize, String)]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.2 == b.2)
+}
+
+/// Whether `words` say the name and nothing more, but for a "please".
+fn only(words: &[(usize, usize, String)], name: &[(usize, usize, String)], please: &[&str]) -> bool {
+    words.get(..name.len()).is_some_and(|w| same(w, name))
+        && (words.len() == name.len() || begins(&words[name.len()..], please) == Some(words.len() - name.len()))
+}
+
+/// The request, with what the user means by each style of theirs that it names.
+pub(super) fn explain(request: &str, entries: &[String]) -> String {
+    let said = words(request);
+    let styles = styles(entries);
+    let named: Vec<(Range<usize>, &Style)> = styles
+        .iter()
+        .flat_map(|s| {
+            let at = said.windows(s.words.len()).enumerate().filter(|(_, w)| same(w, &s.words));
+            at.map(move |(i, _)| (i..i + s.words.len(), s))
+        })
+        .collect();
+    // "customers" within "for customers" isn't meant.
+    let within = |r: &Range<usize>| named.iter().any(|(o, _)| o.start <= r.start && r.end <= o.end && o.len() > r.len());
+    let mut out = request.to_string();
+    for s in &styles {
+        if named.iter().any(|(r, n)| n.name == s.name && !within(r)) {
+            let how: String = s.how.chars().take(HOW_LONG).collect();
+            out += &format!("\n\"{}\" means: {how}", s.name);
+        }
+    }
+    out
+}
+
 fn apostrophe(c: char) -> bool {
     matches!(c, '\'' | '’' | 'ʼ')
 }
@@ -232,9 +309,10 @@ pub(super) struct Found {
 /// Finds the request at the end. None if nothing is asked, or there is nothing to rewrite. Only what this finds is ever
 /// sent anywhere, so when in doubt it's None.
 ///
-/// `own` are more names for the app, from `own_names`.
-pub(super) fn find(text: &str, lang: &str, own: &[String]) -> Option<Found> {
+/// `own` are more names for the app, from `own_names`, and `entries` the user's styles.
+pub(super) fn find(text: &str, lang: &str, own: &[String], entries: &[String]) -> Option<Found> {
     let a = asking(lang)?;
+    let theirs = styles(entries);
     // Each name as its words, and whether it's the user's. The app's own go first, as their rules are looser.
     let built = a.names.iter().map(|n| (words(n), false));
     let names: Vec<_> = built.chain(own.iter().map(|n| (words(n), true))).filter(|n| !n.0.is_empty()).collect();
@@ -264,6 +342,9 @@ pub(super) fn find(text: &str, lang: &str, own: &[String]) -> Option<Found> {
             } else {
                 false
             };
+            // A style's name may be any words, so by itself it asks only where the app is clearly spoken to: set
+            // apart on both sides, with nothing else said.
+            let found = found || marked && before.ends_with(mark) && theirs.iter().any(|s| only(asked, &s.words, a.please));
             // A name of the user's may well be a person's, who comes up in ordinary talk: it has to open a sentence or
             // a part of one.
             if !found || *own && !before.ends_with(mark) {
@@ -283,7 +364,7 @@ pub(super) fn find(text: &str, lang: &str, own: &[String]) -> Option<Found> {
 /// The text before the request, and the request without the name. See `find`.
 #[cfg(test)]
 pub fn split<'a>(text: &'a str, lang: &str, own: &[String]) -> Option<(&'a str, &'a str)> {
-    let f = find(text, lang, own)?;
+    let f = find(text, lang, own, &[])?;
     Some((&text[..f.said], &text[f.request]))
 }
 
@@ -331,6 +412,37 @@ mod tests {
         // "Зміни" are changes here, and "changes" is no imperative.
         assert_eq!(split("Мені подобається. Говірка, зміни в новій версії чудові.", "uk", &[]), None);
         assert_eq!(split("I like it. Hovirka changes the tone of my texts.", "en", &[]), None);
+    }
+
+    #[test]
+    fn a_style_alone_asks_only_when_the_app_is_addressed() {
+        let s = ["for customers = Politely.".to_string()];
+        for t in [
+            "This is Hovirka, for customers.",
+            "The report is late. Hovirka for customers.",
+            "The report is late Hovirka, for customers.",
+            "The report is late. Hovirka, for customers it is free.",
+            "The report is late. Hovirka, for our customers.",
+        ] {
+            assert!(find(t, "en", &[], &s).is_none(), "{t}");
+        }
+        assert!(find("The report is late. Hovirka, please, for customers.", "en", &[], &s).is_some());
+    }
+
+    #[test]
+    fn explains_the_styles_that_are_named() {
+        let s = ["customers = A.", "for customers = Old.", "For customers! = New.", "very simple = B."].map(String::from);
+        assert_eq!(explain("make it for customers", &s), "make it for customers\n\"For customers!\" means: New.");
+        let long = [format!("long = {}", "ї".repeat(5000))];
+        assert_eq!(explain("long", &long).chars().filter(|&c| c == 'ї').count(), HOW_LONG);
+    }
+
+    #[test]
+    fn what_is_wrong_with_a_style() {
+        assert_eq!(style_error("для клієнтів", "Ввічливо."), None);
+        for (name, how) in [("a!", "Loudly."), ("a = b c", "Loudly."), ("loud", "  "), ("loud", &"x".repeat(1001))] {
+            assert!(style_error(name, how).is_some(), "{name}");
+        }
     }
 
     #[test]

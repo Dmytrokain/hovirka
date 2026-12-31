@@ -35,7 +35,8 @@ pub fn finish(text: &str, lang: &str, app: Option<&str>, s: &Settings) -> Typed 
         Meant::Undo => Typed::Undo,
         Meant::Ask(f) => {
             let said = own(&t[..f.said], lang, s);
-            Typed::Ask { original: last(&said, app, s), said, request: t[f.request].to_string() }
+            // What is sent has how to write a style, not only its name.
+            Typed::Ask { original: last(&said, app, s), said, request: ask::explain(&t[f.request], &s.styles) }
         }
         Meant::Text => Typed::Text(last(&own(&t, lang, s), app, s)),
     }
@@ -59,7 +60,7 @@ fn meant(t: &str, lang: &str, s: &Settings) -> Meant {
     if s.commands && commands::is_undo(t, lang) {
         return Meant::Undo;
     }
-    match s.cloud.then(|| ask::find(t, lang, &ask::own_names(s, lang))).flatten() {
+    match s.cloud.then(|| ask::find(t, lang, &ask::own_names(s, lang), &s.styles)).flatten() {
         Some(f) => Meant::Ask(f),
         None => Meant::Text,
     }
