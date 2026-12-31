@@ -40,7 +40,8 @@ enum Icon {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = crossed ? "Hovirka: needs your attention" : "Hovirka"
+        let app = "Hovirka" // not translated
+        image.accessibilityDescription = crossed ? tr("Hovirka: needs your attention") : app
         return image
     }
 }
@@ -50,7 +51,7 @@ final class StatusBar: NSObject {
     static let shared = StatusBar()
     private var item: NSStatusItem?
     private let popover = NSPopover()
-    private var shown: (Bool, Bool)?
+    private var shown: (Bool, Bool, String)?
 
     func setup() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -66,7 +67,8 @@ final class StatusBar: NSObject {
 
     func update() {
         guard let button = item?.button, let s = Core.shared.state else { return }
-        let look = (s.ready, s.paused)
+        // And the language of what the icon is called.
+        let look = (s.ready, s.paused, s.ui)
         if shown.map({ $0 != look }) ?? true {
             shown = look
             button.image = Icon.make(crossed: !s.ready)

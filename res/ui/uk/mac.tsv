@@ -11,3 +11,54 @@ Language of the slang	Мова сленгу
 The text of that dictation stays on this Mac, and your voice too.	Текст цього диктування не залишає цей Mac, і ваш голос теж.
 Needs your own API key. Only the text of that dictation goes to {who}, never your voice.	Потрібен ваш власний ключ API. До {who} надсилається лише текст цього диктування, але не голос.
 Step {n} of {all}	Крок {n} з {all}
+Set Up Hovirka	Hovirka: перший запуск
+Allow {app} under Accessibility in System Settings first.	Спершу дозвольте {app} у Системних параметрах, у розділі «Доступність».
+Hovirka: needs your attention	Hovirka: потрібна ваша увага
+Hold {key}	Утримуйте {key}
+right	права
+left	ліва
+{label}: {name}. Click to change	{label}: {name}. Клацніть, щоб змінити
+Click a key, then press the one you want, or several together, such as Control + Option + Space. Esc cancels.	Клацніть клавішу, а тоді натисніть потрібну або кілька разом, наприклад Control + Option + Space. Esc — скасувати.
+Try Again	Спробувати ще
+Add a Language	Додати мову
+Each language is downloaded once, 30 to 40 MB.	Кожна мова завантажується один раз, 30–40 МБ.
+Cancel	Скасувати
+Allow…	Дозволити…
+Open System Settings…	Відкрити Системні параметри…
+Turn the dictation keys on or off	Увімкнути або вимкнути клавіші диктування
+Allow access to start dictating…	Дозвольте доступ, щоб диктувати…
+Check for Updates…	Перевірити оновлення…
+Needs your permission	Потрібен ваш дозвіл
+Choose a language	Виберіть мову
+Getting languages ready…	Готуємо мови…
+Starting…	Запускається…
+Service	Сервіс
+End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this Mac.	Наприкінці диктування скажіть «Hovirka, зроби дружнішим», «коротше» чи «англійською». Усе інше, що ви кажете, залишається на цьому Mac.
+At least three letters, or it would be heard by chance.	Щонайменше три літери, щоб ім’я не почулося випадково.
+Say it again	Сказати ще раз
+This address is on your Mac, so the text stays there.	Ця адреса на вашому Mac, тож текст нікуди не надсилається.
+Tap a language’s key twice quickly, then speak without holding it. Press it once more to finish.	Двічі швидко торкніться клавіші мови й говоріть, не тримаючи її. Щоб закінчити, натисніть ще раз.
+Say “new line” or “new paragraph” with a short pause around it, or only “undo that”. Ukrainian, English, Russian, Polish, German, Spanish and French.	Скажіть «новий рядок» чи «новий абзац» із короткими паузами до й після або лише «скасуй». Мови: українська, англійська, російська, польська, німецька, іспанська та французька.
+Sounds of hesitation aren’t typed: “Um, yes” becomes “Yes”.	Звуки вагання не друкуються: «Е-е, так» стає «Так».
+System Default	Як у системі
+Open at login	Запускати під час входу в систему
+Changes are saved right away. Your voice never leaves this Mac.	Зміни зберігаються відразу. Ваш голос не залишає цей Mac.
+Add Language…	Додати мову…
+Press it to delete what was just dictated, if you haven’t typed or clicked since. Option, Command or Control acts when let go by itself.	Натисніть, щоб прибрати щойно продиктоване, якщо відтоді нічого не набирали й не клацали. Option, Command чи Control спрацьовує, коли її відпустити саму.
+Preview of the words on screen	Як виглядатимуть слова на екрані
+We can confirm the launch date	Ми можемо підтвердити дату запуску
+once legal signs off, and	щойно юристи дадуть згоду, і
+We can confirm the launch date once legal signs off, and	Ми можемо підтвердити дату запуску, щойно юристи дадуть згоду, і
+I’ll send the notes to everyone,	я надішлю нотатки всім,
+see	дякую
+Own colour	Власний колір
+Use {set}	Увімкнути набір «{set}»
+How to write borrowed words	Як писати запозичені слова
+Your Words	Ваші слова
+Names and terms to listen for, one per line. Or how it sounds = how to write it, like: гітхаб = GitHub	Імена й терміни, які треба розчути, по одному в рядку. Або так: як звучить = як писати, наприклад: гітхаб = GitHub
+Hide	Сховати
+Why does it need these?	Навіщо вони потрібні?
+Accessibility lets the app notice when you hold a dictation key, and type the words as if on the keyboard. It doesn’t read the screen. The microphone is open only while you hold a key, and what it hears is recognized on this Mac.	Доступність дозволяє програмі помічати, коли ви тримаєте клавішу диктування, і друкувати слова, як на клавіатурі. Екран вона не читає. Мікрофон увімкнено, лише поки ви тримаєте клавішу, а почуте розпізнається на цьому Mac.
+No language yet	Ще немає жодної мови
+It works. Hovirka stays in the menu bar.	Працює. Hovirka залишається в рядку меню.
+You can change keys and languages later in Settings.	Клавіші та мови можна змінити пізніше в налаштуваннях.

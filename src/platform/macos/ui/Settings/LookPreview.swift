@@ -26,7 +26,7 @@ struct LookPreview: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.12)))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Preview of the words on screen")
+        .accessibilityLabel(tr("Preview of the words on screen"))
     }
 
     var size: CGFloat {
@@ -38,10 +38,10 @@ struct LookPreview: View {
         let top = look.place < 3
         let box = VStack(alignment: alignment, spacing: 3) {
             if look.lines > 2 {
-                older("We can confirm the launch date").opacity(0.75)
-                older("once legal signs off, and")
+                older(tr("We can confirm the launch date")).opacity(0.75)
+                older(tr("once legal signs off, and"))
             } else if look.lines > 1 {
-                older("We can confirm the launch date once legal signs off, and")
+                older(tr("We can confirm the launch date once legal signs off, and"))
             }
             newest
             if look.wave || look.tags { foot }
@@ -85,9 +85,9 @@ struct LookPreview: View {
     }
 
     var newest: some View {
-        let plain = Text(verbatim: "I’ll send the notes to everyone, ").foregroundColor(Color(hex: theme.text))
-        let command = Text(verbatim: "new line,").foregroundColor(Color(hex: look.accent))
-        let unsure = Text(verbatim: " see").foregroundColor(Color(hex: theme.pale))
+        let plain = Text(verbatim: tr("I’ll send the notes to everyone,") + " ").foregroundColor(Color(hex: theme.text))
+        let command = Text(verbatim: tr("new line,")).foregroundColor(Color(hex: look.accent))
+        let unsure = Text(verbatim: " " + tr("see")).foregroundColor(Color(hex: theme.pale))
         return (plain + command + unsure)
             .font(.system(size: size, weight: .medium))
             .lineLimit(1)

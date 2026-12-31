@@ -34,11 +34,17 @@ final class Core: ObservableObject {
     func refresh() {
         let new: AppState? = take(tad_state())
         if new != state {
+            let language = new?.ui != state?.ui
             // Before the windows draw again.
-            if new?.ui != state?.ui { translations = [:] }
+            if language { translations = [:] }
             state = new
             StatusBar.shared.update()
             appearance()
+            if language {
+                Windows.retitle()
+                // A stage that stands still would keep its old words.
+                for player in [StagePlayer.tour, StagePlayer.news] where player.picture != nil { player.look() }
+            }
         }
     }
 

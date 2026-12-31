@@ -17,9 +17,9 @@ enum Updates {
     }
 
     static func start() {
-        guard let url = Bundle.main.privateFrameworksURL?.appendingPathComponent("Sparkle.framework"),
+        guard let url = Bundle.main.privateFrameworksURL?.appendingPathComponent("Sparkle.framework"), // not translated
               let bundle = Bundle(url: url), bundle.load(),
-              let cls = NSClassFromString("SPUStandardUpdaterController") else { return }
+              let cls = NSClassFromString("SPUStandardUpdaterController") else { return } // not translated
         // [[SPUStandardUpdaterController alloc] initWithUpdaterDelegate:nil userDriverDelegate:driver], which also starts it.
         typealias Init = @convention(c) (AnyObject, Selector, AnyObject?, AnyObject?) -> Unmanaged<NSObject>?
         let sel = NSSelectorFromString("initWithUpdaterDelegate:userDriverDelegate:")

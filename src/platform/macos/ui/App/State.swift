@@ -26,6 +26,7 @@ struct Bind: Decodable, Equatable, Identifiable {
     var id: String { lang }
 
     /// The key as it's printed on a Mac keyboard. A combination, and most keys, are their names.
+    // not translated: the keys' names, as `bridge` gives them
     var glyph: String {
         switch keyName {
         case "Right Option", "Left Option": return "⌥"
@@ -148,6 +149,8 @@ struct AppState: Decodable, Equatable {
     let words: String
     let mic: String
     let autostart: Bool
+    // The language of the windows as chosen: empty for the system's.
+    let uiChosen: String
     let greet: Bool
     let lastText: String
     let unused: Int

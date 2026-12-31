@@ -14,7 +14,8 @@ use crate::langs::{self, Model};
 use crate::platform::{self, Access};
 use crate::settings::{self, NEWS, Settings};
 use crate::text::ask;
-use crate::{controller, models, tr};
+use crate::tr::{self, tr};
+use crate::{controller, models};
 
 fn access(a: Access) -> &'static str {
     match a {
@@ -47,14 +48,14 @@ pub extern "C" fn tad_state() -> *mut c_char {
                 Some(Status::Ready) => ("ready", 1.0, String::new()),
                 Some(Status::Downloading(p)) => ("downloading", p, String::new()),
                 Some(Status::Failed(e)) => ("failed", 0.0, e),
-                None => ("failed", 0.0, "Unknown language".into()),
+                None => ("failed", 0.0, tr("Unknown language").into()),
             };
             format!(
                 "{{\"index\":{i},\"keyName\":{},\"custom\":{},\"lang\":{},\"langName\":{},\"status\":\"{st}\",\"progress\":{progress:.3},\"error\":{},\"mb\":{}}}",
                 js(&b.key.name()),
                 Hotkey::first(i).is_some_and(|first| first != b.key),
                 js(&b.lang),
-                js(langs::name(&b.lang).unwrap_or("?")),
+                js(tr(langs::name(&b.lang).unwrap_or("?"))),
                 js(&error),
                 m.map_or(0, |m| m.bytes / 1_000_000)
             )
@@ -109,7 +110,8 @@ fn state_of_guide(s: &Settings, key: Option<bool>) -> String {
         })
         .collect();
     let tip = features::tip(s).map_or("null".into(), |(f, text)| format!("{{\"id\":{},\"text\":{},\"tab\":{}}}", js(f.id()), js(text), f.tab().map_or("null".into(), js)));
-    format!("\"ui\":{},\"features\":[{}],\"tip\":{tip}", js(tr::now().code()), all.join(","))
+    let chosen = s.ui.map_or("", tr::Ui::code);
+    format!("\"ui\":{},\"uiChosen\":{},\"features\":[{}],\"tip\":{tip}", js(tr::now().code()), js(chosen), all.join(","))
 }
 
 /// The part of the state for rewriting, the name and the news.
@@ -135,7 +137,7 @@ fn state_of_new(s: &Settings) -> String {
         .map(|b| {
             let heard = s.heard.iter().filter_map(|e| e.split_once('=')).find(|(l, _)| l.trim() == b.lang).map_or("", |(_, n)| n);
             let problem = h.problem.as_ref().filter(|p| p.0 == b.lang).map_or("", |p| p.1.as_str());
-            format!("{{\"lang\":{},\"langName\":{},\"heard\":{},\"problem\":{}}}", js(&b.lang), js(langs::name(&b.lang).unwrap_or("?")), js(heard), js(problem))
+            format!("{{\"lang\":{},\"langName\":{},\"heard\":{},\"problem\":{}}}", js(&b.lang), js(tr(langs::name(&b.lang).unwrap_or("?"))), js(heard), js(problem))
         })
         .collect();
     let (styles, slang, keys, look) = (styles::state(s, &to), slang::state(s), hotkeys::state(), look_tab::state(&s.look));

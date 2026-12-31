@@ -39,10 +39,10 @@ struct HelpTab: View {
             HelpSection()
             Section {
                 VStack(spacing: 4) {
-                    Text("Changes are saved right away. Your voice never leaves this Mac.")
+                    Text(verbatim: tr("Changes are saved right away. Your voice never leaves this Mac."))
                     // Only the packaged app has a version.
-                    if let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                        Text("Hovirka \(v)").textSelection(.enabled)
+                    if let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String { // not translated
+                        Text(verbatim: "Hovirka \(v)").textSelection(.enabled) // not translated
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
