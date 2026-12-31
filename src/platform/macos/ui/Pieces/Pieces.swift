@@ -34,11 +34,11 @@ struct PermissionButton: View {
         if p.granted {
             HStack(spacing: 4) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.ready)
-                Text("Allowed").foregroundStyle(.secondary)
+                Text(verbatim: tr("Allowed")).foregroundStyle(.secondary)
             }
             .font(.callout)
         } else {
-            Button(p.access == "notAsked" ? "Allow…" : "Open System Settings…") { tad_ask_permission(p.need) }
+            Button(p.access == "notAsked" ? tr("Allow…") : tr("Open System Settings…")) { tad_ask_permission(p.need) }
                 .buttonStyle(.borderedProminent)
         }
     }

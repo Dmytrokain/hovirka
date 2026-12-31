@@ -21,12 +21,13 @@ use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
 use super::{APP, Access, Need, Permission, Recorded, Recording, single};
 use crate::controller;
 use crate::settings::{self, NEWS};
+use crate::tr::fill;
 
 pub use front::{active_app, focus};
 pub use keys::{hotkey_pressed, hotkeys_changed, is_down, listening, record};
 pub use label::label;
 pub use permissions::{ask_permission, permissions};
-pub use places::{autostart, curl, data_dir, locale, set_autostart, settings_dir};
+pub use places::{autostart, curl, data_dir, locale, ui_language, set_autostart, settings_dir};
 pub use single::quit_running;
 pub use typing::{backspace, type_text};
 
@@ -73,13 +74,13 @@ pub fn run(first_run: bool) -> Result<(), String> {
 /// Whether to show what's new: once after an update. A new user has seen nothing older, so is just marked as told.
 fn news(first_run: bool) -> bool {
     let mut s = settings::get();
-    let news = s.has_news(env!("CARGO_PKG_VERSION"));
+    let news = s.has_news(env!("CARGO_PKG_VERSION")); // not translated
     if !(news || first_run) {
         return false;
     }
     s.seen = NEWS.into();
     if let Err(e) = settings::set(s) {
-        message(&format!("Can't save the settings: {e}"));
+        message(&fill("Can't save the settings: {error}", &[("error", &e)]));
     }
     news && !first_run
 }

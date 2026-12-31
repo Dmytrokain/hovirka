@@ -10,15 +10,18 @@ mod slang;
 mod stage;
 mod state;
 mod styles;
+mod words_tab;
 
 use std::ffi::{CStr, CString, c_char};
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::Ordering::Relaxed;
 
 use stage::{COMMANDS_CHOSEN, FILLERS_CHOSEN};
 
 use super::{Need, Recording};
 use crate::settings::{self, Settings};
-use crate::{audio, controller, words};
+use crate::features::{self, Feature};
+use crate::tr::fill;
+use crate::{audio, controller, tr, words};
 
 unsafe extern "C" {
     pub fn tad_ui_start();
@@ -60,14 +63,33 @@ pub extern "C" fn tad_free(p: *mut c_char) {
     }
 }
 
-/// So that the settings window reads the snippets again, which it otherwise keeps as typed.
-static ADDED: AtomicU64 = AtomicU64::new(0);
-
 fn change(f: impl FnOnce(&mut Settings)) {
     let mut s = settings::get();
     f(&mut s);
     if let Err(e) = settings::set(s) {
-        super::message(&format!("Can't save the settings: {e}"));
+        super::message(&fill("Can't save the settings: {error}", &[("error", &e)]));
+    }
+}
+
+/// A text of the windows in the language of now.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_tr(text: *const c_char) -> *mut c_char {
+    give(tr::tr(&arg(text)).to_string())
+}
+
+/// The language of the windows: "en" or "uk", and as the system's for anything else.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_set_ui(code: *const c_char) {
+    let ui = tr::Ui::named(&arg(code));
+    change(|s| s.ui = ui);
+}
+
+/// No tip about this feature again.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_close_tip(id: *const c_char) {
+    let id = arg(id);
+    if let Some(&f) = Feature::ALL.iter().find(|f| f.id() == id) {
+        change(|s| features::close_tip(s, f));
     }
 }
 
@@ -88,32 +110,6 @@ pub extern "C" fn tad_set_mic(id: *const c_char) {
 pub extern "C" fn tad_set_words(text: *const c_char) {
     let text = arg(text);
     change(|s| s.words = words::lines(&text));
-}
-
-/// One in each line, as above.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_set_snippets(text: *const c_char) {
-    let text = arg(text);
-    change(|s| s.snippets = words::lines(&text));
-}
-
-/// Adds the user's own snippet. False if it can't be one.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_add_snippet(phrase: *const c_char, text: *const c_char) -> bool {
-    let phrase = arg(phrase).trim().to_string();
-    let text = arg(text).trim().replace("\r\n", "\n").replace(['\r', '\n'], r"\n");
-    if phrase.is_empty() || phrase.contains(['=', '\r', '\n']) || text.is_empty() {
-        return false;
-    }
-    change(|s| s.snippets.extend(words::lines(&format!("{phrase} = {text}"))));
-    ADDED.fetch_add(1, Relaxed);
-    true
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_set_rules(text: *const c_char) {
-    let text = arg(text);
-    change(|s| s.rules = words::lines(&text));
 }
 
 #[unsafe(no_mangle)]
@@ -151,7 +147,7 @@ pub extern "C" fn tad_set_live(on: bool) {
 /// False if it couldn't be changed.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_autostart(on: bool) -> bool {
-    super::set_autostart(on).map_err(|e| super::message(&format!("Can't change the startup setting: {e}"))).is_ok()
+    super::set_autostart(on).map_err(|e| super::message(&fill("Can't change the startup setting: {error}", &[("error", &e)]))).is_ok()
 }
 
 #[unsafe(no_mangle)]

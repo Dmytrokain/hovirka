@@ -8,12 +8,15 @@ use super::{arg, change, give, js, tad_ui_refresh};
 use crate::cloud::{self, Target};
 use crate::settings::{self, Settings};
 use crate::text::{ask, sentence};
+use crate::tr::tr;
 use crate::words;
 
 pub(super) struct Trial {
     /// The style that was tried, as the window sent it, and who was asked.
     name: String,
     how: String,
+    /// The sample, in the language the windows spoke then.
+    said: &'static str,
     to: Target,
     result: Option<Result<String, String>>,
     /// So that a late answer to an earlier try is dropped.
@@ -32,13 +35,14 @@ pub extern "C" fn tad_try_style(name: *const c_char, how: *const c_char) {
     let to = Target::of(&s);
     let request = ask::in_style(&name, &how);
     let round = ROUNDS.fetch_add(1, Relaxed) + 1;
-    let result = (!s.cloud).then(|| Err("Switch on Rewrite with AI first.".to_string()));
-    *TRIAL.lock().unwrap() = Some(Trial { name, how, to: to.clone(), result, round });
+    let result = (!s.cloud).then(|| Err(tr("Switch on rewriting with AI above to try it.").to_string()));
+    let said = tr(ask::EXAMPLE);
+    *TRIAL.lock().unwrap() = Some(Trial { name, how, said, to: to.clone(), result, round });
     if !s.cloud {
         return;
     }
     std::thread::spawn(move || {
-        let r = cloud::ask(&to, ask::EXAMPLE, &request).map_err(|e| sentence(&e));
+        let r = cloud::ask(&to, said, &request).map_err(|e| sentence(&e));
         if let Some(t) = TRIAL.lock().unwrap().as_mut().filter(|t| t.round == round) {
             t.result = Some(r);
         }
@@ -49,7 +53,7 @@ pub extern "C" fn tad_try_style(name: *const c_char, how: *const c_char) {
 /// What is wrong with a style; empty if nothing is.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_style_error(name: *const c_char, how: *const c_char) -> *mut c_char {
-    give(ask::style_error(&arg(name), &arg(how)).unwrap_or("").to_string())
+    give(tr(ask::style_error(&arg(name), &arg(how)).unwrap_or("")).to_string())
 }
 
 /// The user's styles, "name = how" in each line.
@@ -77,7 +81,7 @@ pub(super) fn state(s: &Settings, to: &Target) -> String {
         };
         format!(
             "{{\"name\":{},\"how\":{},\"said\":{},\"busy\":{},\"answer\":{},\"error\":{}}}",
-            js(&t.name), js(&t.how), js(ask::EXAMPLE), t.result.is_none(), js(answer), js(error)
+            js(&t.name), js(&t.how), js(t.said), t.result.is_none(), js(answer), js(error)
         )
     });
     format!("\"styles\":[{}],\"trial\":{trial}", styles.join(","))

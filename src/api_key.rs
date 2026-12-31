@@ -3,6 +3,7 @@
 
 use crate::cloud::{Service, Target};
 use crate::platform;
+use crate::tr::tr;
 
 /// The key for calling this service. It can take long, or make the system ask the user.
 pub fn read(of: &Target) -> Option<String> {
@@ -17,7 +18,7 @@ pub fn read(of: &Target) -> Option<String> {
 pub fn save(of: &Target, key: Option<&str>) -> Result<(), String> {
     let kept = match (key, of.service) {
         (Some(key), Service::Server) => {
-            let origin = of.origin().ok_or("Give the server's address first, as the key is kept only for it")?;
+            let origin = of.origin().ok_or_else(|| tr("Give the server's address first, as the key is kept only for it").to_string())?;
             Some(format!("{origin} {key}"))
         }
         (key, _) => key.map(String::from),

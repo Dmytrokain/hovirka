@@ -7,23 +7,21 @@ struct HelpSection: View {
     @EnvironmentObject var core: Core
 
     var body: some View {
-        Section("Help") {
+        Section(tr("Help")) {
             HStack {
-                Text("What Hovirka can do")
+                Text(verbatim: tr("See it played, step by step"))
                 Spacer()
-                Button("Take the tour") { Windows.openTour() }
+                Button(tr("Take the tour")) { Windows.openTour() }
             }
             HStack {
-                Text(verbatim: "What’s new in \(core.state?.news ?? "")")
+                Text(verbatim: tr("What’s new in {version}", ["version": core.state?.news ?? ""]))
                 Spacer()
-                Button("Show") { Windows.openNews() }
+                Button(tr("Show")) { Windows.openNews() }
             }
-            Explained(note: "A question, an idea or a problem: @jstginger on Telegram. It opens in your browser, and nothing is sent by itself.") {
-                HStack {
-                    Text("Write to us")
-                    Spacer()
-                    Button("Open Telegram") { browse("https://t.me/jstginger") }
-                }
+            HStack {
+                Text(verbatim: tr("Write to us: @jstginger on Telegram"))
+                Spacer()
+                Button(tr("Open Telegram")) { browse("https://t.me/jstginger") }
             }
         }
     }
@@ -35,13 +33,16 @@ struct HelpTab: View {
     var body: some View {
         Form {
             if core.state?.permitted == false { PermissionsSection() }
+            Section(tr("What Hovirka can do")) {
+                Tiles(features: core.state?.features ?? [], note: tr("Click one to go to its settings."))
+            }
             HelpSection()
             Section {
                 VStack(spacing: 4) {
-                    Text("Changes are saved right away. Your voice never leaves this Mac.")
+                    Text(verbatim: tr("Changes are saved right away. Your voice never leaves this Mac."))
                     // Only the packaged app has a version.
-                    if let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                        Text("Hovirka \(v)").textSelection(.enabled)
+                    if let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String { // not translated
+                        Text(verbatim: "Hovirka \(v)").textSelection(.enabled) // not translated
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)

@@ -11,24 +11,32 @@ struct SetupView: View {
     @State private var why = false
     @State private var tryText = ""
 
-    private let titles = ["Two permissions, then you’re ready", "Choose your languages", "Try it"]
-    private let subtitles = [
-        "macOS asks you to allow these once. Your voice never leaves this Mac.",
-        "Each language has its own key. Hold it, speak, release.",
-        "The words appear at the cursor, in any app.",
-    ]
+    // Asked for each time, so that they're in the language of now.
+    private var titles: [String] {
+        [tr("Two permissions, then you’re ready"), tr("Choose your languages"), tr("Try it")]
+    }
+    private var subtitles: [String] {
+        [
+            tr("macOS asks you to allow these once. Your voice never leaves this Mac."),
+            tr("Each language has its own key. Hold it, speak, release."),
+            tr("The words appear at the cursor, in any app."),
+        ]
+    }
+    private var steps: [String] {
+        [tr("Permissions"), tr("Languages"), tr("Try it")]
+    }
 
     var body: some View {
         let s = core.state
         VStack(spacing: 18) {
             AppMark(size: 64)
             VStack(spacing: 6) {
-                Text(titles[step]).font(.system(size: 22, weight: .bold))
-                Text(subtitles[step]).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text(verbatim: titles[step]).font(.system(size: 22, weight: .bold))
+                Text(verbatim: subtitles[step]).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             HStack(spacing: 8) {
-                ForEach(Array(["Permissions", "Languages", "Try it"].enumerated()), id: \.offset) { i, name in
-                    Text("\(i + 1) · \(name)")
+                ForEach(Array(steps.enumerated()), id: \.offset) { i, name in
+                    Text(verbatim: "\(i + 1) · \(name)")
                         .font(.caption.weight(i == step ? .semibold : .regular))
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .foregroundStyle(i == step ? Color.white : Color.primary)
@@ -36,7 +44,7 @@ struct SetupView: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Step \(step + 1) of 3")
+            .accessibilityLabel(tr("Step {n} of {all}", ["n": "\(step + 1)", "all": "3"]))
 
             Group {
                 switch step {
@@ -49,20 +57,20 @@ struct SetupView: View {
 
             HStack {
                 if step == 0 {
-                    Button(why ? "Hide" : "Why does it need these?") { why.toggle() }.buttonStyle(.link)
+                    Button(why ? tr("Hide") : tr("Why does it need these?")) { why.toggle() }.buttonStyle(.link)
                 } else {
-                    Button("Back") { step -= 1 }
+                    Button(tr("Back")) { step -= 1 }
                 }
                 Spacer()
                 if step == 2 {
-                    Button("Not now", action: done).buttonStyle(.link)
+                    Button(tr("Not now"), action: done).buttonStyle(.link)
                 }
                 if step < 2 {
-                    Button("Continue") { step += 1 }
+                    Button(tr("Continue")) { step += 1 }
                         .keyboardShortcut(.defaultAction)
                         .disabled(step == 0 ? !(s?.permitted ?? false) : !(s?.languagesReady ?? false) || (s?.binds.isEmpty ?? true))
                 } else {
-                    Button("See what else it can do") {
+                    Button(tr("See what else it can do")) {
                         done()
                         Windows.openTour()
                     }
@@ -104,7 +112,7 @@ struct SetupView: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.granted ? Color.primary.opacity(0.08) : themeColor, lineWidth: p.granted ? 1 : 1.5))
             }
             if why {
-                Text("Accessibility lets the app notice when you hold a dictation key, and type the words as if on the keyboard. It doesn’t read the screen. The microphone is open only while you hold a key, and what it hears is recognized on this Mac.")
+                Text(verbatim: tr("Accessibility lets the app notice when you hold a dictation key, and type the words as if on the keyboard. It doesn’t read the screen. The microphone is open only while you hold a key, and what it hears is recognized on this Mac."))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -117,14 +125,14 @@ struct SetupView: View {
             Card {
                 let binds = s?.binds ?? []
                 if binds.isEmpty {
-                    Text("No language yet").foregroundStyle(.secondary).padding(12)
+                    Text(verbatim: tr("No language yet")).foregroundStyle(.secondary).padding(12)
                 }
                 ForEach(binds) { b in
                     LanguageRow(bind: b).padding(.horizontal, 12).frame(minHeight: 40)
                     if b.id != binds.last?.id { Divider().padding(.leading, 12) }
                 }
             }
-            Button("Add Language…") { adding = true }
+            Button(tr("Add Language…")) { adding = true }
                 .disabled(s?.canAdd == false)
             Text(verbatim: keyHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
@@ -136,7 +144,9 @@ struct SetupView: View {
         let first = s?.binds.first
         VStack(alignment: .leading, spacing: 10) {
             if let first {
-                (Text("Click in the box, then hold ") + Text(verbatim: first.spoken).fontWeight(.semibold) + Text(" and say something in \(first.langName)."))
+                // Cut where the key goes, which is in bold.
+                let parts = tr("Click in the box, then hold {key} and say something in {lang}.", ["lang": first.langName]).components(separatedBy: "{key}")
+                (Text(verbatim: parts.first ?? "") + Text(verbatim: first.spoken).fontWeight(.semibold) + Text(verbatim: parts.count > 1 ? parts[1] : ""))
                     .fixedSize(horizontal: false, vertical: true)
             }
             TextEditor(text: $tryText)
@@ -146,9 +156,9 @@ struct SetupView: View {
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor)))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.15)))
             if !tryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Label("It works. Hovirka stays in the menu bar.", systemImage: "checkmark.circle.fill").foregroundStyle(Color.ready)
+                Label(tr("It works. Hovirka stays in the menu bar."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.ready)
             } else {
-                Text("You can change keys and languages later in Settings.").font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: tr("You can change keys and languages later in Settings.")).font(.callout).foregroundStyle(.secondary)
             }
         }
     }

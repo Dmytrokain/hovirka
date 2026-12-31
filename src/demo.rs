@@ -4,6 +4,9 @@
 use std::time::Duration;
 
 use crate::cloud::Service;
+use crate::slang::{Chosen, SETS};
+use crate::text::fillers;
+use crate::tr::{self, Ui, tr};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Demo {
@@ -19,6 +22,8 @@ pub enum Demo {
     Friendlier,
     Shorter,
     English,
+    /// A sentence of a ready set, by its place in `slang::SETS`.
+    Slang(usize),
 }
 
 /// What the user chose beside the stage; it plays along.
@@ -33,6 +38,8 @@ pub struct Options {
     /// The user's own snippet. Empty for an example.
     pub say: String,
     pub types: String,
+    /// How the user has the sets of slang.
+    pub slang: Chosen,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,6 +65,8 @@ pub struct View {
     pub demo: Demo,
     /// The text in the program.
     pub typed: String,
+    /// Where slang is in it, in bytes.
+    pub marks: Vec<std::ops::Range<usize>>,
     /// The words on screen.
     pub words: Vec<Word>,
     /// Beside the wave: "EN".
@@ -115,7 +124,12 @@ pub struct Stage {
     user: Option<User>,
     /// The user holds the key.
     lit: bool,
+    /// The sentence of a set as it was last read, and how the user had the sets then: reading it takes a while.
+    example: Option<(usize, Chosen, Example)>,
 }
+
+/// Parts of a sentence, and which of them are slang.
+type Example = Vec<(String, bool)>;
 
 /// What a demo says and what comes of it.
 struct Script {
@@ -129,6 +143,8 @@ struct Script {
     /// Shown while it's rewritten.
     work: Option<&'static str>,
     lang: &'static str,
+    /// Where slang is in what is typed, in bytes.
+    marks: Vec<std::ops::Range<usize>>,
 }
 
 fn words(text: &str) -> impl Iterator<Item = (String, Look)> + '_ {
@@ -152,58 +168,77 @@ fn first_chars(text: &str, n: usize) -> String {
     text.chars().take(n).collect()
 }
 
-fn script(demo: Demo, o: &Options) -> Script {
-    let mut s = Script { say: Vec::new(), out: None, before: "", back: false, work: None, lang: "EN" };
+fn script(demo: Demo, o: &Options, example: &[(String, bool)]) -> Script {
+    // The stage speaks the language of the windows.
+    let lang = if tr::now() == Ui::Ukrainian { "UK" } else { "EN" }; // not translated
+    let mut s = Script { say: Vec::new(), out: None, before: "", back: false, work: None, lang, marks: Vec::new() };
     let plain = |t: &str| words(t).collect::<Vec<_>>();
     // Something said, then the app's name and what is asked of it.
     let ask = |s: &mut Script, said: &str, request: &str, out: &str| {
         let own = cut(&o.name, NAME_MAX);
-        let name = if !own.is_empty() { own.as_str() } else if s.lang == "UK" { "Говірка" } else { "Hovirka" };
+        let name = if !own.is_empty() { own.as_str() } else if s.lang == "UK" { "Говірка" } else { "Hovirka" }; // not translated
         s.say = words(said).chain(commands(&format!("{name},"))).chain(commands(request)).collect();
         s.out = Some(out.into());
-        s.work = Some(o.service.working());
+        s.work = Some(tr(o.service.working()));
     };
     match demo {
-        Demo::Hold => s.say = plain("See you at the office around noon."),
-        Demo::Free => s.say = plain("No need to hold anything while I talk."),
+        Demo::Hold => s.say = plain(tr("See you at the office around noon.")),
+        Demo::Free => s.say = plain(tr("No need to hold anything while I talk.")),
         Demo::Line => {
-            let line: Vec<_> = if o.commands { commands("new line").collect() } else { plain("new line,") };
-            s.say = words("Hi Olena,").chain(line).chain(words("the report is ready.")).collect();
-            s.out = Some(if o.commands { "Hi Olena,\nThe report is ready." } else { "Hi Olena, new line, the report is ready." }.into());
+            let line: Vec<_> = if o.commands { commands(tr("new line")).collect() } else { plain(tr("new line,")) };
+            s.say = words(tr("Hi Olena,")).chain(line).chain(words(tr("the report is ready."))).collect();
+            s.out = Some(tr(if o.commands { "Hi Olena,\nThe report is ready." } else { "Hi Olena, new line, the report is ready." }).into());
         }
         Demo::Um => {
-            s.say = plain("Um, the report is uh, ready.");
+            s.say = plain(tr("Um, the report is uh, ready."));
             if o.fillers {
-                s.say.iter_mut().filter(|w| w.0 == "Um," || w.0 == "uh,").for_each(|w| w.1 = Look::Skipped);
+                // The ones that would really be left out.
+                let code = s.lang.to_lowercase();
+                s.say.iter_mut().filter(|w| fillers::remove(&w.0, &code).is_empty()).for_each(|w| w.1 = Look::Skipped);
             }
-            s.out = Some(if o.fillers { "The report is ready." } else { "Um, the report is uh, ready." }.into());
+            s.out = Some(tr(if o.fillers { "The report is ready." } else { "Um, the report is uh, ready." }).into());
         }
         Demo::Undo => {
-            s.say = if o.commands { commands("Undo that").collect() } else { plain("Undo that.") };
-            s.before = "See you at the office at six.";
-            s.out = Some(if o.commands { String::new() } else { format!("{} Undo that.", s.before) });
+            s.say = if o.commands { commands(tr("Undo that")).collect() } else { plain(tr("Undo that.")) };
+            s.before = tr("See you at the office at six.");
+            s.out = Some(if o.commands { String::new() } else { format!("{} {}", s.before, tr("Undo that.")) });
             s.back = o.commands;
         }
         Demo::Name => {
             s.say = plain("Код лежить на гітхаб.");
             s.out = Some("Код лежить на GitHub.".into());
-            s.lang = "UK";
+            s.lang = "UK"; // not translated
         }
         Demo::Snippet => {
-            s.say = plain("See you soon, my signature");
-            s.out = Some("See you soon,\nBest regards, Olena".into());
+            s.say = plain(tr("See you soon, my signature"));
+            s.out = Some(tr("See you soon,\nBest regards, Olena").into());
         }
         Demo::Own => {
             let say = cut(&o.say, SAY_MAX);
-            s.say = plain(if say.is_empty() { "my address" } else { &say });
+            s.say = plain(if say.is_empty() { tr("my address") } else { &say });
             let types = cut(&o.types, TYPES_MAX);
-            s.out = Some(if types.is_empty() { "12 Garden Street, Kyiv".into() } else { types });
+            s.out = Some(if types.is_empty() { tr("12 Garden Street, Kyiv").into() } else { types });
         }
-        Demo::Friendlier => ask(&mut s, "The report will be late.", "make it friendlier", "Just a heads-up: the report will take a little longer!"),
-        Demo::Shorter => ask(&mut s, "I just wanted to let you know we moved to Friday.", "make it shorter", "We moved to Friday."),
+        Demo::Slang(i) => {
+            // In the set's own language, whatever the windows speak.
+            if let Some(set) = SETS.get(i) {
+                s.lang = if set.lang == "uk" { "UK" } else { "EN" }; // not translated
+            }
+            let mut out = String::new();
+            for (part, slang) in example {
+                if *slang {
+                    s.marks.push(out.len()..out.len() + part.len());
+                }
+                out += part;
+            }
+            s.say = plain(&out);
+            s.out = Some(out);
+        }
+        Demo::Friendlier => ask(&mut s, tr("The report will be late."), tr("make it friendlier"), tr("Just a heads-up: the report will take a little longer!")),
+        Demo::Shorter => ask(&mut s, tr("I just wanted to let you know we moved to Friday."), tr("make it shorter"), tr("We moved to Friday.")),
         Demo::English => {
-            s.lang = "UK";
-            ask(&mut s, "Зустріч перенесли на п’ятницю.", "зроби англійською", "The meeting has moved to Friday.");
+            s.lang = "UK"; // not translated
+            ask(&mut s, "Зустріч перенесли на п’ятницю.", "зроби англійською", "The meeting has moved to Friday."); // not translated
         }
     }
     s
@@ -224,7 +259,7 @@ impl Stage {
     /// Plays the demos by itself, from `now` on. `still` is for users who want no animations: they see how each ends.
     pub fn new(demos: &'static [Demo], still: bool, now: Duration) -> Stage {
         let demo = demos.first().copied().unwrap_or(Demo::Hold);
-        Stage { demos, still, demo, at: now, auto: !still, seen: 0, user: None, lit: false }
+        Stage { demos, still, demo, at: now, auto: !still, seen: 0, user: None, lit: false, example: None }
     }
 
     /// The user chose this one, or changed something it shows.
@@ -268,12 +303,22 @@ impl Stage {
         }
     }
 
+    /// What the demo of now says.
+    fn script(&mut self, o: &Options) -> Script {
+        if let Demo::Slang(i) = self.demo
+            && !self.example.as_ref().is_some_and(|(of, chosen, _)| *of == i && *chosen == o.slang)
+        {
+            self.example = SETS.get(i).map(|set| (i, o.slang.clone(), set.example(&o.slang)));
+        }
+        script(self.demo, o, self.example.as_ref().map_or(&[], |e| &e.2))
+    }
+
     /// Goes on to the next demo, once this one's end has been seen.
     fn advance(&mut self, o: &Options, now: Duration) {
         if !self.goes_on() {
             return;
         }
-        let script = script(self.demo, o);
+        let script = self.script(o);
         if self.since(now) <= end(played(self.demo, script.say.len()).1, &script) + PAUSE {
             return;
         }
@@ -282,15 +327,15 @@ impl Stage {
         self.seen += 1;
     }
 
-    /// Whether another is to follow: each is shown once, a single one three times.
+    /// Whether another is to follow: each is shown once, but three are played at least, so that a single one is seen
+    /// again and a pair ends with its first.
     fn goes_on(&self) -> bool {
-        let rounds = if self.demos.len() == 1 { 3 } else { self.demos.len() };
-        self.auto && self.seen + 1 < rounds
+        self.auto && !self.demos.is_empty() && self.seen + 1 < self.demos.len().max(3)
     }
 
     pub fn view(&mut self, o: &Options, now: Duration) -> View {
         self.advance(o, now);
-        let script = script(self.demo, o);
+        let script = self.script(o);
         let n = script.say.len();
         let mut t = self.since(now);
         let (down, up) = match self.user {
@@ -342,11 +387,11 @@ impl Stage {
         };
         let loud = if talking && said < n { 1.0 } else if working.is_some() { 0.45 } else if talking { 0.2 } else { 0.06 };
         let hint = match (self.demo, self.user) {
-            (Demo::Hold, _) if self.lit => "Let go to type it",
-            (Demo::Hold, _) => "Press and hold it to try",
-            (Demo::Free, Some(User::Speaking { .. })) => "Hands off! Press once to finish",
-            (Demo::Free, Some(User::Once)) if t <= TAP => "Once more, quickly",
-            (Demo::Free, _) => "Tap it twice to try",
+            (Demo::Hold, _) if self.lit => tr("Let go to type it"),
+            (Demo::Hold, _) => tr("Press and hold it to try"),
+            (Demo::Free, Some(User::Speaking { .. })) => tr("Hands off! Press once to finish"),
+            (Demo::Free, Some(User::Once)) if t <= TAP => tr("Once more, quickly"),
+            (Demo::Free, _) => tr("Tap it twice to try"),
             _ => "",
         };
         let moving = self.lit || match self.user {
@@ -355,7 +400,9 @@ impl Stage {
             Some(User::Speaking { up: Some(up), .. }) => t < end(up, &script),
             None => !self.still && (self.goes_on() || up.is_some_and(|up| t < end(up, &script))),
         };
-        View { demo: self.demo, typed, words, lang: script.lang, lit: self.lit || shown, loud, hint, moving }
+        // Only as far as it has been typed.
+        let marks = script.marks.iter().filter(|m| m.start < typed.len()).map(|m| m.start..m.end.min(typed.len())).collect();
+        View { demo: self.demo, typed, marks, words, lang: script.lang, lit: self.lit || shown, loud, hint, moving }
     }
 }
 
@@ -368,7 +415,7 @@ mod tests {
     }
 
     fn options() -> Options {
-        Options { commands: true, fillers: true, name: String::new(), service: Service::Claude, say: String::new(), types: String::new() }
+        Options { commands: true, fillers: true, name: String::new(), service: Service::Claude, say: String::new(), types: String::new(), slang: Chosen::NONE }
     }
 
     #[test]

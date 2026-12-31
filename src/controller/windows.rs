@@ -12,6 +12,7 @@ use super::{INPUTS, KEYS};
 use super::{last_text, paused};
 #[cfg(not(target_os = "macos"))]
 use crate::settings_window;
+use crate::tr::{fill, tr};
 use crate::{platform, settings};
 
 /// This long without a key or a click, and a window may open by itself.
@@ -48,7 +49,7 @@ pub(super) fn open_window(arg: &str) {
     }
     match std::env::current_exe().and_then(|e| std::process::Command::new(e).arg(arg).spawn()) {
         Ok(child) => *w = Some(child),
-        Err(e) => platform::message(&format!("Can't open the settings: {e}")),
+        Err(e) => platform::message(&fill("Can't open the settings: {error}", &[("error", &e.to_string())])),
     }
 }
 
@@ -66,7 +67,7 @@ pub fn toggle_panel() {
     }
     let mut c = match std::env::current_exe() {
         Ok(e) => std::process::Command::new(e),
-        Err(e) => return platform::message(&format!("Can't open the panel: {e}")),
+        Err(e) => return platform::message(&fill("Can't open the panel: {error}", &[("error", &e.to_string())])),
     };
     c.arg("--panel").env(settings_window::LAST_TEXT, last_text());
     if paused() {
@@ -77,7 +78,7 @@ pub fn toggle_panel() {
     }
     match c.spawn() {
         Ok(child) => *p = Some(child),
-        Err(e) => platform::message(&format!("Can't open the panel: {e}")),
+        Err(e) => platform::message(&fill("Can't open the panel: {error}", &[("error", &e.to_string())])),
     }
 }
 
@@ -93,8 +94,8 @@ pub fn close_settings() {
 pub fn greet() {
     let s = settings::get();
     if s.greet {
-        let note = s.binds.first().map_or_else(String::new, |b| format!("Hold {} to speak", b.key.name()));
-        crate::label::hello("Hovirka is on", &note);
+        let note = s.binds.first().map_or_else(String::new, |b| fill("Hold {key} to speak", &[("key", &b.key.name())]));
+        crate::label::hello(tr("Hovirka is on"), &note);
     }
 }
 
@@ -109,7 +110,7 @@ pub fn show_news(first_run: bool) {
     if first_run {
         return seen();
     }
-    if !settings::get().has_news(env!("CARGO_PKG_VERSION")) {
+    if !settings::get().has_news(env!("CARGO_PKG_VERSION")) { // not translated
         return greet();
     }
     std::thread::spawn(move || {

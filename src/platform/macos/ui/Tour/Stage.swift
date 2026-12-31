@@ -10,10 +10,16 @@ struct StageWord: Decodable, Equatable {
     let look: Int
 }
 
+struct StagePart: Decodable, Equatable {
+    let text: String
+    let slang: Bool
+}
+
 /// What the stage shows at one moment: `demo::View`.
 struct StagePicture: Decodable, Equatable {
     let demo: Int
-    let typed: String
+    // In parts, to mark the slang.
+    let typed: [StagePart]
     let words: [StageWord]
     let lang: String
     let lit: Bool
@@ -44,10 +50,11 @@ final class StagePlayer: ObservableObject {
         self.window = window
     }
 
-    /// The tour's step, or 5 for the news. `fresh` when the window opens.
-    func go(_ to: Int, fresh: Bool = false) {
+    /// The tour's step, 5 being the list, or 7 for the news. `fresh` when the window opens, `english` for the slang
+    /// step in that language.
+    func go(_ to: Int, fresh: Bool = false, english: Bool = false) {
         step = to
-        tad_stage_open(window, Int32(to), NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, fresh)
+        tad_stage_open(window, Int32(to == 3 && english ? 6 : to), NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, fresh)
         look()
     }
 
@@ -87,7 +94,7 @@ final class StagePlayer: ObservableObject {
         look()
     }
 
-    /// Space and Return press the key on the stage, in the steps that have one.
+    /// Space and Return press the key on the stage, in the step that has one.
     func watchKeys() {
         if keys != nil { return }
         keys = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
@@ -98,7 +105,7 @@ final class StagePlayer: ObservableObject {
 
     private func takes(_ event: NSEvent) -> Bool {
         // Space, Return and Enter, without a shortcut's modifiers.
-        guard let host, event.window === host, step < 2, [49, 36, 76].contains(Int(event.keyCode)),
+        guard let host, event.window === host, step == 0, [49, 36, 76].contains(Int(event.keyCode)),
               event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
         if event.type == .keyUp {
             press(false)
@@ -119,6 +126,7 @@ enum StageColor {
     static let line = Color(red: 42 / 255, green: 59 / 255, blue: 99 / 255)
     static let ink = Color(red: 0.1, green: 0.1, blue: 0.1)
     static let caret = Color(red: 0, green: 0.4, blue: 0.75)
+    static let slang = Color(red: 0, green: 88 / 255, blue: 168 / 255)
 }
 
 struct Wave: Shape {
@@ -148,9 +156,8 @@ struct StageBoard<Under: View>: View {
     var body: some View {
         let p = player.picture
         VStack(spacing: 0) {
-            (Text(verbatim: p?.typed ?? "") + Text(verbatim: "|").foregroundColor(StageColor.caret))
+            (text(p?.typed ?? []) + Text(verbatim: "|").foregroundColor(StageColor.caret))
                 .font(.system(size: 15))
-                .foregroundStyle(StageColor.ink)
                 .lineLimit(4)
                 .frame(width: 332, alignment: .topLeading)
                 .frame(minHeight: 44, alignment: .topLeading)
@@ -191,6 +198,15 @@ struct StageBoard<Under: View>: View {
         .frame(maxWidth: .infinity)
         .frame(height: 300)
         .background(StageColor.night)
+    }
+
+    func text(_ parts: [StagePart]) -> Text {
+        var all = Text(verbatim: "")
+        for part in parts {
+            let color = part.slang ? StageColor.slang : StageColor.ink
+            all = all + Text(verbatim: part.text).fontWeight(part.slang ? .semibold : .regular).foregroundColor(color)
+        }
+        return all
     }
 
     func line(_ words: [StageWord]) -> Text {
@@ -274,5 +290,5 @@ struct Chips: View {
 
 /// The key of the user's first language, which the stage shows.
 func stageKey(_ s: AppState?) -> String {
-    s?.binds.first?.keyName ?? "Right Option"
+    s?.binds.first?.keyName ?? "Right Option" // not translated
 }

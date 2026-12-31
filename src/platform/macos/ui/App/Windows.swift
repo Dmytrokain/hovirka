@@ -50,24 +50,40 @@ enum Windows {
         }
     }
 
-    static func openSettings(tab: SettingsTab? = nil) {
-        if let tab { Tabs.shared.tab = tab }
+    /// A window's title stays as it was made: the language may have changed since.
+    static func retitle() {
+        settings?.title = tr("Hovirka Settings")
+        setup?.title = tr("Set Up Hovirka")
+    }
+
+    /// `slang` opens that set on the Words tab.
+    static func openSettings(tab: SettingsTab? = nil, slang: String? = nil) {
+        if let tab {
+            Tabs.shared.tab = tab
+            Tabs.shared.slang = slang
+        }
         tad_read_key()
-        open(&settings, title: "Hovirka Settings", plain: false) {
+        open(&settings, title: tr("Hovirka Settings"), plain: false) {
             AnyView(SettingsView().environmentObject(Core.shared))
         }
     }
 
     static func openSetup() {
-        open(&setup, title: "Set Up Hovirka", plain: true) {
+        open(&setup, title: tr("Set Up Hovirka"), plain: true) {
             AnyView(SetupView(done: { Windows.setup?.close() }).environmentObject(Core.shared))
         }
     }
 
-    static func openTour() {
+    static func openTour(step: Int? = nil) {
         // From the start, unless it's only brought to the front.
-        if tour?.isVisible != true && tour?.isMiniaturized != true { StagePlayer.tour.go(0, fresh: true) }
-        open(&tour, title: "Hovirka", plain: false) {
+        if tour?.isVisible != true && tour?.isMiniaturized != true {
+            StagePlayer.tour.go(step ?? 0, fresh: true)
+        } else if let step {
+            StagePlayer.tour.go(step)
+        }
+        // So that the list knows whether rewriting needs a key.
+        tad_read_key()
+        open(&tour, title: "Hovirka", plain: false) { // not translated
             AnyView(TourView(close: { Windows.tour?.close() }).environmentObject(Core.shared))
         }
         StagePlayer.tour.host = tour
@@ -75,8 +91,8 @@ enum Windows {
     }
 
     static func openNews(activate: Bool = true) {
-        if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(5, fresh: true) }
-        open(&news, title: "Hovirka", plain: false, activate: activate) {
+        if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(7, fresh: true) }
+        open(&news, title: "Hovirka", plain: false, activate: activate) { // not translated
             AnyView(NewsView(close: { Windows.news?.close() }).environmentObject(Core.shared))
         }
         StagePlayer.news.host = news

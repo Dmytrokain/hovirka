@@ -8,7 +8,7 @@ use objc2_foundation::NSLocale;
 use super::APP;
 
 fn library() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Library")
+    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Library") // not translated
 }
 
 pub fn settings_dir() -> PathBuf {
@@ -16,11 +16,16 @@ pub fn settings_dir() -> PathBuf {
 }
 
 pub fn data_dir() -> PathBuf {
-    library().join("Application Support").join(APP)
+    library().join("Application Support").join(APP) // not translated
 }
 
 pub fn locale() -> Option<String> {
     NSLocale::preferredLanguages().firstObject().map(|l| l.to_string())
+}
+
+/// The language of macOS itself.
+pub fn ui_language() -> Option<String> {
+    locale()
 }
 
 pub fn curl() -> Command {
@@ -30,7 +35,7 @@ pub fn curl() -> Command {
 const AGENT: &str = "io.github.dmytrokain.hovirka";
 
 fn agent_file() -> PathBuf {
-    library().join("LaunchAgents").join(format!("{AGENT}.plist"))
+    library().join("LaunchAgents").join(format!("{AGENT}.plist")) // not translated
 }
 
 pub fn autostart() -> bool {

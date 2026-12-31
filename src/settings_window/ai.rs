@@ -7,6 +7,7 @@ use eframe::egui::{self, Align, Layout, RichText, Ui};
 use super::*;
 use crate::cloud::{self, Service, Target};
 use crate::text::{ask, sentence};
+use crate::tr::{fill, tr};
 use crate::{api_key, hear, langs, models};
 
 // ---- The keys ----
@@ -104,7 +105,7 @@ impl Window {
         let r = match l.waiting.try_recv() {
             Ok(r) => r,
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("Couldn't listen. Please try again".into()),
+            Err(TryRecvError::Disconnected) => Err(tr("Couldn't listen. Please try again").into()),
         };
         let lang = l.lang.clone();
         self.listening = None;
@@ -159,17 +160,22 @@ impl Window {
             key.ask_store(of, None, ui.ctx());
         }
         let server = service == Service::Server;
-        section(ui, "Rewriting");
+        section(ui, tr("Rewriting"));
         card(ui, |ui| {
             row(ui, |ui| {
                 mark(ui, 24.0);
-                ui.label(RichText::new(format!("Hovirka + {}", service.who())).family(bold()));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| _ = switch(ui, &mut self.s.cloud, "Rewrite with AI"));
+                ui.label(RichText::new(format!("Hovirka + {}", tr(service.who()))).family(bold())); // not translated
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| _ = switch(ui, &mut self.s.cloud, tr("Rewrite with AI")));
             });
-            note_below(ui, "End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this computer.");
+            note_below(ui, tr("End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this computer."));
             line(ui);
             row(ui, |ui| {
-                if let Some(i) = segments(ui, &["Claude", "GPT", "Other server"], service as usize) {
+                let names = [
+                    "Claude", // not translated
+                    "GPT",    // not translated
+                    tr("Other server"),
+                ];
+                if let Some(i) = segments(ui, &names, service as usize) {
                     self.s.service = Service::ALL[i];
                 }
             });
@@ -180,7 +186,7 @@ impl Window {
                     ("Model", &mut self.model, "llama3.2", &mut self.s.model),
                 ] {
                     row(ui, |ui| {
-                        ui.label(label);
+                        ui.label(tr(label));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             // Saved when the user is done, not at every letter.
                             if ui.add(field(text, hint, 260.0).id(egui::Id::unique(label))).lost_focus() {
@@ -204,18 +210,18 @@ impl Window {
             self.name_rows(ui);
         });
         if self.s.name.chars().filter(|c| c.is_alphanumeric()).count() >= 3 && !self.askable().is_empty() {
-            caption(ui, "Say the name once in each of your languages, and Hovirka learns how it’s heard.");
+            caption(ui, tr("Say the name once in each of your languages, and Hovirka learns how it’s heard."));
         }
         match self.s.service {
-            Service::Claude => caption(ui, "The text of that dictation goes to Anthropic, with your API key and at your cost. Get a key at platform.claude.com."),
-            Service::Gpt => caption(ui, "The text of that dictation goes to OpenAI, with your API key and at your cost. Get a key at platform.openai.com."),
+            Service::Claude => caption(ui, tr("The text of that dictation goes to Anthropic, with your API key and at your cost. Get a key at platform.claude.com.")),
+            Service::Gpt => caption(ui, tr("The text of that dictation goes to OpenAI, with your API key and at your cost. Get a key at platform.openai.com.")),
             Service::Server => {
                 let to = if self.server().stays_here() {
                     "This address is on your computer, so the text stays there."
                 } else {
                     "The text of that dictation goes to the server at this address."
                 };
-                caption(ui, &format!("For any server that understands OpenAI’s format, such as Ollama. {to}"));
+                caption(ui, &fill("For any server that understands OpenAI’s format, such as Ollama. {where}", &[("where", tr(to))]));
             }
         }
     }
@@ -228,18 +234,18 @@ impl Window {
         let trial = &mut self.trial;
         let real = self.real;
         row(ui, |ui| {
-            ui.label("API key");
+            ui.label(tr("API key"));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let free = key.waiting.is_none();
                 if key.saved == Some(true) && !key.changing {
-                    if ui.add_enabled(free, egui::Button::new("Change…")).clicked() {
+                    if ui.add_enabled(free, egui::Button::new(tr("Change…"))).clicked() {
                         key.changing = true;
                     }
-                    ui.label(RichText::new("Saved").size(12.5).color(c.quiet));
+                    ui.label(RichText::new(tr("Saved")).size(12.5).color(c.quiet));
                     dot(ui, c.good);
                     return;
                 }
-                if key.changing && ui.add_enabled(free, egui::Button::new("Remove")).clicked() && real {
+                if key.changing && ui.add_enabled(free, egui::Button::new(tr("Remove"))).clicked() && real {
                     key.ask_store(of.clone(), Some(None), ui.ctx());
                     if server {
                         *trial = None;
@@ -248,11 +254,11 @@ impl Window {
                 let typed = key.typed.trim().to_string();
                 // A server may need no key, so there's nothing to save until one is typed.
                 let button = !server || !typed.is_empty();
-                let save = button && accent_button(ui, "Save", free && !typed.is_empty()).clicked();
+                let save = button && accent_button(ui, tr("Save"), free && !typed.is_empty()).clicked();
                 let (hint, width) = match service {
                     Service::Claude => ("sk-ant-…", 260.0),
                     Service::Gpt => ("sk-…", 260.0),
-                    Service::Server => ("Only if the server asks for one", if button { 200.0 } else { 260.0 }),
+                    Service::Server => (tr("Only if the server asks for one"), if button { 200.0 } else { 260.0 }),
                 };
                 let width: f32 = if key.changing { f32::min(width, 190.0) } else { width };
                 // A box of its own for each, with its own undo history.
@@ -276,15 +282,15 @@ impl Window {
         let result = self.trial.as_ref().and_then(|t| t.result.clone());
         row(ui, |ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add_enabled(!testing && to.url().is_ok(), egui::Button::new("Test")).clicked() && self.real {
+                if ui.add_enabled(!testing && to.url().is_ok(), egui::Button::new(tr("Test"))).clicked() && self.real {
                     self.start_test(ui.ctx());
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     if testing {
-                        quiet(ui, "Testing…");
+                        quiet(ui, tr("Testing…"));
                     } else if result == Some(Ok(())) {
                         dot(ui, c.good);
-                        quiet(ui, "It answers");
+                        quiet(ui, tr("It answers"));
                     }
                 });
             });
@@ -305,18 +311,18 @@ impl Window {
     pub(super) fn name_rows(&mut self, ui: &mut Ui) {
         let c = colors(ui);
         row(ui, |ui| {
-            ui.label("Its name");
+            ui.label(tr("Its name"));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add(field(&mut self.name, "Hovirka", 150.0).id(egui::Id::unique("name"))).lost_focus() {
+                if ui.add(field(&mut self.name, "Hovirka", 150.0).id(egui::Id::unique("name"))).lost_focus() { // not translated
                     self.rename();
                 }
             });
         });
         let letters = self.s.name.chars().filter(|c| c.is_alphanumeric()).count();
         if (1..3).contains(&letters) {
-            note_below(ui, "At least three letters, so that it isn’t heard by chance.");
+            note_below(ui, tr("At least three letters, so that it isn’t heard by chance."));
         } else {
-            note_below(ui, "What you call it when you ask. “Hovirka” always works too.");
+            note_below(ui, tr("What you call it when you ask. “Hovirka” always works too."));
         }
         if letters < 3 {
             return;
@@ -325,18 +331,18 @@ impl Window {
             let heard = self.s.heard.iter().filter_map(|h| h.split_once('=')).find(|h| h.0 == lang).map(|h| h.1.to_string());
             line(ui);
             row(ui, |ui| {
-                ui.label(langs::name(&lang).unwrap_or("?"));
+                ui.label(tr(langs::name(&lang).unwrap_or("?")));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if self.listening.as_ref().is_some_and(|l| l.lang == lang) {
-                        quiet(ui, "Listening…");
+                        quiet(ui, tr("Listening…"));
                         return;
                     }
                     // There is one microphone, so one at a time.
-                    if ui.add_enabled(self.listening.is_none(), egui::Button::new("Say it")).clicked() && self.real {
+                    if ui.add_enabled(self.listening.is_none(), egui::Button::new(tr("Say it"))).clicked() && self.real {
                         self.listen(&lang, ui.ctx());
                     }
                     if let Some(name) = &heard {
-                        quiet(ui, &format!("Heard “{name}”"));
+                        quiet(ui, &fill("Heard “{name}”", &[("name", name)]));
                         dot(ui, c.good);
                     }
                 });

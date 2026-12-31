@@ -9,6 +9,7 @@ use super::*;
 use crate::label::{self, Mask, Place, Screen};
 use crate::look::Look;
 use crate::platform::text::Text;
+use crate::tr::tr;
 
 const HEIGHT: f32 = 216.0;
 /// The words are a little smaller than on the screen, so that a whole line has room.
@@ -27,6 +28,13 @@ struct Shown {
     scale: f32,
     /// The language and the key, as beside the real wave.
     tags: [String; 2],
+    /// What is said in it, and the command among that, in the windows' language.
+    words: [&'static str; 2],
+}
+
+fn words() -> [&'static str; 2] {
+    // The thread that draws has no language of its own.
+    [tr(WORDS), tr(COMMAND)]
 }
 
 /// A finished picture, and where in the box its corner goes.
@@ -63,10 +71,11 @@ impl Screen for Measure<'_> {
 
 fn draw(text: &mut Text, of: &Shown, time: f32) -> Picture {
     let place = Place { scale: of.scale, width: of.size[0] as f32, glass: true };
-    let from = WORDS.find(COMMAND).unwrap_or(0);
+    let [words, command] = of.words;
+    let from = words.find(command).unwrap_or(0);
     let tags = [of.tags[0].as_str(), of.tags[1].as_str()];
-    let marks = [from..from + COMMAND.len()];
-    let f = label::preview(&mut Measure { text, place }, &of.look, WORDS, &marks, tags, time);
+    let marks = [from..from + command.len()];
+    let f = label::preview(&mut Measure { text, place }, &of.look, words, &marks, tags, time);
     let at = label::position([0, 0, of.size[0], of.size[1]], &f, of.scale);
     // Blue, green, red and alpha, already multiplied.
     let pixels = f.pixels.chunks_exact(4).map(|p| Color32::from_rgba_premultiplied(p[2], p[1], p[0], p[3])).collect();
@@ -137,7 +146,7 @@ impl Preview {
         }
         let ppp = ctx.pixels_per_point();
         let size = [all.width(), all.height()].map(|v| (v * ppp).round() as i32);
-        let now = Shown { look: look.clone(), size, scale: ppp * SCALE, tags };
+        let now = Shown { look: look.clone(), size, scale: ppp * SCALE, tags, words: words() };
         let (time, focused) = ui.input(|i| (i.time, i.focused));
         // The wave moves only in the window in use; a change shows in any.
         let due = self.asked.as_ref() != Some(&now) || focused && time - self.at >= FRAME;
@@ -161,7 +170,7 @@ mod tests {
         let mut text = Text::new();
         for (theme, place) in (0..THEMES.len()).flat_map(|t| (0..6).map(move |p| (t, p))) {
             let look = Look { theme, place, ..Look::FIRST };
-            let of = Shown { look, size: [552, 216], scale: SCALE, tags: ["EN".into(), "Right Ctrl".into()] };
+            let of = Shown { look, size: [552, 216], scale: SCALE, tags: ["EN".into(), "Right Ctrl".into()], words: words() };
             let p = draw(&mut text, &of, 3.0);
             assert!(p.image.resolution()[0] <= 553 && p.at.0 >= -1 && p.at.0 + p.image.resolution()[0] as i32 <= 553, "{theme} {place}");
             assert!(p.image.pixels().iter().any(|c| c.a() > 200), "{theme} {place}");

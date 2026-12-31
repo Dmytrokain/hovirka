@@ -10,6 +10,15 @@ use crate::keys::Bind;
 use crate::langs::{self, Model};
 use crate::models;
 use crate::settings::Slot;
+use crate::tr::{fill, tr};
+
+/// Where a name stands in its alphabet: Ukrainian's і, є, ї and ґ aren't where their codes are.
+fn order(name: &str) -> Vec<u32> {
+    const ALPHABET: &str = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя";
+    let letters = name.to_lowercase();
+    let letters = letters.chars().filter(|c| *c != '’');
+    letters.map(|c| ALPHABET.chars().position(|a| a == c).map_or(c as u32, |i| 'а' as u32 + i as u32)).collect()
+}
 
 // ---- Downloads ----
 
@@ -47,7 +56,7 @@ impl Window {
     pub(crate) fn status(&mut self, ui: &mut Ui, m: &'static Model, download: bool) {
         let c = colors(ui);
         if models::find(m).is_some() {
-            ui.label(RichText::new("Ready").size(12.5).color(c.quiet));
+            ui.label(RichText::new(tr("Ready")).size(12.5).color(c.quiet));
             dot(ui, c.good);
             return;
         }
@@ -55,17 +64,17 @@ impl Window {
             if download && self.real {
                 self.start_download(m, ui.ctx());
             } else {
-                quiet(ui, "Not downloaded");
+                quiet(ui, tr("Not downloaded"));
             }
             return;
         };
         let result = d.result.lock().unwrap().clone();
         match result {
             Some(Err(e)) => {
-                if ui.button("Try again").on_hover_text(&e).clicked() {
+                if ui.button(tr("Try again")).on_hover_text(&e).clicked() {
                     self.start_download(m, ui.ctx());
                 }
-                ui.label(RichText::new("Failed").size(12.5).color(c.bad)).on_hover_text(e);
+                ui.label(RichText::new(tr("Failed")).size(12.5).color(c.bad)).on_hover_text(e);
             }
             // Deleted while the window was open.
             Some(Ok(())) => _ = self.downloads.remove(m.name),
@@ -75,7 +84,7 @@ impl Window {
                 let (bar, r) = ui.allocate_exact_size(vec2(64.0, 4.0), Sense::hover());
                 ui.painter().rect_filled(bar, 2.0, c.line);
                 ui.painter().rect_filled(bar.with_max_x(bar.left() + bar.width() * part), 2.0, accent(ui));
-                r.on_hover_text(format!("Downloading {} MB, once", m.bytes / 1_000_000));
+                r.on_hover_text(fill("Downloading {size} MB, once", &[("size", &(m.bytes / 1_000_000).to_string())]));
             }
         }
     }
@@ -83,13 +92,17 @@ impl Window {
     /// A list with a search box, to add a language. Returns the one clicked.
     pub(super) fn language_list(&mut self, ui: &mut Ui) -> Option<&'static str> {
         compact(ui);
-        ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search")).request_focus();
+        ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(tr("Search"))).request_focus();
         let search = self.search.to_lowercase();
         let mut clicked = None;
         ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-            for &(code, name) in &self.langs {
+            // Found by either name, and listed in the order of the one shown.
+            let mut found: Vec<_> = self.langs.iter().map(|&(code, name)| (code, name, tr(name))).collect();
+            found.retain(|l| l.1.to_lowercase().contains(&search) || l.2.to_lowercase().contains(&search));
+            found.sort_by_cached_key(|l| order(l.2));
+            for (code, _, name) in found {
                 // A language that already has a key can't be added again.
-                if self.s.binds.iter().any(|b| b.lang == code) || !name.to_lowercase().contains(&search) {
+                if self.s.binds.iter().any(|b| b.lang == code) {
                     continue;
                 }
                 if ui.selectable_label(false, name).clicked() {
@@ -110,7 +123,7 @@ impl Window {
         let mut remove = None;
         card(ui, |ui| {
             if wanted.is_empty() {
-                row(ui, |ui| _ = quiet(ui, "No language yet. Add one to start."));
+                row(ui, |ui| _ = quiet(ui, tr("No language yet. Add one to start.")));
                 line(ui);
             }
             for (i, model) in wanted.into_iter().enumerate() {
@@ -118,7 +131,7 @@ impl Window {
                 let Some(lang) = self.s.binds.get(i).map(|b| b.lang.clone()) else { break };
                 row(ui, |ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if cross(ui).on_hover_text("Remove this language").clicked() {
+                        if cross(ui).on_hover_text(tr("Remove this language")).clicked() {
                             remove = Some(i);
                         }
                         self.key_button(ui, Slot::Lang(i));
@@ -128,7 +141,7 @@ impl Window {
                             self.status(ui, m, true);
                         }
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            ui.add(egui::Label::new(langs::name(&lang).unwrap_or("?")).truncate());
+                            ui.add(egui::Label::new(tr(langs::name(&lang).unwrap_or("?"))).truncate());
                         });
                     });
                 });
@@ -145,29 +158,29 @@ impl Window {
     }
 
     pub(super) fn languages_tab(&mut self, ui: &mut Ui) {
-        section(ui, "Languages and their keys");
+        section(ui, tr("Languages and their keys"));
         self.languages(ui);
-        caption(ui, "Click a key, then press the one you want, or several together, such as Ctrl + Alt + Space. Esc cancels.");
-        section(ui, "Undo key");
+        caption(ui, tr("Click a key, then press the one you want, or several together, such as Ctrl + Alt + Space. Esc cancels."));
+        section(ui, tr("Undo key"));
         card(ui, |ui| {
             row(ui, |ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     self.key_button(ui, Slot::Undo);
                     self.reset_link(ui, Slot::Undo);
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        ui.add(egui::Label::new("Takes back what was just dictated").truncate());
+                        ui.add(egui::Label::new(tr("Takes back what was just dictated")).truncate());
                     });
                 });
             });
             self.key_note(ui, Slot::Undo);
         });
-        caption(ui, "Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.");
+        caption(ui, tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice."));
     }
 
     pub(super) fn add_button(&mut self, ui: &mut Ui) {
         let free = self.s.free_key();
         let c = colors(ui);
-        let text = RichText::new("+  Add a language").color(accent_text(ui));
+        let text = RichText::new(tr("+  Add a language")).color(accent_text(ui));
         let button = ui.add_enabled(free.is_some(), egui::Button::new(text).frame(false));
         if button.clicked() {
             self.search.clear();
@@ -180,7 +193,7 @@ impl Window {
             }
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(RichText::new("94 languages · 30 to 40 MB each").size(12.0).color(c.quiet));
+            ui.label(RichText::new(tr("94 languages · 30 to 40 MB each")).size(12.0).color(c.quiet));
         });
     }
 }

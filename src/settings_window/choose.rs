@@ -10,6 +10,7 @@ use crate::keys::{Hotkey, Pressed, Recorder, judge};
 use crate::langs;
 use crate::platform;
 use crate::settings::Slot;
+use crate::tr::{fill, tr};
 
 /// The platform ends a recording after 30 seconds without saying so; the button is done a moment before that.
 pub(super) const CHOOSE_FOR: Duration = Duration::from_secs(29);
@@ -122,8 +123,8 @@ impl Window {
         let on = choosing.is_some();
         let (text, color) = match choosing.map(|ch| &ch.held) {
             Some(Some(held)) => (held.clone(), c.text),
-            Some(None) => ("Press a key…".into(), c.quiet),
-            None => (self.s.hotkey(slot).map_or("None".into(), |k| k.name()), c.text),
+            Some(None) => (tr("Press a key…").into(), c.quiet),
+            None => (self.s.hotkey(slot).map_or_else(|| tr("None").into(), |k| k.name()), c.text),
         };
         let mut button = egui::Button::new(RichText::new(text).size(13.0).family(bold()).color(color)).min_size(vec2(150.0, 32.0));
         if on {
@@ -151,7 +152,7 @@ impl Window {
         if self.s.hotkey(slot) == first || self.choosing.as_ref().is_some_and(|c| c.slot == slot) {
             return;
         }
-        if link(ui, "Reset").clicked() {
+        if link(ui, tr("Reset")).clicked() {
             match first {
                 Some(k) => self.s.give(slot, k),
                 None => self.s.undo_key = None,
@@ -174,13 +175,13 @@ impl Window {
             }
             &Note::Taken(key, other) => {
                 let who = match other {
-                    Slot::Lang(i) => self.s.binds.get(i).and_then(|b| langs::name(&b.lang)).unwrap_or("?"),
-                    Slot::Undo => "The undo key",
+                    Slot::Lang(i) => tr(self.s.binds.get(i).and_then(|b| langs::name(&b.lang)).unwrap_or("?")),
+                    Slot::Undo => tr("The undo key"),
                 };
-                let text = format!("{who} uses {} already.", key.name());
+                let text = fill("{who} uses {key} already.", &[("who", who), ("key", &key.name())]);
                 let mut swap = false;
                 ui.allocate_ui_with_layout(vec2(ui.available_width(), 32.0), Layout::right_to_left(Align::Center), |ui| {
-                    swap = ui.button("Swap them").clicked();
+                    swap = ui.button(tr("Swap them")).clicked();
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         ui.add(egui::Label::new(RichText::new(text).size(12.5).color(c.bad)).wrap());
                     });

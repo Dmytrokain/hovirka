@@ -18,7 +18,7 @@
 //! - `message`: a message box. `show_settings_window`: brings the settings window to the front.
 //! - `autostart`, `set_autostart`: starting when the user signs in.
 //! - `UI_FONTS`: font files for the settings window; without them it uses its own.
-//! - `settings_dir`, `data_dir`, `locale`, `curl`: where things are.
+//! - `settings_dir`, `data_dir`, `locale`, `ui_language`, `curl`: where things are.
 //! - `secret`, `set_secret`: a password kept by the system, by its name. None deletes it.
 //! - `permissions`, `ask_permission`: what the user must allow first (macOS only; elsewhere these are below).
 

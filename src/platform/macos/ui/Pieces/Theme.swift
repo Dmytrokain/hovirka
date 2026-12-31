@@ -35,7 +35,8 @@ struct Themed: ViewModifier {
 
     func body(content: Content) -> some View {
         let color = core.state.map { Color(hex: $0.look.button) } ?? Color.accentColor
-        content.tint(color).environment(\.themeColor, color)
+        // Made anew in another language: many of its views have nothing else that would draw them again.
+        content.id(core.state?.ui).tint(color).environment(\.themeColor, color)
     }
 }
 

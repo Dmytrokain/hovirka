@@ -16,7 +16,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "--settings" => settings_window::run_settings(args.get(1).map_or("", |a| a.as_str())),
         "--setup" => settings_window::run(settings_window::Mode::Setup),
         "--panel" => settings_window::run(settings_window::Mode::Panel),
-        "--tour" => settings_window::run(settings_window::Mode::Tour),
+        "--tour" => settings_window::run_tour(args.get(1).map_or("", |a| a.as_str())),
         "--news" => settings_window::run(settings_window::Mode::News),
         "--languages" => {
             langs::all().iter().for_each(|(code, name)| println!("{code}\t{name}"));
@@ -42,7 +42,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             crate::label::demo(args.get(1).map_or("Оскільки на день можна було здобути лише вісімнадцять медалей, низка країн не змогла піднятися на п'єдестал. Але кожна з них усе одно привезла додому щось важливе, і про це варто розповісти окремо, бо такі історії запам'ятовуються надовше за цифри.", |t| t));
             Ok(())
         }
-        _ => Err("usage: --settings [TAB] | --setup | --panel | --tour | --news | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --rewrite LANGUAGE TEXT | --type TEXT | --mic-test | --label [TEXT] | --quit".into()),
+        _ => Err("usage: --settings [TAB[:SET]] | --setup | --panel | --tour [all] | --news | --languages | --file LANGUAGE speech.wav... | --live LANGUAGE speech.wav | --rewrite LANGUAGE TEXT | --type TEXT | --mic-test | --label [TEXT] | --quit".into()),
     }
 }
 

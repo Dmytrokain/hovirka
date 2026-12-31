@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::keys::Bind;
 use crate::label::{self, Mood};
+use crate::tr::{fill, tr};
 use crate::{cloud, langs};
 
 pub(super) const NOTICE_FOR: Duration = Duration::from_secs(5);
@@ -21,6 +22,7 @@ pub fn key_tag(binds: &[Bind], lang: &str) -> String {
     if b.key.with != 0 {
         return name; // all of a combination has to be said
     }
+    // not translated: names of keys
     let short = if cfg!(target_os = "macos") {
         [("Option", "⌥"), ("Command", "⌘"), ("Control", "⌃")].iter().find(|(n, _)| name.contains(n)).map(|(_, k)| *k)
     } else {
@@ -70,7 +72,7 @@ impl Label {
             self.hide_at = Some(Instant::now() + NOTICE_FOR);
         } else if let Some(service) = self.rewriting {
             label::tags("", "");
-            self.show(Mood::Working, service.working());
+            self.show(Mood::Working, tr(service.working()));
         } else {
             self.hide();
         }
@@ -79,7 +81,7 @@ impl Label {
     pub(super) fn show_listening(&mut self) {
         if let Some((lang, _)) = &self.listening {
             if self.live.is_empty() {
-                self.show(Mood::Listening, &format!("Listening · {}", langs::name(lang).unwrap_or("?")));
+                self.show(Mood::Listening, &fill("Listening · {language}", &[("language", langs::name(lang).map_or("?", |n| tr(n)))]));
             } else {
                 self.visible = true;
                 self.hide_at = None;
