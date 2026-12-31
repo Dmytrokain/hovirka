@@ -5,6 +5,8 @@ use eframe::egui::{self, Align, Color32, CornerRadius, FontId, Layout, Rect, Ric
 use super::*;
 use crate::controller;
 use crate::look::{Look, PLACES, Rgb, SWATCHES, THEMES, Theme, Windows};
+use crate::platform;
+use crate::tr::{self, tr};
 
 fn color([r, g, b]: Rgb) -> Color32 {
     Color32::from_rgb(r, g, b)
@@ -20,11 +22,12 @@ fn theme_card(ui: &mut Ui, t: &Theme, on: bool, width: f32) -> bool {
     }
     let picture = Rect::from_min_size(r.min + vec2(5.0, 5.0), vec2(width - 10.0, 52.0));
     p.rect(picture, 8.0, color(t.back), Stroke::new(1.0, c.line), StrokeKind::Inside);
-    p.text(picture.center() - vec2(0.0, 6.0), egui::Align2::CENTER_CENTER, "Aa", FontId::new(16.0, bold()), color(t.text));
+    p.text(picture.center() - vec2(0.0, 6.0), egui::Align2::CENTER_CENTER, "Aa", FontId::new(16.0, bold()), color(t.text)); // not translated
     p.rect_filled(Rect::from_center_size(picture.center() + vec2(0.0, 12.0), vec2(32.0, 3.0)), 2.0, color(t.accent));
     let font = if on { FontId::new(12.0, bold()) } else { FontId::proportional(12.0) };
-    p.text(pos2(r.center().x, r.bottom() - 14.0), egui::Align2::CENTER_CENTER, t.name, font, c.text);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, t.name));
+    let name = tr(t.name);
+    p.text(pos2(r.center().x, r.bottom() - 14.0), egui::Align2::CENTER_CENTER, name, font, c.text);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, name));
     resp.clicked()
 }
 
@@ -55,7 +58,7 @@ fn places(ui: &mut Ui, chosen: usize) -> Option<usize> {
         if resp.has_focus() {
             ui.painter().rect_stroke(r.expand(2.0), 4.0, Stroke::new(1.5, accent_text(ui)), StrokeKind::Outside);
         }
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, i == chosen, *name));
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, i == chosen, tr(name)));
         if resp.clicked() {
             clicked = Some(i);
         }
@@ -80,7 +83,7 @@ impl Window {
         let key = controller::key_tag(&self.s.binds, &lang);
         self.preview.show(ui, &self.s.look, [controller::tag(&lang), key]);
 
-        section(ui, "Theme");
+        section(ui, tr("Theme"));
         let look = &mut self.s.look;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
@@ -93,10 +96,10 @@ impl Window {
             }
         });
 
-        section(ui, "Words on screen");
+        section(ui, tr("Words on screen"));
         card(ui, |ui| {
             row(ui, |ui| {
-                ui.label("Colour");
+                ui.label(tr("Colour"));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let shown = look.color.unwrap_or(look.theme().accent);
                     let mut own = shown;
@@ -107,48 +110,66 @@ impl Window {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     // From the right, so that they read from the left.
                     for (name, rgb) in SWATCHES.into_iter().rev() {
-                        if swatch(ui, name, rgb, shown == rgb) {
+                        if swatch(ui, tr(name), rgb, shown == rgb) {
                             look.color = Some(rgb);
                         }
                     }
                 });
             });
             if look.color.is_some_and(|c| c != look.accent()) {
-                note_below(ui, "Made a little easier to read on this background.");
+                note_below(ui, tr("Made a little easier to read on this background."));
             }
             line(ui);
-            if let Some(i) = choice(ui, "Size", &["S", "M", "L", "XL"], look.size) {
+            // not translated: sizes as on clothes
+            const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
+
+            if let Some(i) = choice(ui, tr("Size"), &SIZES, look.size) {
                 look.size = i;
             }
             line(ui);
-            if let Some(i) = choice(ui, "Lines", &["1", "2", "3"], look.lines.saturating_sub(1)) {
+            if let Some(i) = choice(ui, tr("Lines"), &["1", "2", "3"], look.lines.saturating_sub(1)) {
                 look.lines = i + 1;
             }
             line(ui);
-            if let Some(i) = choice(ui, "Background", &["Soft", "Solid"], look.solid as usize) {
+            if let Some(i) = choice(ui, tr("Background"), &[tr("Soft"), tr("Solid")], look.solid as usize) {
                 look.solid = i == 1;
             }
             line(ui);
             row(ui, |ui| {
-                ui.label("Place");
+                ui.label(tr("Place"));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if let Some(i) = places(ui, look.place) {
                         look.place = i;
                     }
-                    quiet(ui, PLACES.get(look.place).unwrap_or(&PLACES[4]));
+                    quiet(ui, tr(PLACES.get(look.place).unwrap_or(&PLACES[4])));
                 });
             });
             line(ui);
-            switch_row(ui, &mut look.wave, "Wave that moves with your voice");
+            switch_row(ui, &mut look.wave, tr("Wave that moves with your voice"));
             line(ui);
-            switch_row(ui, &mut look.tags, "Language and key beside it");
+            switch_row(ui, &mut look.tags, tr("Language and key beside it"));
         });
 
-        section(ui, "Windows");
+        section(ui, tr("Windows"));
         card(ui, |ui| {
+            const UIS: [Option<tr::Ui>; 3] = [None, Some(tr::Ui::English), Some(tr::Ui::Ukrainian)];
+            let chosen = UIS.iter().position(|u| *u == self.s.ui).unwrap_or(0);
+            // Each language by its own name, so that it's found from the other one.
+            let names = [
+                tr("As the system"),
+                "English",    // not translated
+                "Українська", // not translated
+            ];
+            if let Some(i) = choice(ui, tr("Language of the windows"), &names, chosen) {
+                self.s.ui = UIS[i];
+                // At once, and not only when the settings are saved.
+                tr::set(tr::Ui::choose(self.s.ui, platform::ui_language().as_deref()));
+                ui.ctx().request_repaint();
+            }
+            line(ui);
             const ALL: [Windows; 3] = [Windows::System, Windows::Light, Windows::Dark];
             let chosen = ALL.iter().position(|w| *w == look.windows).unwrap_or(0);
-            if let Some(i) = choice(ui, "Light or dark", &["Like the system", "Light", "Dark"], chosen) {
+            if let Some(i) = choice(ui, tr("Light or dark"), &[tr("As the system"), tr("Light"), tr("Dark")], chosen) {
                 look.windows = ALL[i];
             }
         });
@@ -156,11 +177,11 @@ impl Window {
         ui.add_space(8.0);
         row(ui, |ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if link(ui, "Back to the original look").clicked() {
+                if link(ui, tr("Back to the original look")).clicked() {
                     *look = Look::FIRST;
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    let text = RichText::new("The theme colours the buttons here too.").size(12.5).color(colors(ui).quiet);
+                    let text = RichText::new(tr("The theme colours the buttons here too.")).size(12.5).color(colors(ui).quiet);
                     ui.add(egui::Label::new(text).wrap());
                 });
             });

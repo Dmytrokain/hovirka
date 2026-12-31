@@ -5,20 +5,21 @@ use eframe::egui::{self, Align, Color32, FontId, Layout, RichText, Sense, Ui, ve
 use super::*;
 use crate::langs;
 use crate::platform::Access;
+use crate::tr::{fill, tr};
 
 impl Window {
     // ---- The setup ----
 
     pub(super) fn setup(&mut self, ui: &mut Ui) {
-        let steps: Vec<&str> = if self.permissions.is_empty() { vec!["Languages", "Try it"] } else { vec!["Permissions", "Languages", "Try it"] };
+        let steps: Vec<&str> = if self.permissions.is_empty() { vec![tr("Languages"), tr("Try it")] } else { vec![tr("Permissions"), tr("Languages"), tr("Try it")] };
         // Without permissions to ask for, step 0 doesn't exist.
         let first = if self.permissions.is_empty() { 1 } else { 0 };
         self.step = self.step.max(first);
         let shown = self.step - first;
         let (title, subtitle) = match self.step {
-            0 => ("Two permissions, then you’re ready", "Your system asks you to allow these once. Your voice never leaves this computer."),
-            1 => ("Choose your languages", "Each language has its own key. Hold it, speak, release."),
-            _ => ("Try it", "The words appear at the cursor, in any app."),
+            0 => (tr("Two permissions, then you’re ready"), tr("Your system asks you to allow these once. Your voice never leaves this computer.")),
+            1 => (tr("Choose your languages"), tr("Each language has its own key. Hold it, speak, release.")),
+            _ => (tr("Try it"), tr("The words appear at the cursor, in any app.")),
         };
         let c = colors(ui);
         ui.vertical_centered(|ui| {
@@ -29,17 +30,20 @@ impl Window {
             quiet(ui, subtitle);
             ui.add_space(6.0);
             // The steps, as pills.
-            let widths: Vec<f32> = steps.iter().map(|s| 34.0 + s.len() as f32 * 7.2).collect();
+            let labels: Vec<String> = steps.iter().enumerate().map(|(i, s)| format!("{} · {s}", i + 1)).collect();
+            // Room for the bold of the step one is at, so that the pills don't move.
+            let wide = |s: &String| ui.painter().layout_no_wrap(s.clone(), FontId::new(12.0, bold()), c.text).size().x;
+            let widths: Vec<f32> = labels.iter().map(|s| 24.0 + wide(s)).collect();
             let total = widths.iter().sum::<f32>() + 8.0 * (steps.len() - 1) as f32;
             ui.horizontal(|ui| {
                 ui.add_space((ui.available_width() - total) / 2.0);
                 ui.spacing_mut().item_spacing.x = 8.0;
-                for (i, s) in steps.iter().enumerate() {
+                for (i, s) in labels.iter().enumerate() {
                     let on = i == shown;
                     let (r, _) = ui.allocate_exact_size(vec2(widths[i], 24.0), Sense::hover());
                     ui.painter().rect_filled(r, 12.0, if on { accent(ui) } else { c.line });
                     let font = if on { FontId::new(12.0, bold()) } else { FontId::proportional(12.0) };
-                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, format!("{} · {s}", i + 1), font, if on { Color32::WHITE } else { c.text });
+                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, s, font, if on { Color32::WHITE } else { c.text });
                 }
             });
         });
@@ -54,22 +58,25 @@ impl Window {
                 self.all_ready()
             }
             _ => {
-                let first = self.s.binds.first().map(|b| (b.key.name(), langs::name(&b.lang).unwrap_or("?")));
+                let first = self.s.binds.first().map(|b| (b.key.name(), tr(langs::name(&b.lang).unwrap_or("?"))));
                 if let Some((key, lang)) = first {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
-                        ui.label("Click in the box, then hold");
+                        // One sentence to translate, with the key in bold where its language puts it.
+                        let text = fill("Click in the box, then hold {key} and say something in {lang}.", &[("lang", lang)]);
+                        let (before, after) = text.split_once("{key}").unwrap_or((&text, ""));
+                        ui.label(before.trim_end());
                         ui.label(RichText::new(key).family(bold()));
-                        ui.label(format!("and say something in {lang}."));
+                        ui.label(after.trim_start());
                     });
                 }
                 ui.add_space(4.0);
-                ui.add(egui::TextEdit::multiline(&mut self.try_text).desired_rows(4).desired_width(f32::INFINITY).hint_text("Your words appear here"));
+                ui.add(egui::TextEdit::multiline(&mut self.try_text).desired_rows(4).desired_width(f32::INFINITY).hint_text(tr("Your words appear here")));
                 ui.add_space(4.0);
                 if self.try_text.trim().is_empty() {
-                    quiet(ui, "You can change keys and languages later in the settings.");
+                    quiet(ui, tr("You can change keys and languages later in the settings."));
                 } else {
-                    ui.label(RichText::new("It works. Hovirka stays in the tray.").color(c.good));
+                    ui.label(RichText::new(tr("It works. Hovirka stays in the tray.")).color(c.good));
                 }
                 true
             }
@@ -78,22 +85,22 @@ impl Window {
         ui.add_space((ui.available_height() - 32.0).max(14.0));
         ui.horizontal(|ui| {
             ui.set_min_height(32.0);
-            if self.step > first && ui.button("Back").clicked() {
+            if self.step > first && ui.button(tr("Back")).clicked() {
                 self.step -= 1;
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if self.step < 2 {
-                    if accent_button(ui, "Continue", can_go_on).clicked() {
+                    if accent_button(ui, tr("Continue"), can_go_on).clicked() {
                         self.step += 1;
                     }
                 } else {
-                    if accent_button(ui, "See what else it can do", true).clicked() {
+                    if accent_button(ui, tr("See what else it can do"), true).clicked() {
                         match open("--tour") {
                             Ok(()) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.add(egui::Button::new(RichText::new("Not now").color(accent_text(ui))).frame(false)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new(tr("Not now")).color(accent_text(ui))).frame(false)).clicked() {
                         ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                 }

@@ -8,6 +8,7 @@ use super::*;
 use crate::cloud::{self, Service, Target};
 use crate::look::THEMES;
 use crate::text::ask::{self, EXAMPLE};
+use crate::tr::{fill, tr};
 
 /// A style as it is in the boxes.
 #[derive(Default)]
@@ -64,7 +65,7 @@ impl Styles {
         let answer = match waiting.try_recv() {
             Ok(a) => a,
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("no answer".into()),
+            Err(TryRecvError::Disconnected) => Err(tr("no answer").into()),
         };
         (t.waiting, t.answer) = (None, Some(answer));
     }
@@ -107,20 +108,22 @@ impl Window {
         let request = ask::in_style(&name, &how);
         self.styles.tried = Some(Tried { of: (name, how), waiting: Some(rx), answer: None });
         let ctx = ctx.clone();
+        // The example as it's shown.
+        let example = tr(EXAMPLE).to_string();
         std::thread::spawn(move || {
-            _ = tx.send(cloud::ask(&to, EXAMPLE, &request));
+            _ = tx.send(cloud::ask(&to, &example, &request));
             ctx.request_repaint();
         });
     }
 
     pub(super) fn styles_section(&mut self, ui: &mut Ui) {
         self.styles.hear();
-        section(ui, "Your styles");
+        section(ui, tr("Your styles"));
         card(ui, |ui| {
             let selected = self.styles.selected;
             let mut clicked = None;
             for (i, d) in self.styles.drafts.iter().enumerate() {
-                let name = if d.name.trim().is_empty() { "New style" } else { &d.name };
+                let name = if d.name.trim().is_empty() { tr("New style") } else { &d.name };
                 if entry(ui, &tidy(name), &tidy(&d.how), i == selected) {
                     clicked = Some(i);
                 }
@@ -130,14 +133,14 @@ impl Window {
                 self.styles.selected = i;
             }
             row(ui, |ui| {
-                if link(ui, "+  Add a style").clicked() {
+                if link(ui, tr("+  Add a style")).clicked() {
                     self.styles.selected = self.styles.drafts.len();
                     self.styles.drafts.push(Draft::default());
                 }
             });
         });
         self.style_editor(ui);
-        caption(ui, "Say the name of a style after “Hovirka”. Works in every language: name it the way you’d say it.");
+        caption(ui, tr("Say the name of a style after “Hovirka”. Works in every language: name it the way you’d say it."));
         self.s.styles = self.styles.entries();
     }
 
@@ -151,36 +154,39 @@ impl Window {
         let error = ask::style_error(&d.name, &d.how);
         let (mut remove, mut start) = (false, false);
         // As wide for both, so that the boxes are in line.
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let wide = [tr("When I say"), tr("Write it")].map(|t| ui.painter().layout_no_wrap(t.into(), font.clone(), c.text).size().x);
+        let wide = wide[0].max(wide[1]).max(80.0);
         let label = |ui: &mut Ui, text: &str| {
-            let (r, resp) = ui.allocate_exact_size(vec2(80.0, 32.0), Sense::hover());
+            let (r, resp) = ui.allocate_exact_size(vec2(wide, 32.0), Sense::hover());
             ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, text, egui::TextStyle::Body.resolve(ui.style()), c.text);
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
         };
         ui.add_space(4.0);
         card(ui, |ui| {
             row(ui, |ui| {
-                label(ui, "When I say");
+                label(ui, tr("When I say"));
                 let width = ui.available_width();
-                if ui.add(field(&mut d.name, "for customers", width).id(egui::Id::unique("style name"))).changed() {
+                if ui.add(field(&mut d.name, tr("for customers"), width).id(egui::Id::unique("style name"))).changed() {
                     d.keep();
                 }
             });
             ui.add_space(4.0);
             ui.horizontal_top(|ui| {
-                label(ui, "Write it");
-                let edit = egui::TextEdit::multiline(&mut d.how).id(egui::Id::unique("style how")).desired_rows(3).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7)).hint_text("Politely and short. Keep names and dates.");
+                label(ui, tr("Write it"));
+                let edit = egui::TextEdit::multiline(&mut d.how).id(egui::Id::unique("style how")).desired_rows(3).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7)).hint_text(tr("Politely and short. Keep names and dates."));
                 if ScrollArea::vertical().id_salt("style how").max_height(96.0).show(ui, |ui| ui.add(edit)).inner.changed() {
                     d.keep();
                 }
             });
             row(ui, |ui| {
-                remove = link(ui, "Remove").clicked();
+                remove = link(ui, tr("Remove")).clicked();
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    start = accent_button(ui, "Try it", error.is_none() && untryable.is_none() && !waiting).clicked();
+                    start = accent_button(ui, tr("Try it"), error.is_none() && untryable.is_none() && !waiting).clicked();
                 });
             });
             // A new one isn't scolded before anything is typed.
-            let note = error.filter(|_| !(d.name.is_empty() && d.how.is_empty())).map(|e| (format!("{e}."), c.bad)).or_else(|| untryable.map(|u| (u.into(), c.quiet)));
+            let note = error.filter(|_| !(d.name.is_empty() && d.how.is_empty())).map(|e| (format!("{}.", tr(e)), c.bad)).or_else(|| untryable.map(|u| (tr(u).to_string(), c.quiet)));
             if let Some((note, color)) = note {
                 ui.add(egui::Label::new(RichText::new(note).size(12.5).color(color)).wrap());
                 ui.add_space(8.0);
@@ -208,17 +214,17 @@ impl Window {
             let name = if now.0.trim().is_empty() { "…".into() } else { tidy(&now.0) };
             let mut job = egui::text::LayoutJob::default();
             let text = |c| egui::TextFormat { font_id: FontId::new(14.0, bold()), color: color(c), ..Default::default() };
-            job.append(&format!("{EXAMPLE} "), 0.0, text(night.text));
-            job.append(&format!("Hovirka, {name}"), 0.0, text(night.accent));
+            job.append(&format!("{} ", tr(EXAMPLE)), 0.0, text(night.text));
+            job.append(&format!("Hovirka, {name}"), 0.0, text(night.accent)); // not translated
             ui.add(egui::Label::new(job).wrap());
             let Some(t) = self.styles.tried.as_ref().filter(|t| t.of == *now) else { return };
             ui.add_space(10.0);
             Frame::new().fill(color(night.text)).corner_radius(8).inner_margin(Margin::symmetric(14, 10)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let (answer, ink) = match &t.answer {
-                    None => ("Rewriting…".into(), LIGHT.quiet),
+                    None => (tr("Rewriting…").into(), LIGHT.quiet),
                     Some(Ok(a)) => (a.clone(), LIGHT.text),
-                    Some(Err(e)) => (format!("Not rewritten: {e}"), LIGHT.bad),
+                    Some(Err(e)) => (fill("Not rewritten: {error}", &[("error", e)]), LIGHT.bad),
                 };
                 ScrollArea::vertical().id_salt("answer").max_height(120.0).show(ui, |ui| {
                     ui.add(egui::Label::new(RichText::new(answer).color(ink)).wrap().selectable(true));
