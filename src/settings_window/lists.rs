@@ -1,5 +1,5 @@
-//! The Words tab: the user's words, a list with an entry in a line; the slang; and the snippets and rules for programs,
-//! each entry a row with its buttons.
+//! The sections of the user's own text: their words, a list with an entry in a line; the slang; and the snippets and rules
+//! for programs, each entry a row with its buttons.
 
 use std::sync::Arc;
 
@@ -39,22 +39,27 @@ pub fn word_parts(_entry: &str) -> (String, Option<String>) {
 
 impl Window {
     pub(super) fn words_tab(&mut self, ui: &mut Ui) {
-        if let Some(set) = self.slang.open {
-            return self.slang_set(ui, set);
-        }
         section(ui, tr("Your words"));
         let example = "GitHub\nгітхаб = GitHub"; // not translated
         if list_box(ui, WORDS, &mut self.words, example) {
             self.s.words = words::lines(&self.words);
         }
         caption(ui, tr("Names and terms to listen for, one per line. Or how it sounds = how to write it."));
-
-        self.slang(ui);
-        self.snippet_rows(ui);
-        self.rule_rows(ui);
     }
 
-    fn snippet_rows(&mut self, ui: &mut Ui) {
+    pub(super) fn slang_tab(&mut self, ui: &mut Ui) {
+        if let Some(set) = self.slang.open {
+            return self.slang_set(ui, set);
+        }
+        if self.s.binds.iter().any(|b| SETS.iter().any(|s| s.lang == b.lang)) {
+            self.slang(ui);
+        } else {
+            section(ui, tr("Slang"));
+            caption(ui, tr("There are no ready sets for your languages yet."));
+        }
+    }
+
+    pub(super) fn snippet_rows(&mut self, ui: &mut Ui) {
         section(ui, tr("Snippets"));
         let mut gone = None;
         card(ui, |ui| {
@@ -116,7 +121,7 @@ impl Window {
         }
     }
 
-    fn rule_rows(&mut self, ui: &mut Ui) {
+    pub(super) fn rule_rows(&mut self, ui: &mut Ui) {
         section(ui, tr("App rules"));
         card(ui, |ui| {
             for (name, on) in rules::list(&self.s.rules) {
