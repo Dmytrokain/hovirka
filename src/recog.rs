@@ -167,6 +167,7 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                     // name they gave it.
                     hints.extend(names.iter().map(String::as_str));
                     hints.extend(ask::names(&lang));
+                    hints.extend(s.styles.iter().filter_map(|e| Some(e.split_once('=')?.0.trim())).filter(|n| !n.is_empty()));
                 }
                 match models.get(&lang).and_then(|m| Ok((m, Transcription::new(m, &lang, DEFAULT_BEAM)?))) {
                     Ok((m, mut t)) => {

@@ -232,7 +232,8 @@ pub fn answer(service: Service, status: u16, json: &str) -> Result<String, Strin
         Service::Claude => claude_text(&v)?,
         _ => chat_text(service, &v)?,
     };
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    // It's typed into whatever program has the focus, where a control character could act as a key.
+    let text = text.replace("\r\n", "\n").replace('\r', "\n").replace('\t', " ").replace(|c: char| c.is_control() && c != '\n', "");
     match text.trim() {
         "" => Err(format!("{}'s answer is empty", service.who())),
         t => Ok(t.to_string()),
@@ -397,6 +398,12 @@ mod tests {
     use std::thread::JoinHandle;
 
     use super::*;
+
+    #[test]
+    fn an_answer_has_no_control_characters() {
+        let json = json!({"stop_reason": "end_turn", "content": [{"type": "text", "text": "a\u{1b}[2J\u{3}\u{8}b\tc\r\nd\u{9b}"}]});
+        assert_eq!(answer(Service::Claude, 200, &json.to_string()).as_deref(), Ok("a[2Jb c\nd"));
+    }
 
     const CLAUDE: Target = Target { service: Service::Claude, address: String::new(), model: String::new() };
 

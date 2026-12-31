@@ -180,7 +180,7 @@ fn format(s: &Settings) -> String {
     for b in &s.binds {
         out += &format!("hold={}|{}\n", b.key.name(), b.lang);
     }
-    out += &format!("microphone={}\nlive_text={}\n", s.mic.as_deref().unwrap_or(""), s.live as u8);
+    out += &format!("microphone={}\nlive_text={}\n", one_line(s.mic.as_deref().unwrap_or("")), s.live as u8);
     out += &format!("hands_free={}\nfillers={}\ncommands={}\ncloud={}\n", s.hands_free as u8, s.fillers as u8, s.commands as u8, s.cloud as u8);
     out += &format!("service={}\nserver={}\nmodel={}\nname={}\nseen={}\n", s.service.id(), one_line(&s.server), one_line(&s.model), one_line(&s.name), s.seen);
     if let Some(k) = s.undo_key {
@@ -189,7 +189,7 @@ fn format(s: &Settings) -> String {
     out += &s.look.save();
     for (name, list) in [("word", &s.words), ("snippet", &s.snippets), ("rule", &s.rules), ("heard", &s.heard), ("style", &s.styles)] {
         for e in list {
-            out += &format!("{name}={e}\n");
+            out += &format!("{name}={}\n", e.replace(['\n', '\r'], " "));
         }
     }
     out
