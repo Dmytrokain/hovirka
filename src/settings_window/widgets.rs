@@ -137,6 +137,78 @@ pub(crate) fn mark(ui: &mut Ui, size: f32) {
     glyph(ui.painter(), rect.shrink(size * 0.19), Color32::WHITE, size / 24.0 * 0.9);
 }
 
+/// A small picture drawn with lines, beside a name in the menu or in a box.
+#[derive(Clone, Copy)]
+pub(super) enum Icon {
+    Globe,
+    Microphone,
+    Letter,
+    Speech,
+    Lines,
+    Program,
+    Spark,
+    Half,
+    Question,
+    Find,
+}
+
+/// Drawn in a 16 by 16 square around `at`, as in the approved design.
+pub(super) fn icon(p: &egui::Painter, at: egui::Pos2, icon: Icon, color: Color32) {
+    let stroke = Stroke::new(1.3, color);
+    let point = |x: f32, y: f32| at + vec2(x - 8.0, y - 8.0);
+    let path = |points: &[(f32, f32)]| _ = p.add(egui::Shape::line(points.iter().map(|&(x, y)| point(x, y)).collect(), stroke));
+    // Part of an ellipse, by the angles in turns: 0 is to the right, a quarter is down.
+    let arc = |x: f32, y: f32, rx: f32, ry: f32, from: f32, to: f32| {
+        let turn = |i: u8| std::f32::consts::TAU * (from + (to - from) * i as f32 / 24.0);
+        _ = p.add(egui::Shape::line((0..=24).map(|i| point(x + rx * turn(i).cos(), y + ry * turn(i).sin())).collect(), stroke));
+    };
+    let ring = |x: f32, y: f32, r: f32| _ = p.circle_stroke(point(x, y), r, stroke);
+    match icon {
+        Icon::Globe => {
+            ring(8.0, 8.0, 6.0);
+            path(&[(2.0, 8.0), (14.0, 8.0)]);
+            arc(8.0, 8.0, 2.6, 6.0, 0.0, 1.0);
+        }
+        Icon::Microphone => {
+            _ = p.rect_stroke(egui::Rect::from_min_max(point(6.0, 1.8), point(10.0, 9.2)), 2.0, stroke, StrokeKind::Middle);
+            arc(8.0, 7.6, 4.4, 4.4, 0.0, 0.5);
+            path(&[(8.0, 12.0), (8.0, 14.2)]);
+        }
+        Icon::Letter => {
+            path(&[(2.5, 12.5), (6.0, 3.5), (9.5, 12.5)]);
+            path(&[(3.7, 9.6), (8.3, 9.6)]);
+            path(&[(12.4, 7.0), (12.4, 12.5)]);
+            path(&[(10.6, 9.2), (14.2, 9.2)]);
+        }
+        Icon::Speech => path(&[(2.5, 3.0), (13.5, 3.0), (13.5, 10.5), (8.0, 10.5), (5.0, 13.3), (5.0, 10.5), (2.5, 10.5), (2.5, 3.0)]),
+        Icon::Lines => {
+            path(&[(2.5, 4.0), (13.5, 4.0)]);
+            path(&[(2.5, 8.0), (9.5, 8.0)]);
+            path(&[(2.5, 12.0), (11.5, 12.0)]);
+        }
+        Icon::Program => {
+            _ = p.rect_stroke(egui::Rect::from_min_max(point(2.0, 2.8), point(14.0, 13.2)), 1.6, stroke, StrokeKind::Middle);
+            path(&[(2.0, 6.0), (14.0, 6.0)]);
+        }
+        Icon::Spark => path(&[(8.0, 2.0), (9.5, 6.5), (14.0, 8.0), (9.5, 9.5), (8.0, 14.0), (6.5, 9.5), (2.0, 8.0), (6.5, 6.5), (8.0, 2.0)]),
+        Icon::Half => {
+            let half = (0..=16).map(|i| std::f32::consts::PI * (i as f32 / 16.0 - 0.5)).map(|a| point(8.0 + 6.0 * a.cos(), 8.0 + 6.0 * a.sin())).collect();
+            _ = p.add(egui::Shape::convex_polygon(half, color, Stroke::NONE));
+            ring(8.0, 8.0, 6.0);
+        }
+        Icon::Question => {
+            ring(8.0, 8.0, 6.0);
+            arc(8.0, 6.4, 1.8, 1.8, -0.5, 0.17);
+            path(&[(8.9, 7.95), (8.0, 8.9), (8.0, 9.4)]);
+            path(&[(8.0, 11.0), (8.0, 11.5)]);
+        }
+        Icon::Find => {
+            ring(7.0, 7.0, 4.3);
+            path(&[(10.2, 10.2), (14.0, 14.0)]);
+        }
+    }
+}
+
 /// The icon's lines, drawn in a 24 by 24 grid scaled to `r`.
 pub(crate) fn glyph(p: &egui::Painter, r: egui::Rect, color: Color32, width: f32) {
     let at = |x: f32, y: f32| pos2(r.left() + x / 24.0 * r.width(), r.top() + y / 24.0 * r.height());

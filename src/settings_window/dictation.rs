@@ -1,10 +1,8 @@
-//! The Dictation tab: how dictating goes, the microphone, what the system must allow, and the downloads to delete.
+//! The Dictation section: how dictating goes, the microphone, and what the system must allow.
 
 use eframe::egui::{Align, ComboBox, Layout, RichText, Ui};
 
 use super::*;
-use crate::langs::Model;
-use crate::models;
 use crate::platform::{self, Access};
 use crate::tr::{fill, tr};
 
@@ -39,27 +37,6 @@ impl Window {
         if !self.permissions.is_empty() {
             section(ui, tr("Permissions"));
             self.permission_rows(ui);
-        }
-
-        let used: Vec<&Model> = self.wanted().into_iter().flatten().collect();
-        let unused = models::unused(&used);
-        if !unused.is_empty() {
-            section(ui, tr("Storage"));
-            card(ui, |ui| {
-                row(ui, |ui| {
-                    ui.label(tr("Languages you no longer use"));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let many = if unused.len() == 1 { "Delete {count} download" } else { "Delete {count} downloads" };
-                        if ui.button(fill(many, &[("count", &unused.len().to_string())])).clicked() && self.real {
-                            for m in unused {
-                                if let Err(e) = models::delete(m) {
-                                    self.problem = Some(fill("Can't delete a model: {error}", &[("error", &e.to_string())]));
-                                }
-                            }
-                        }
-                    });
-                });
-            });
         }
     }
 

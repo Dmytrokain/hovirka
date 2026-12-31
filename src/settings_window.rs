@@ -132,7 +132,7 @@ fn start(mode: Mode, at: &str) -> Result<(), String> {
     }
     let icon = eframe::icon_data::from_png_bytes(ICON).map_err(|e| e.to_string())?;
     let size = match mode {
-        Mode::Settings => [600.0, 975.0],
+        Mode::Settings => [SETTINGS_WIDTH, 720.0],
         Mode::Setup => [600.0, 580.0],
         Mode::Panel => [PANEL_WIDTH, 360.0],
         Mode::Tour => [600.0, 590.0],
@@ -142,6 +142,10 @@ fn start(mode: Mode, at: &str) -> Result<(), String> {
     if mode == Mode::Panel {
         // Like the system's own flyouts: no frame, above the others, gone when you click elsewhere.
         viewport = viewport.with_decorations(false).with_always_on_top().with_taskbar(false);
+    }
+    if mode == Mode::Settings {
+        // Only the height can be changed.
+        viewport = viewport.with_resizable(true).with_min_inner_size([SETTINGS_WIDTH, SETTINGS_LOW]).with_max_inner_size([SETTINGS_WIDTH, 10_000.0]);
     }
     viewport = viewport.with_title(tr(title));
     let options = eframe::NativeOptions { viewport, centered: mode != Mode::Panel, ..Default::default() };
@@ -158,6 +162,9 @@ fn start(mode: Mode, at: &str) -> Result<(), String> {
 
 const ICON: &[u8] = include_bytes!("../res/icon.png");
 const CHECK_EVERY: Duration = Duration::from_secs(1);
+/// The settings, with their menu, and the least height they can be given.
+const SETTINGS_WIDTH: f32 = 860.0;
+const SETTINGS_LOW: f32 = 560.0;
 /// The news with all their rows, where the screen is high enough.
 const NEWS_HEIGHT: f32 = 795.0;
 
@@ -282,8 +289,9 @@ impl Window {
     /// Where the command line asked to start: a tab, and on it a set of slang; or the end of the tour.
     fn go_to(&mut self, at: &str) {
         let (tab, set) = at.split_once(':').unwrap_or((at, ""));
-        self.tab = Tab::named(tab);
         self.slang.open = SETS.iter().find(|s| s.id == set);
+        // A set was once on the page of the words, and is still asked for there.
+        self.tab = if self.slang.open.is_some() && tab == "words" { Tab::Slang } else { Tab::named(tab) };
         if let Some(show) = self.show.as_mut().filter(|_| self.mode == Mode::Tour && at == "all") {
             show.show_list();
         }
@@ -395,7 +403,10 @@ impl Window {
         let (monitor, inner) = ctx.input(|i| (i.viewport().monitor_size, i.viewport().inner_rect));
         let (Some(m), Some(inner)) = (monitor, inner) else { return };
         // The title bar and the taskbar.
-        let room = m.y - 88.0;
+        let mut room = m.y - 88.0;
+        if self.mode == Mode::Settings {
+            room = room.max(SETTINGS_LOW);
+        }
         // Not just once: the window is put back to its first size as it first shows.
         if self.frames >= 2 && inner.height() > room + 1.0 {
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(inner.width(), room)));
@@ -477,7 +488,9 @@ mod tests {
     }
 
     /// The window's size; the settings as high as on a low screen.
-    const SIZE: egui::Vec2 = vec2(600.0, 680.0);
+    const SIZE: egui::Vec2 = vec2(SETTINGS_WIDTH, 680.0);
+    /// Where the menu ends.
+    const MENU: u32 = 212;
 
     /// Draws one frame. Returns how far right anything reached, within what scrolls too.
     fn draw(w: &mut Window, ctx: &egui::Context, events: Vec<egui::Event>) -> f32 {
@@ -549,11 +562,8 @@ mod tests {
             let (mut w, ctx) = window(Mode::Settings, tab, s.clone());
             let mut changed = false;
             for y in (0..SIZE.y as u32).step_by(13) {
-                for x in (20..SIZE.x as u32 - 10).step_by(21) {
-                    // The tabs themselves are left alone.
-                    if y < 48 {
-                        continue;
-                    }
+                // The menu is left alone.
+                for x in (MENU + 20..SIZE.x as u32 - 10).step_by(21) {
                     // A tile of the Help tab goes to another.
                     w.tab = tab;
                     draw(&mut w, &ctx, click(egui::pos2(x as f32, y as f32)));
@@ -565,14 +575,18 @@ mod tests {
             match tab {
                 Tab::Languages => (may.binds, may.undo_key) = (now.binds.clone(), now.undo_key),
                 Tab::Dictation => (may.hands_free, may.commands, may.fillers, may.mic, may.live, may.greet) = (now.hands_free, now.commands, now.fillers, now.mic.clone(), now.live, now.greet),
-                Tab::Words => (may.words, may.snippets, may.rules, may.slang) = (now.words.clone(), now.snippets.clone(), now.rules.clone(), now.slang.clone()),
+                Tab::Words => may.words = now.words.clone(),
+                Tab::Slang => may.slang = now.slang.clone(),
+                Tab::Snippets => may.snippets = now.snippets.clone(),
+                Tab::Apps => may.rules = now.rules.clone(),
                 Tab::Ai => (may.cloud, may.service, may.server, may.model, may.name, may.heard, may.styles) = (now.cloud, now.service, now.server.clone(), now.model.clone(), now.name.clone(), now.heard.clone(), now.styles.clone()),
                 Tab::Look => (may.look, may.ui) = (now.look.clone(), now.ui), // and the language of the windows
                 Tab::Help => {}
             }
             assert_eq!(now, may, "{title}");
             // And the clicks did reach something.
-            assert!(changed || tab == Tab::Help, "{title}");
+            // Without something in it, a list of words has nothing to click.
+            assert!(changed || matches!(tab, Tab::Words | Tab::Snippets | Tab::Apps | Tab::Help), "{title}");
         }
     }
 
@@ -580,7 +594,9 @@ mod tests {
     fn the_command_line_opens_a_set_or_the_list() {
         let (mut w, _) = window(Mode::Settings, Tab::Languages, settings::get());
         w.go_to("words:uk-it");
-        assert_eq!((w.tab, w.slang.open.map(|s| s.id)), (Tab::Words, Some("uk-it")));
+        assert_eq!((w.tab, w.slang.open.map(|s| s.id)), (Tab::Slang, Some("uk-it")));
+        w.go_to("slang:uk-it");
+        assert_eq!((w.tab, w.slang.open.map(|s| s.id)), (Tab::Slang, Some("uk-it")));
         for at in ["words", "words:nope"] {
             w.go_to(at);
             assert_eq!((w.tab, w.slang.open.map(|s| s.id)), (Tab::Words, None), "{at}");
@@ -592,7 +608,7 @@ mod tests {
     fn a_tile_opens_its_tab() {
         let (mut w, ctx) = window(Mode::Settings, Tab::Help, settings::get());
         draw(&mut w, &ctx, vec![]);
-        for (feature, tab) in [("hands-free", Tab::Dictation), ("slang", Tab::Words), ("rewrite", Tab::Ai), ("learning", Tab::Help)] {
+        for (feature, tab) in [("hands-free", Tab::Dictation), ("slang", Tab::Slang), ("snippets", Tab::Snippets), ("rules", Tab::Apps), ("rewrite", Tab::Ai), ("learning", Tab::Help)] {
             w.tab = Tab::Help;
             draw(&mut w, &ctx, vec![]);
             let at = ctx.read_response(egui::Id::unique(("feature", feature))).unwrap().rect.center();
@@ -602,18 +618,21 @@ mod tests {
     }
 
     #[test]
-    fn the_arrows_walk_the_tabs() {
+    fn the_arrows_walk_the_menu() {
         let (mut w, ctx) = window(Mode::Settings, Tab::Languages, settings::get());
         let key = |key| vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }];
         draw(&mut w, &ctx, vec![]);
         ctx.memory_mut(|m| m.request_focus(egui::Id::unique(("tab", 0))));
         draw(&mut w, &ctx, vec![]);
-        for (press, tab) in [(egui::Key::ArrowRight, Tab::Dictation), (egui::Key::ArrowRight, Tab::Words), (egui::Key::ArrowLeft, Tab::Dictation), (egui::Key::ArrowLeft, Tab::Languages), (egui::Key::ArrowLeft, Tab::Help)] {
+        for (press, tab) in [(egui::Key::ArrowDown, Tab::Dictation), (egui::Key::ArrowDown, Tab::Words), (egui::Key::ArrowUp, Tab::Dictation), (egui::Key::ArrowUp, Tab::Languages), (egui::Key::ArrowUp, Tab::Help)] {
             draw(&mut w, &ctx, key(press));
             draw(&mut w, &ctx, vec![]);
             assert_eq!(w.tab, tab, "{press:?}");
         }
-        assert_eq!(Tab::named("look"), Tab::Look);
+        // Every name the command line may give.
+        for (tab, _, id) in Tab::ALL {
+            assert_eq!(Tab::named(id), tab);
+        }
         assert_eq!(Tab::named("nope"), Tab::Languages);
     }
 
@@ -623,8 +642,8 @@ mod tests {
         let (mut w, ctx) = window(Mode::Settings, Tab::Languages, Settings { binds, undo_key: None, ..settings::get() });
         draw(&mut w, &ctx, vec![]);
         // The first button: found by clicking down the column the buttons are in.
-        for y in (60..200).step_by(8) {
-            draw(&mut w, &ctx, click(egui::pos2(440.0, y as f32)));
+        for y in (40..200).step_by(8) {
+            draw(&mut w, &ctx, click(egui::pos2(SIZE.x - 160.0, y as f32)));
             if w.choosing.is_some() {
                 break;
             }
@@ -659,7 +678,7 @@ mod tests {
         draw(&mut w, &ctx, vec![]);
         assert!(w.choosing.is_some() && matches!(&w.note, Some((Slot::Lang(0), Note::Bad(e))) if e.starts_with("You type with D")));
         // A click elsewhere gives up, and the complaint goes with it.
-        draw(&mut w, &ctx, click(egui::pos2(10.0, 640.0)));
+        draw(&mut w, &ctx, click(egui::pos2(230.0, 660.0)));
         assert!(w.choosing.is_none() && w.note.is_none());
         assert_eq!(w.s.binds[0].key, Hotkey::first(0).unwrap());
     }
@@ -676,7 +695,7 @@ mod tests {
         assert_eq!(w.note, Some((Slot::Lang(0), Note::Taken(other, Slot::Lang(1)))));
         assert_eq!(w.s.binds[1].key, other); // nothing moves without a click
         // "Swap them" is at the right, under the row.
-        draw(&mut w, &ctx, click(egui::pos2(540.0, button.center().y + 38.0)));
+        draw(&mut w, &ctx, click(egui::pos2(SIZE.x - 60.0, button.center().y + 38.0)));
         assert_eq!((w.s.binds[0].key, w.s.binds[1].key), (other, Hotkey::first(0).unwrap()));
         assert_eq!(w.note, None);
     }
@@ -717,8 +736,8 @@ mod tests {
         let binds = vec![Bind { key: Hotkey::first(5).unwrap(), lang: "en".into() }];
         let (mut w, ctx) = window(Mode::Settings, Tab::Languages, Settings { binds, undo_key: Hotkey::named("F9"), ..settings::get() });
         // The links are left of the buttons.
-        for y in (60..400).step_by(6) {
-            for x in (300..400).step_by(10) {
+        for y in (40..400).step_by(6) {
+            for x in (SIZE.x as u32 - 300..SIZE.x as u32 - 200).step_by(10) {
                 draw(&mut w, &ctx, click(egui::pos2(x as f32, y as f32)));
             }
         }

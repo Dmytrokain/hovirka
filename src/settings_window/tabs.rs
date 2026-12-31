@@ -1,6 +1,6 @@
-//! The settings: the tabs, which are always in sight, and under them the chosen one, which scrolls.
+//! The settings: the menu at the side, and beside it the chosen section, which scrolls.
 
-use eframe::egui::{self, FontId, Frame, Margin, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use eframe::egui::{self, Align, FontId, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
 
 use super::*;
 use crate::tr::tr;
@@ -11,6 +11,9 @@ pub(super) enum Tab {
     Languages,
     Dictation,
     Words,
+    Slang,
+    Snippets,
+    Apps,
     Ai,
     Look,
     Help,
@@ -18,10 +21,13 @@ pub(super) enum Tab {
 
 impl Tab {
     /// Each with its title, and its name on the command line.
-    pub(super) const ALL: [(Tab, &str, &str); 6] = [
+    pub(super) const ALL: [(Tab, &str, &str); 9] = [
         (Tab::Languages, "Languages", "languages"),
         (Tab::Dictation, "Dictation", "dictation"),
         (Tab::Words, "Words", "words"),
+        (Tab::Slang, "Slang", "slang"),
+        (Tab::Snippets, "Snippets", "snippets"),
+        (Tab::Apps, "Apps", "apps"),
         (Tab::Ai, "AI", "ai"),
         (Tab::Look, "Look", "look"),
         (Tab::Help, "Help", "help"),
@@ -30,14 +36,37 @@ impl Tab {
     pub(super) fn named(name: &str) -> Tab {
         Tab::ALL.iter().find(|t| t.2 == name).map_or(Tab::default(), |t| t.0)
     }
+
+    /// The heading above the group of the menu that begins with this one.
+    fn group(self) -> Option<&'static str> {
+        match self {
+            Tab::Words => Some("MY TEXT"),
+            Tab::Ai => Some("MORE"),
+            _ => None,
+        }
+    }
 }
+
+const MENU_WIDTH: f32 = 210.0;
 
 impl Window {
     pub(super) fn settings(&mut self, ui: &mut Ui) {
-        self.tab_bar(ui);
+        let all = ui.available_rect_before_wrap();
+        let split = all.left() + MENU_WIDTH;
+        let part = |ui: &mut Ui, rect| ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::top_down(Align::Min)));
+        let mut side = part(ui, all.with_max_x(split));
+        self.menu(&mut side);
+        let used = side.min_rect();
+        ui.painter().vline(split, all.y_range(), Stroke::new(1.0, colors(ui).line));
+        let mut body = part(ui, all.with_min_x(split + 1.0));
+        self.body(&mut body);
+        ui.expand_to_include_rect(used.union(body.min_rect()));
+    }
+
+    fn body(&mut self, ui: &mut Ui) {
         // Each scrolls by itself.
         ScrollArea::vertical().id_salt(("tab", self.tab as u8, self.slang.open.map(|s| s.id))).auto_shrink(false).show(ui, |ui| {
-            Frame::new().inner_margin(Margin::symmetric(24, 6)).show(ui, |ui| {
+            Frame::new().inner_margin(Margin { left: 24, right: 24, top: 8, bottom: 20 }).show(ui, |ui| {
                 if let Some(p) = &self.problem {
                     ui.add(egui::Label::new(RichText::new(p).color(colors(ui).bad)).wrap());
                 }
@@ -45,6 +74,9 @@ impl Window {
                     Tab::Languages => self.languages_tab(ui),
                     Tab::Dictation => self.dictation_tab(ui),
                     Tab::Words => self.words_tab(ui),
+                    Tab::Slang => self.slang_tab(ui),
+                    Tab::Snippets => self.snippet_rows(ui),
+                    Tab::Apps => self.rule_rows(ui),
                     Tab::Ai => self.ai_tab(ui),
                     Tab::Look => self.look_tab(ui),
                     Tab::Help => self.help_tab(ui),
@@ -53,51 +85,77 @@ impl Window {
         });
     }
 
-    /// The titles in a row. Tab goes over them as over any buttons, and the arrows choose the one beside.
-    fn tab_bar(&mut self, ui: &mut Ui) {
+    /// The sections, one under another. Tab goes over them as over any buttons, and the arrows choose the next one.
+    fn menu(&mut self, ui: &mut Ui) {
         let c = colors(ui);
-        let (all, _) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), Sense::hover());
-        ui.painter().hline(all.x_range(), all.bottom(), Stroke::new(1.0, c.line));
         let id = |i: usize| egui::Id::unique(("tab", i));
-        let mut left = all.left() + 24.0;
         let mut next = None;
-        for (i, (tab, title, _)) in Tab::ALL.into_iter().enumerate() {
-            let on = self.tab == tab;
-            let title = tr(title);
-            let font = if on { FontId::new(14.0, bold()) } else { FontId::proportional(14.0) };
-            let text = ui.painter().layout_no_wrap(title.into(), font, if on { c.text } else { c.quiet });
-            let part = egui::Rect::from_min_size(pos2(left, all.bottom() - 36.0), vec2(text.size().x + 22.0, 36.0));
-            left = part.right();
-            let r = ui.interact(part, id(i), Sense::click());
-            if r.hovered() {
-                ui.painter().rect_filled(part.shrink2(vec2(0.0, 4.0)), 5.0, c.hover);
-            }
-            ui.painter().galley(part.center() - text.size() / 2.0, text, c.text);
-            if on {
-                ui.painter().hline(part.x_range(), all.bottom() - 1.0, Stroke::new(2.0, accent_text(ui)));
-            }
-            if r.has_focus() {
-                ui.painter().rect_stroke(part.shrink2(vec2(0.0, 4.0)), 5.0, Stroke::new(2.0, accent(ui)), StrokeKind::Inside);
-                // Or the arrows would only move the focus.
-                ui.memory_mut(|m| m.set_focus_lock_filter(r.id, egui::EventFilter { horizontal_arrows: true, ..Default::default() }));
-                let (back, on_) = ui.input(|i| (i.key_pressed(egui::Key::ArrowLeft), i.key_pressed(egui::Key::ArrowRight)));
-                let count = Tab::ALL.len();
-                if back || on_ {
-                    next = Some((i + if on_ { 1 } else { count - 1 }) % count);
+        Frame::new().inner_margin(Margin::symmetric(10, 12)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for (i, (tab, title, _)) in Tab::ALL.into_iter().enumerate() {
+                if let Some(group) = tab.group() {
+                    ui.add_space(8.0);
+                    let heading = RichText::new(tr(group)).size(11.0).family(bold()).color(c.quiet);
+                    Frame::new().inner_margin(Margin { left: 10, right: 0, top: 0, bottom: 2 }).show(ui, |ui| ui.label(heading));
+                }
+                let on = self.tab == tab;
+                let title = tr(title);
+                let (part, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
+                let r = ui.interact(part, id(i), Sense::click());
+                if on || r.hovered() {
+                    ui.painter().rect_filled(part, 5.0, if on { c.card } else { c.hover });
+                }
+                if on {
+                    let bar = egui::Rect::from_min_size(part.min + vec2(0.0, 7.0), vec2(3.0, part.height() - 14.0));
+                    ui.painter().rect_filled(bar, 1.5, accent_text(ui));
+                }
+                icon(ui.painter(), pos2(part.left() + 18.0, part.center().y), tab_icon(tab), c.text);
+                let font = if on { FontId::new(14.0, bold()) } else { FontId::proportional(14.0) };
+                ui.painter().text(pos2(part.left() + 36.0, part.center().y), egui::Align2::LEFT_CENTER, title, font, c.text);
+                if r.has_focus() {
+                    ui.painter().rect_stroke(part, 5.0, Stroke::new(2.0, accent(ui)), StrokeKind::Inside);
+                    // Or the arrows would only move the focus.
+                    ui.memory_mut(|m| m.set_focus_lock_filter(r.id, egui::EventFilter { vertical_arrows: true, ..Default::default() }));
+                    let (up, down) = ui.input(|i| (i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown)));
+                    let count = Tab::ALL.len();
+                    if up || down {
+                        next = Some((i + if down { 1 } else { count - 1 }) % count);
+                    }
+                }
+                r.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, title));
+                if r.clicked() {
+                    self.go(tab);
+                    // So that the arrows work right after a click.
+                    r.request_focus();
                 }
             }
-            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, title));
-            if r.clicked() {
-                self.tab = tab;
-                // So that the arrows work right after a click.
-                r.request_focus();
-            }
-        }
+        });
         if let Some(i) = next {
-            self.tab = Tab::ALL[i].0;
+            self.go(Tab::ALL[i].0);
             ui.memory_mut(|m| m.request_focus(id(i)));
             ui.ctx().request_repaint();
         }
+    }
+
+    /// To a section from its start: an opened set of slang is closed.
+    fn go(&mut self, tab: Tab) {
+        self.tab = tab;
+        self.slang.open = None;
+    }
+}
+
+fn tab_icon(tab: Tab) -> Icon {
+    match tab {
+        Tab::Languages => Icon::Globe,
+        Tab::Dictation => Icon::Microphone,
+        Tab::Words => Icon::Letter,
+        Tab::Slang => Icon::Speech,
+        Tab::Snippets => Icon::Lines,
+        Tab::Apps => Icon::Program,
+        Tab::Ai => Icon::Spark,
+        Tab::Look => Icon::Half,
+        Tab::Help => Icon::Question,
     }
 }
 
@@ -110,7 +168,8 @@ mod tests {
     use crate::slang::{Chosen, SETS};
     use crate::tr::{self, Ui as Lang};
 
-    const SIZE: egui::Vec2 = vec2(600.0, 3000.0);
+    /// As wide as a section beside the menu.
+    const SIZE: egui::Vec2 = vec2(649.0, 3000.0);
 
     /// Draws a part of the window in Ukrainian, as high as it gets. Every text on it, and where it is.
     fn texts(w: &mut Window, ctx: &egui::Context, part: fn(&mut Window, &mut Ui)) -> Vec<(Rect, String, bool)> {
@@ -178,13 +237,19 @@ mod tests {
     #[test]
     fn the_tabs_fit_in_ukrainian() {
         let (mut w, ctx) = window(Mode::Panel, long());
-        check("the tabs", texts(&mut w, &ctx, |w, ui| w.tab_bar(ui)), &[]);
+        check("the menu", texts(&mut w, &ctx, |w, ui| {
+            ui.set_max_width(MENU_WIDTH - 48.0);
+            w.menu(ui)
+        }), &[]);
         check("languages", texts(&mut w, &ctx, Window::languages_tab), &[]);
         for slot in [Slot::Undo, w.s.user_of(w.s.binds[1].key, Slot::Undo).unwrap()] {
             w.note = Some((Slot::Lang(0), Note::Taken(w.s.binds[1].key, slot)));
             check("a taken key", texts(&mut w, &ctx, Window::languages_tab), &[]);
         }
         check("dictation", texts(&mut w, &ctx, Window::dictation_tab), &[]);
+        check("words", texts(&mut w, &ctx, Window::words_tab), &[]);
+        check("snippets", texts(&mut w, &ctx, Window::snippet_rows), &[]);
+        check("apps", texts(&mut w, &ctx, Window::rule_rows), &["telegram", "TelegramDesktop", "Telegram"]);
         check("look", texts(&mut w, &ctx, Window::look_tab), &[]);
         for (i, service) in crate::cloud::Service::ALL.into_iter().enumerate() {
             w.s.service = service;

@@ -141,7 +141,7 @@ impl Window {
         if shut || try_it {
             self.close_tip(feature);
         }
-        let open = match feature.tab() {
+        let open = match feature.section() {
             Some(tab) if try_it => Some(open_tab(tab)),
             _ if list => Some(open_list()),
             _ => None,

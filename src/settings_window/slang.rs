@@ -1,4 +1,4 @@
-//! The slang on the Words tab: the ready sets, and one of them opened, with its words and those the user adds to it.
+//! The slang's section: the ready sets, and one of them opened, with its words and those the user adds to it.
 
 use eframe::egui::{self, Align, Color32, FontId, Frame, Key, Label, Layout, Margin, Rect, RichText, ScrollArea, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
 
@@ -20,7 +20,7 @@ pub(super) struct SlangPage {
 }
 
 impl Window {
-    /// The sets of the user's languages, under "Your words".
+    /// The sets of the user's languages.
     pub(super) fn slang(&mut self, ui: &mut Ui) {
         let mut langs: Vec<&'static str> = Vec::new();
         for b in &self.s.binds {
@@ -86,7 +86,7 @@ impl Window {
         }
     }
 
-    /// One set, in place of the tab.
+    /// One set, in place of the list.
     pub(super) fn slang_set(&mut self, ui: &mut Ui, set: &'static Set) {
         let c = colors(ui);
         let slang = &mut self.s.slang;
@@ -96,7 +96,7 @@ impl Window {
             let color = accent_text(ui);
             chevron(ui, r.center(), -1.0, color);
             ui.spacing_mut().item_spacing.x = 6.0;
-            if link(ui, tr("Words")).clicked() {
+            if link(ui, tr("Slang")).clicked() {
                 self.slang.open = None;
             }
         });
@@ -258,7 +258,7 @@ mod tests {
     }
 
     fn draw(w: &mut Window, ctx: &egui::Context, events: Vec<egui::Event>) {
-        _ = ctx.run_ui(egui::RawInput { events, focused: true, ..Default::default() }, |ui| w.words_tab(ui));
+        _ = ctx.run_ui(egui::RawInput { events, focused: true, ..Default::default() }, |ui| w.slang_tab(ui));
     }
 
     #[test]

@@ -152,7 +152,9 @@ impl Window {
         if self.s.hotkey(slot) == first || self.choosing.as_ref().is_some_and(|c| c.slot == slot) {
             return;
         }
-        if link(ui, tr("Reset")).clicked() {
+        // Pale, so that the key itself is what one sees.
+        let text = RichText::new(tr("Reset")).size(12.5).color(colors(ui).quiet);
+        if ui.add(egui::Button::new(text).frame(false)).clicked() {
             match first {
                 Some(k) => self.s.give(slot, k),
                 None => self.s.undo_key = None,
