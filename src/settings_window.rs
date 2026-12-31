@@ -1406,6 +1406,7 @@ impl Window {
         ui.add_space(4.0);
         line(ui);
         ui.add_space(2.0);
+        ui.spacing_mut().item_spacing.y = 0.0;
         let news = format!("What’s new in {NEWS}");
         if menu_row(ui, &news, self.s.has_news(env!("CARGO_PKG_VERSION"))) {
             self.leave_for(ui, "--news");
@@ -1501,7 +1502,8 @@ impl Window {
         let (Some(m), Some(inner)) = (monitor, inner) else { return };
         // The title bar and the taskbar.
         let room = m.y - 88.0;
-        if self.frames == 2 && inner.height() > room {
+        // Not just once: the window is put back to its first size as it first shows.
+        if self.frames >= 2 && inner.height() > room + 1.0 {
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(inner.width(), room)));
             ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos2((m.x - inner.width()) / 2.0, 0.0)));
         }

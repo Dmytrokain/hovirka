@@ -226,10 +226,10 @@ impl Show {
                 _ => &[(Demo::Friendlier, "Friendlier"), (Demo::Shorter, "Shorter"), (Demo::English, "In English")],
             };
             let texts: Vec<_> = labels.iter().map(|l| (l.0, l.1, ui.painter().layout_no_wrap(l.1.into(), FontId::new(13.0, bold()), Color32::PLACEHOLDER))).collect();
-            let width: f32 = texts.iter().map(|t| t.2.size().x + 28.0).sum::<f32>() + 8.0 * (texts.len() - 1) as f32;
+            let width: f32 = texts.iter().map(|t| t.2.size().x + 30.0).sum::<f32>() + 8.0 * (texts.len() - 1) as f32;
             let mut left = all.center().x - width / 2.0;
             for (demo, label, text) in texts {
-                let rect = Rect::from_min_size(pos2(left, under.top() + 6.0), vec2(text.size().x + 28.0, 32.0));
+                let rect = Rect::from_min_size(pos2(left, under.top() + 6.0), vec2(text.size().x + 30.0, 32.0));
                 left = rect.right() + 8.0;
                 let r = ui.interact(rect, egui::Id::unique(("chip", label)), Sense::click());
                 if r.clicked() {
@@ -289,9 +289,10 @@ impl Show {
             3 => "Names it should know, and short phrases that stand for longer texts. Add one of yours.".into(),
             _ => "End with a request, and call it any name you like: Hovirka, Jarvis, Max.".into(),
         };
-        centered(ui, TITLES[step], FontId::new(20.0, bold()), c.text, 500.0);
+        centered(ui, TITLES[step], FontId::new(22.0, bold()), c.text, 500.0);
         ui.add_space(8.0);
-        centered(ui, &subtitle, FontId::proportional(14.0), c.quiet, 390.0);
+        // The last one is short enough for one line, which leaves its taller card room.
+        centered(ui, &subtitle, FontId::proportional(14.0), c.quiet, if step == 4 { 460.0 } else { 390.0 });
         ui.add_space(14.0);
         match step {
             0 => self.key_card(w, ui),
@@ -367,7 +368,7 @@ impl Show {
                     if ui.add_enabled(can, egui::Button::new("Add").min_size(vec2(0.0, 32.0))).clicked() {
                         self.add(w, Self::now(ui));
                     }
-                    let width = ui.available_width() - 20.0;
+                    let width = ui.available_width();
                     ui.add(field(&mut self.full, "12 Garden Street, Kyiv", width).id(egui::Id::unique("full")));
                 });
                 if typed != (self.phrase.clone(), self.full.clone()) {
@@ -422,7 +423,7 @@ impl Show {
 
     fn news(&mut self, w: &mut Window, ui: &mut Ui) {
         let c = colors(ui);
-        centered(ui, &format!("New in Hovirka {NEWS}"), FontId::new(20.0, bold()), c.text, 500.0);
+        centered(ui, &format!("New in Hovirka {NEWS}"), FontId::new(22.0, bold()), c.text, 500.0);
         ui.add_space(8.0);
         centered(ui, "End a dictation with a request, and it’s rewritten or translated. Everything here is off until you want it.", FontId::proportional(14.0), c.quiet, 340.0);
         ui.add_space(20.0);
