@@ -1,6 +1,7 @@
-//! The words near the bottom of the screen: no frame, just a soft navy gradient behind them, and a short cyan line
-//! below that moves with the voice, with the language and the key held beside it. The newest line is the larger one,
-//! and its last word stays dim while it may still change; the line before it moves up, dims and disappears.
+//! The words at an edge of the screen: no frame, just a soft gradient behind them, and a short line below that moves
+//! with the voice, with the language and the key held beside it. The newest line is the larger one, and its last word
+//! stays dim while it may still change; the lines before it move up, dim and disappear. The colors, the place, the
+//! size and what of this is shown at all are the user's: see `look`.
 //!
 //! It's drawn here, the same for every system, on a thread of its own so that neither the keys nor the recognition
 //! wait for it. The system only turns lines into pictures and puts the result on screen (`Screen`).
@@ -12,7 +13,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
 use crate::audio;
-
+use crate::look::{self, Look};
+use crate::settings;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mood {
@@ -57,9 +59,18 @@ pub struct Frame {
 
 /// Where the picture's top left corner goes, for one of `look::PLACES`. `area` is the usable part of the screen: left,
 /// top, width and height.
-pub fn position(_place: usize, area: [i32; 4], f: &Frame, scale: f32) -> (i32, i32) {
+pub fn position(place: usize, area: [i32; 4], f: &Frame, scale: f32) -> (i32, i32) {
     let [x, y, w, h] = area;
-    (x + (w - f.w as i32) / 2, y + h - (GAP * scale).round() as i32 - (f.h - f.edges[3]) as i32)
+    let gap = (GAP * scale).round() as i32;
+    let [left, above, right, below] = f.edges.map(|e| e as i32);
+    let (fw, fh) = (f.w as i32, f.h as i32);
+    // It's the words that keep their distance; the background around them may reach further, or less far.
+    let x = match place % 3 {
+        0 => x + gap - left,
+        2 => x + w - gap - (fw - right),
+        _ => x + (w - fw) / 2,
+    };
+    (x, if place < 3 { y + gap - above } else { y + h - gap - (fh - below) })
 }
 
 pub trait Screen {
@@ -99,7 +110,7 @@ pub fn show(mood: Mood, text: &str) {
     _ = LABEL.get().map(|l| l.send(Some((mood, text.into(), Vec::new()))));
 }
 
-/// The words so far, with the parts that will be followed, not typed, in blue. `marks` are bytes of `text`, in order:
+/// The words so far, with the parts that will be followed, not typed, in the accent color. `marks` are bytes of `text`, in order:
 /// see `text::commands_in`.
 pub fn show_live(text: &str, marks: Vec<Range<usize>>) {
     _ = LABEL.get().map(|l| l.send(Some((Mood::Live, text.into(), marks))));
@@ -126,7 +137,7 @@ fn run<S: Screen>(mut screen: S, rx: Receiver<Message>) {
             msg = Some(m);
         }
         match msg {
-            Some(Some((mood, text, marks))) => label.set(&mut screen, mood, &text, &marks),
+            Some(Some((mood, text, marks))) => label.set(&mut screen, &settings::get().look, mood, &text, &marks),
             Some(None) => label.leaving = true,
             None => {}
         }
@@ -227,70 +238,119 @@ fn line_length(text: &str, fits: &mut impl FnMut(&str) -> bool) -> usize {
 
 /// Seconds to appear and to disappear.
 const FADE: f32 = 0.16;
-const MAX_LINES: usize = 2;
-// In units of 1/96 inch.
+// In units of 1/96 inch, at the usual size.
 const TEXT_WIDTH: f32 = 640.0;
+/// A narrow screen takes from the background before it makes the lines shorter than this.
+const NARROW: f32 = 240.0;
 const LINE: f32 = 28.0;
-/// How much smaller the line before the newest is.
+/// How much smaller the lines before the newest are.
 const SMALL: f32 = 0.82;
-/// How bright the line before the newest is.
-const OLDER: f32 = 0.55;
+/// How bright the second line from the bottom is, and the third.
+const OLDER: [f32; 2] = [0.55, 0.45];
 /// How bright the last word is while it may still change.
 const UNSURE: f32 = 0.6;
+/// On a light background dim words are lost sooner, so none is dimmed this far.
+const LIGHT: f32 = 0.76;
 /// The part below the text that the wave has for itself.
 const WAVE: f32 = 34.0;
+/// How much closer to the wave the newest line sits.
+const CLOSER: f32 = 4.0;
 /// Half the wave's length, at most.
 const WAVE_HALF: f32 = 120.0;
 /// The size of the language and the key beside the wave, against the text.
 const TAG: f32 = 0.68;
-/// From the wave to the bottom edge of the screen, or of the part that the taskbar leaves free.
+/// From the words to the edge of the screen, or of the part that the taskbar leaves free. The size of the words doesn't
+/// change it.
 const GAP: f32 = 36.0;
-/// How far the gradient reaches beyond the contents: at the sides, above, and below.
-const SOFT: [f32; 3] = [170.0, 110.0, GAP];
+/// How far the gradient reaches beyond the contents: at the sides, above, and below. Towards an edge of the screen that
+/// the words are at, it reaches that edge.
+const SOFT: [f32; 3] = [170.0, 110.0, 110.0];
 /// How dense the cloud is in its middle, and how far out (from 0 to 1) it stays that dense.
 const CLOUD: f32 = 0.94;
 const CORE: f32 = 0.38;
-/// The same for a solid background.
+/// The same as SOFT for a background that can't be see-through.
 const HARD: [f32; 3] = [22.0, 12.0, 0.0];
+/// And for a box that was asked for.
+const BOX: [f32; 3] = [22.0, 12.0, 12.0];
+/// Of a box's corners.
+const RADIUS: f32 = 20.0;
 /// Seconds a sound takes from the middle of the wave to its ends.
 const TRAVEL: f32 = 0.55;
 /// Loudness is remembered this many times a second.
 const RATE: f32 = 60.0;
 
 type Rgb = [f32; 3];
-/// A deep navy, softer than black.
-const BACK: Rgb = [10.0, 22.0, 48.0];
-const TEXT: Rgb = [250.0, 250.0, 252.0];
-/// For what is less important: the older line, the unsure word, the language and the key.
-const PALE: Rgb = [200.0, 220.0, 255.0];
-const BLUE: Rgb = [90.0, 200.0, 250.0];
-const ORANGE: Rgb = [255.0, 159.0, 10.0];
+/// For problems; made darker where it couldn't be seen.
+const ORANGE: look::Rgb = [255, 159, 10];
+
+fn rgb(c: look::Rgb) -> Rgb {
+    c.map(f32::from)
+}
 
 fn smooth(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
-/// A dark cloud that rises from the edge of the screen: half an ellipse standing on the bottom edge, solid in the
-/// middle and dissolving towards its rim, so that it looks round rather than like a blurred box.
-fn gradient(w: usize, h: usize) -> Vec<u8> {
-    let (rx, ry) = (w as f32 / 2.0, h as f32);
+/// A cloud that rises from the edge of the screen: half an ellipse standing on that edge, solid in the middle and
+/// dissolving towards its rim, so that it looks round rather than like a blurred box. In a corner it stays solid from
+/// the side of the screen to where the words end, so that all of them are on it: `flat` is that far, and whether the
+/// side is the right one.
+fn gradient(w: usize, h: usize, back: Rgb, top: bool, flat: Option<(f32, bool)>) -> Vec<u8> {
+    let (middle, ry) = (w as f32 / 2.0, h as f32);
     let mut pixels = Vec::with_capacity(w * h * 4);
     let mut noise = 0x9E37_79B9u32;
     for y in 0..h {
-        let dy = (h as f32 - y as f32 - 0.5) / ry;
+        let from_edge = if top { y as f32 + 0.5 } else { h as f32 - y as f32 - 0.5 };
+        let dy = from_edge / ry;
         for x in 0..w {
-            let dx = (x as f32 + 0.5 - rx) / rx;
+            let dx = match flat {
+                None => (x as f32 + 0.5 - middle) / middle,
+                Some((flat, right)) => {
+                    let from_side = if right { w as f32 - x as f32 - 0.5 } else { x as f32 + 0.5 };
+                    (from_side - flat).max(0.0) / (w as f32 - flat).max(1.0)
+                }
+            };
             let r = (dx * dx + dy * dy).sqrt();
             let a = CLOUD * smooth(1.0 - (r - CORE) / (1.0 - CORE)).powf(1.4);
             // A little noise, or the gradient would show steps.
             noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             let alpha = (a * 255.0 + (noise >> 24) as f32 / 256.0) as u8;
-            pixels.extend([BACK[2], BACK[1], BACK[0]].map(|v| ((v * a + 0.5) as u8).min(alpha)));
+            pixels.extend([back[2], back[1], back[0]].map(|v| ((v * a + 0.5) as u8).min(alpha)));
             pixels.push(alpha);
         }
     }
     pixels
+}
+
+/// A flat box. Its corners are cut here if the picture can be see-through (`radius` over 0), and by the system if not.
+fn flat_box(w: usize, h: usize, back: Rgb, radius: f32) -> Vec<u8> {
+    let mut pixels = [back[2] as u8, back[1] as u8, back[0] as u8, 255].repeat(w * h);
+    let radius = radius.min(w.min(h) as f32 / 2.0);
+    let corner = radius.ceil() as usize;
+    for y in (0..h).filter(|y| *y < corner || *y + corner >= h) {
+        for x in (0..w).filter(|x| *x < corner || *x + corner >= w) {
+            let past = |at: usize, len: usize| (radius - (at as f32 + 0.5).min(len as f32 - at as f32 - 0.5)).max(0.0);
+            let cover = (radius + 0.5 - past(x, w).hypot(past(y, h))).clamp(0.0, 1.0);
+            pixels[(y * w + x) * 4..][..4].iter_mut().for_each(|p| *p = (*p as f32 * cover + 0.5) as u8);
+        }
+    }
+    pixels
+}
+
+/// How strong a line is that is `up` lines above the bottom one, with `most` lines to be seen. It fades out on its way
+/// above those.
+fn strength(up: f32, most: usize, older: [f32; 2]) -> f32 {
+    let steps = [1.0, older[0], older[1]];
+    let last = most - 1;
+    if up < 0.0 {
+        1.0 + up
+    } else if up < last as f32 {
+        let i = up as usize;
+        steps[i] + (steps[i + 1] - steps[i]) * (up - i as f32)
+    } else {
+        steps[last] * (1.0 - (up - last as f32) * 1.25)
+    }
 }
 
 /// A line on screen.
@@ -303,7 +363,7 @@ struct Row {
     settled: f32,
     /// The parts to color, as bytes of the text, and where they are on screen.
     marks: Vec<Range<usize>>,
-    blue: Vec<(f32, f32)>,
+    colored: Vec<(f32, f32)>,
     /// Glides to the text's width, so that new words push the others aside smoothly.
     width: f32,
     opacity: f32,
@@ -311,6 +371,8 @@ struct Row {
 
 #[derive(Default)]
 struct Label {
+    /// As it was when the label appeared.
+    look: Look,
     place: Option<Place>,
     mood: Option<Mood>,
     lines: Lines,
@@ -329,8 +391,8 @@ struct Label {
     /// The loudness of the last moments, the newest first.
     heard: VecDeque<f32>,
     owed: f32,
-    /// The finished background, and the sizes it was made for.
-    back: ([f32; 4], Vec<u8>),
+    /// The finished background, and the size it was made for.
+    back: ([usize; 2], Vec<u8>),
     /// The language and the key, beside the wave.
     tags: [Mask; 2],
 }
@@ -340,29 +402,74 @@ impl Label {
         self.mood.is_none() || (self.leaving && self.opacity <= 0.0)
     }
 
-    fn set(&mut self, screen: &mut impl Screen, mood: Mood, text: &str, marks: &[Range<usize>]) {
+    /// Pixels per unit of what is shown, with the size the user chose.
+    fn unit(&self, place: Place) -> f32 {
+        place.scale * look::SIZES.get(self.look.size).unwrap_or(&1.0)
+    }
+
+    fn most(&self) -> usize {
+        self.look.lines.clamp(1, 3)
+    }
+
+    /// Whether there is anything below the words.
+    fn bar(&self) -> bool {
+        self.look.wave || self.tags.iter().any(|t| t.w > 0)
+    }
+
+    /// How wide the lines can be, and how far the background reaches: left, above, right and below the contents.
+    fn measure(&self, place: Place) -> (f32, [f32; 4]) {
+        let (s, gap) = (self.unit(place), (GAP * place.scale).round());
+        let soft = !self.look.solid && place.glass;
+        let [far, above, below] = if self.look.solid { BOX } else if place.glass { SOFT } else { HARD }.map(|v| (v * s).round());
+        let (top, column) = (self.look.place < 3, self.look.place % 3);
+        // A cloud reaches the edge of the screen that it grows from, and no further.
+        let near = if soft && column != 1 { gap } else { far };
+        let taken = if column == 1 { far } else { near.max(gap) };
+        let narrow = (NARROW * s).min(place.width - 2.0 * gap);
+        let width = (TEXT_WIDTH * s).min(place.width - taken - far).max(narrow).max(80.0).round();
+        let (near, far) = if column == 1 {
+            let side = far.min((place.width - width) / 2.0).max(0.0).floor();
+            (side, side)
+        } else {
+            (near, far.min(place.width - taken - width).max(0.0).floor())
+        };
+        let (left, right) = if column == 2 { (far, near) } else { (near, far) };
+        let (above, below) = match (soft, top) {
+            (true, true) => (gap, below),
+            (true, false) => (above, gap),
+            _ => (above, below),
+        };
+        (width, [left, above, right, below])
+    }
+
+    fn set(&mut self, screen: &mut impl Screen, look: &Look, mood: Mood, text: &str, marks: &[Range<usize>]) {
         let place = screen.place();
-        let s = place.scale;
         let fresh = self.idle();
+        // Read only now, so that nothing changes its look while it's on screen.
+        if fresh {
+            self.look = look.clone();
+            self.back = Default::default();
+        }
+        let s = self.unit(place);
         let moved = self.place.is_none_or(|p| p.scale != s || p.width != place.width || p.glass != place.glass);
         if fresh || moved || self.mood != Some(mood) {
             self.lines = Lines::default();
             self.rows.clear();
         }
         let jump = self.rows.is_empty();
-        let soft = if place.glass { SOFT } else { HARD };
-        let width = (TEXT_WIDTH * s).min(place.width - 2.0 * soft[0] * s).max(80.0).round();
+        let width = self.measure(place).0;
         self.width = width;
         self.lines.set(text, |t| screen.width(t, s) <= width);
         if fresh || moved || self.mood != Some(mood) {
             let (language, key) = TAGS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-            let mut tag = |t: &str| if t.is_empty() { Mask::default() } else { screen.line(t, s * TAG) };
+            let shown = self.look.tags;
+            let mut tag = |t: &str| if t.is_empty() || !shown { Mask::default() } else { screen.line(t, s * TAG) };
             self.tags = [tag(&language), tag(&key)];
         }
 
         // One more than can be seen, for while they move.
         let count = self.lines.ends.len();
-        let first = count.saturating_sub(MAX_LINES + 1);
+        let first = count.saturating_sub(self.most() + 1);
         self.rows.retain(|i, _| (first..count).contains(i));
         for i in first..count {
             let text = self.lines.line(i);
@@ -379,21 +486,21 @@ impl Label {
             if let Some(r) = self.rows.get_mut(&i).filter(|_| same) {
                 r.settled = settled;
                 if r.marks != marks {
-                    (r.blue, r.marks) = (spans(screen, text, &marks, size), marks);
+                    (r.colored, r.marks) = (spans(screen, text, &marks, size), marks);
                 }
                 continue;
             }
-            let (mask, blue) = (screen.line(text, size), spans(screen, text, &marks, size));
+            let (mask, colored) = (screen.line(text, size), spans(screen, text, &marks, size));
             match self.rows.get_mut(&i) {
                 Some(r) => {
                     // A line that changes size takes its new width at once, or it would seem to shrink into place.
                     if r.big != big {
                         r.width = mask.w as f32;
                     }
-                    (r.text, r.mask, r.big, r.settled, r.marks, r.blue) = (text.into(), mask, big, settled, marks, blue);
+                    (r.text, r.mask, r.big, r.settled, r.marks, r.colored) = (text.into(), mask, big, settled, marks, colored);
                 }
                 None => {
-                    self.rows.insert(i, Row { text: text.into(), width: mask.w as f32, mask, big, settled, marks, blue, opacity: 0.0 });
+                    self.rows.insert(i, Row { text: text.into(), width: mask.w as f32, mask, big, settled, marks, colored, opacity: 0.0 });
                 }
             }
         }
@@ -411,7 +518,7 @@ impl Label {
     }
 
     fn wanted_height(&self) -> f32 {
-        self.lines.ends.len().clamp(1, MAX_LINES) as f32
+        self.lines.ends.len().clamp(1, self.most()) as f32
     }
 
     fn step(&mut self, dt: f32, level: f32) {
@@ -458,18 +565,33 @@ impl Label {
 
     fn draw(&mut self) -> Frame {
         let place = self.place.unwrap();
-        let s = place.scale;
-        let color = if self.mood == Some(Mood::Problem) { ORANGE } else { BLUE };
-        let [side, above, below] = if place.glass { SOFT } else { HARD }.map(|v| (v * s).round());
+        let s = self.unit(place);
+        let theme = self.look.theme();
+        let [back, text, pale] = [theme.back, theme.text, theme.pale].map(rgb);
+        let accent = rgb(self.look.accent());
+        let color = if self.mood == Some(Mood::Problem) { rgb(look::readable(ORANGE, theme.back)) } else { accent };
+        let light_theme = look::contrast(theme.back, [0; 3]) > look::contrast(theme.back, [255; 3]);
+        let (older, dim) = if light_theme { ([LIGHT, LIGHT - 0.08], LIGHT) } else { (OLDER, UNSURE) };
+        let (top_edge, column) = (self.look.place < 3, self.look.place % 3);
+        let [e_left, above, e_right, below] = self.measure(place).1;
         let (rows, wide) = (self.height, self.width);
-        let tall = ((rows * LINE + WAVE) * s).round();
-        let (w, h) = ((wide.round() + 2.0 * side) as usize, (tall + above + below) as usize);
-        let middle = w as f32 / 2.0;
+        let (under, closer) = if self.bar() { (WAVE, CLOSER) } else { (0.0, 0.0) };
+        let tall = ((rows * LINE + under) * s).round();
+        let (w, h) = ((e_left + wide + e_right) as usize, (above + tall + below) as usize);
         let floor = above + tall;
 
-        let key = [w as f32, h as f32, wide, above];
-        if self.back.0 != key || self.back.1.is_empty() {
-            self.back = (key, if place.glass { gradient(w, h) } else { [BACK[2] as u8, BACK[1] as u8, BACK[0] as u8, 255].repeat(w * h) });
+        if self.back.0 != [w, h] || self.back.1.is_empty() {
+            let pixels = if self.look.solid || !place.glass {
+                flat_box(w, h, back, if place.glass { RADIUS * s } else { 0.0 })
+            } else {
+                let flat = match column {
+                    0 => Some((e_left + wide, false)),
+                    2 => Some((e_right + wide, true)),
+                    _ => None,
+                };
+                gradient(w, h, back, top_edge, flat)
+            };
+            self.back = ([w, h], pixels);
         }
         let mut px = self.back.1.clone();
         let mut blend = |x: usize, y: usize, rgb: Rgb, a: f32| {
@@ -479,9 +601,18 @@ impl Label {
             }
         };
 
-        // The wave: sounds start in the middle and travel to the ends.
+        // The wave, between the language and the key: in the middle, or at the side the words are at.
+        let gap = 12.0 * s;
+        let [before, after] = [0, 1].map(|i| if self.tags[i].w > 0 { self.tags[i].w as f32 + gap } else { 0.0 });
+        let half = if self.look.wave { (wide / 2.0).min(WAVE_HALF * s).min((wide - before - after) / 2.0).max(0.0) } else { 0.0 };
+        let (lowest, highest) = (e_left + before + half, e_left + wide - after - half);
+        let middle = match column {
+            0 => lowest,
+            2 => highest,
+            _ => (w as f32 / 2.0).min(highest).max(lowest),
+        };
+        // Sounds start in the middle and travel to the ends.
         let axis = floor - WAVE * s * 0.42;
-        let half = (wide / 2.0).min(WAVE_HALF * s);
         let reach = 9.0 * s;
         let height = |x: f32| {
             let ago = (x.abs() / half).min(1.0);
@@ -503,7 +634,6 @@ impl Label {
         }
 
         // The language on the left of the wave, the key on its right.
-        let gap = 12.0 * s;
         for (i, t) in self.tags.iter().enumerate() {
             if t.w == 0 {
                 continue;
@@ -515,26 +645,30 @@ impl Label {
                     let (xx, yy) = (left + x as f32, top + y as f32);
                     let a = t.alpha[y * t.w + x] as f32 / 255.0;
                     if a > 0.0 && xx >= 0.0 && yy >= 0.0 && (xx as usize) < w && (yy as usize) < h {
-                        blend(xx as usize, yy as usize, PALE, a * 0.75);
+                        blend(xx as usize, yy as usize, pale, a * 0.75);
                     }
                 }
             }
         }
 
-        // The lines. The older one is dimmer, and fades out on its way up.
+        // The lines. The older ones are dimmer, and fade out on their way up.
         let sweep = self.mood != Some(Mood::Live) && self.mood != Some(Mood::Problem);
         for (i, r) in &self.rows {
             let up = self.bottom - *i as f32;
-            let age = if up < 0.0 { 1.0 + up } else if up < 1.0 { 1.0 - (1.0 - OLDER) * up } else { OLDER * (1.0 - (up - 1.0) * 1.25) };
-            let strength = age.max(0.0) * smooth(r.opacity);
+            let strength = strength(up, self.most(), older).max(0.0) * smooth(r.opacity);
             if strength <= 0.0 {
                 continue;
             }
             // The newest line sits a little lower, so that it is close to the wave.
-            let top = floor - (WAVE + (up + 1.0) * LINE - 4.0 * (1.0 - up.clamp(0.0, 1.0))) * s + (LINE * s - r.mask.h as f32) / 2.0;
+            let top = floor - (under + (up + 1.0) * LINE - closer * (1.0 - up.clamp(0.0, 1.0))) * s + (LINE * s - r.mask.h as f32) / 2.0;
             // Between two rows of pixels while moving, so that it glides instead of stepping.
             let (row, part) = (top.floor(), top - top.floor());
-            let left = (middle - r.width / 2.0).round();
+            let left = match column {
+                0 => e_left,
+                2 => e_left + wide - r.width,
+                _ => w as f32 / 2.0 - r.width / 2.0,
+            }
+            .round();
             let right = left + r.width;
             for x in 0..r.mask.w {
                 let at = left + x as f32;
@@ -543,10 +677,10 @@ impl Label {
                 }
                 let seen = if r.width < r.mask.w as f32 { ((right - at) / (18.0 * s)).clamp(0.0, 1.0) } else { 1.0 };
                 let unsure = ((x as f32 - r.settled) / (4.0 * s)).clamp(0.0, 1.0);
-                let sure = 1.0 - (1.0 - UNSURE) * unsure;
+                let sure = 1.0 - (1.0 - dim) * unsure;
                 let tint = if r.big { unsure } else { 1.0 };
-                let followed = r.blue.iter().any(|&(from, to)| (from..to).contains(&(x as f32 + 0.5)));
-                let ink: Rgb = if followed { BLUE } else { std::array::from_fn(|c| TEXT[c] + (PALE[c] - TEXT[c]) * tint) };
+                let followed = r.colored.iter().any(|&(from, to)| (from..to).contains(&(x as f32 + 0.5)));
+                let ink: Rgb = if followed { accent } else { std::array::from_fn(|c| text[c] + (pale[c] - text[c]) * tint) };
                 // A light that passes over the text while there's nothing to read yet.
                 let light = if sweep { 0.62 + 0.38 * (1.0 - ((at / (150.0 * s) - self.time * 0.9).rem_euclid(2.0) - 1.0).abs() * 2.2).max(0.0) } else { 1.0 };
                 let cover = |y: usize| r.mask.alpha.get(y * r.mask.w + x).copied().unwrap_or(0) as f32 / 255.0;
@@ -565,7 +699,7 @@ impl Label {
         if o < 1.0 {
             px.iter_mut().for_each(|p| *p = (*p as f32 * o) as u8);
         }
-        Frame { w, h, pixels: px, edges: [side, above, side, below].map(|v| v as usize), radius: 20.0 * s }
+        Frame { w, h, pixels: px, edges: [e_left, above, e_right, below].map(|v| v as usize), radius: RADIUS * s }
     }
 }
 
@@ -586,7 +720,7 @@ pub fn demo(text: &str) {
         wait(130);
     }
     wait(700);
-    // A request and a command turn blue.
+    // A request and a command change color.
     let asked = "Milk and bread, new line, eggs. Hovirka, make it friendlier";
     let marks: Vec<_> = ["new line", "Hovirka"].iter().filter_map(|p| asked.find(p)).collect();
     show_live(asked, vec![marks[0]..marks[0] + "new line".len(), marks[1]..asked.len()]);
@@ -672,9 +806,9 @@ mod tests {
             (0..row.mask.w).map(|x| { let p = &f.pixels[(y * f.w + left + x) * 4..]; p[1] as f32 > 1.7 * p[2] as f32 }).collect::<Vec<_>>()
         };
         // Set twice: the color changes while the text stays.
-        l.set(&mut screen, Mood::Live, &text, &[]);
+        l.set(&mut screen, &Look::FIRST, Mood::Live, &text, &[]);
         assert!(blue(&mut l).iter().all(|b| !b));
-        l.set(&mut screen, Mood::Live, &text, std::slice::from_ref(&(at..at + 3)));
+        l.set(&mut screen, &Look::FIRST, Mood::Live, &text, std::slice::from_ref(&(at..at + 3)));
         let drawn = blue(&mut l);
         let line = l.lines.line(l.lines.ends.len() - 1).to_string();
         let start = line.find("two").unwrap();
@@ -684,8 +818,8 @@ mod tests {
             assert_eq!(*b, inside, "{x}");
         }
         // A mark that begins in the older line goes on in the newest one.
-        l.set(&mut screen, Mood::Live, &text, std::slice::from_ref(&(5..text.len())));
-        assert!(l.rows.values().all(|r| !r.blue.is_empty()));
+        l.set(&mut screen, &Look::FIRST, Mood::Live, &text, std::slice::from_ref(&(5..text.len())));
+        assert!(l.rows.values().all(|r| !r.colored.is_empty()));
         assert!(blue(&mut l)[..9 * start].iter().all(|b| *b));
         // Right to left, nothing is colored.
         assert!(spans(&mut screen, "שלום עולם", std::slice::from_ref(&(0..8)), 1.0).is_empty());
@@ -694,23 +828,126 @@ mod tests {
     #[test]
     fn draws_every_state() {
         for (glass, scale, width) in [(true, 1.0, 1000.0), (true, 2.0, 700.0), (false, 1.25, 1000.0)] {
-            let mut screen = Fake(Place { scale, width, glass });
-            let mut l = Label::default();
-            let long = "слово ".repeat(60);
-            for (mood, text) in [(Mood::Listening, "Listening"), (Mood::Live, "one"), (Mood::Live, &long), (Mood::Live, "less"), (Mood::Working, "…"), (Mood::Problem, "No"), (Mood::Live, "")] {
-                l.set(&mut screen, mood, text, &[]);
-                for _ in 0..60 {
-                    l.step(0.016, 1.0);
-                    let f = l.draw();
-                    assert_eq!(f.pixels.len(), f.w * f.h * 4);
-                    assert!(f.pixels.chunks_exact(4).all(|c| c[..3].iter().all(|v| *v <= c[3])));
+            for theme in 0..look::THEMES.len() {
+                let look = Look { theme, lines: 1 + theme % 3, solid: theme % 2 == 1, place: theme, ..Look::FIRST };
+                let mut screen = Fake(Place { scale, width, glass });
+                let mut l = Label::default();
+                let long = "слово ".repeat(60);
+                for (mood, text) in [(Mood::Listening, "Listening"), (Mood::Live, "one"), (Mood::Live, &long), (Mood::Live, "less"), (Mood::Working, "…"), (Mood::Problem, "No"), (Mood::Live, "")] {
+                    l.set(&mut screen, &look, mood, text, &[]);
+                    for _ in 0..30 {
+                        l.step(0.03, 1.0);
+                        let f = l.draw();
+                        assert_eq!(f.pixels.len(), f.w * f.h * 4);
+                        assert!(f.pixels.chunks_exact(4).all(|c| c[..3].iter().all(|v| *v <= c[3])));
+                    }
+                    assert_eq!(l.height, l.wanted_height());
+                    assert!(l.rows.len() <= look.lines + 1);
                 }
-                assert_eq!(l.height, l.wanted_height());
-                assert!(l.rows.len() <= MAX_LINES + 1);
+                l.leaving = true;
+                l.step(1.0, 0.0);
+                assert!(l.idle());
             }
-            l.leaving = true;
+        }
+    }
+
+    /// Puts a language and a key beside the wave, without the ones that all tests share.
+    fn beside(l: &mut Label, screen: &mut Fake, language: &str, key: &str) {
+        let s = l.unit(screen.0) * TAG;
+        let mut tag = |t: &str| if t.is_empty() || !l.look.tags { Mask::default() } else { screen.line(t, s) };
+        l.tags = [tag(language), tag(key)];
+    }
+
+    /// Every way the label can be set up, on a usual screen and on narrow ones: the background stays on the screen, and
+    /// nothing is drawn outside the place for the contents, so nothing is cut off either.
+    #[test]
+    fn nothing_leaves_its_place() {
+        let text = "слово ".repeat(60);
+        for (glass, scale, width) in [(true, 1.0, 1920.0), (false, 1.25, 1000.0), (true, 2.0, 1400.0), (true, 1.5, 800.0)] {
+            for n in 0..look::PLACES.len() * look::SIZES.len() * 3 * 8 {
+                let (place, size, lines, on) = (n % 6, n / 6 % 4, 1 + n / 24 % 3, n / 72);
+                let look = Look { place, size, lines, solid: on & 1 != 0, wave: on & 2 == 0, tags: on & 4 == 0, ..Look::FIRST };
+                let what = format!("{look:?} on {width}");
+                let mut screen = Fake(Place { scale, width, glass });
+                let mut l = Label::default();
+                l.set(&mut screen, &look, Mood::Live, &text, &[]);
+                beside(&mut l, &mut screen, "Ukrainian", "Right Ctrl to stop");
+                for _ in 0..40 {
+                    l.step(0.05, 1.0);
+                }
+                let full = l.draw();
+                let area = [-100, 50, width as i32, 1200];
+                let (x, y) = position(place, area, &full, scale);
+                assert!(x >= area[0] && x + full.w as i32 <= area[0] + area[2], "{what}: {x} {}", full.w);
+                assert!(y >= area[1] && y + full.h as i32 <= area[1] + area[3], "{what}: {y} {}", full.h);
+                assert!(l.rows.values().all(|r| r.width <= l.width + 1.0), "{what}");
+                // The same without the words, the wave and the tags: what differs is where they are.
+                let under = if l.bar() { WAVE / LINE } else { 0.0 };
+                l.rows.clear();
+                l.tags = Default::default();
+                (l.look.wave, l.look.tags) = (false, false);
+                // Still as tall as it was.
+                l.height += under;
+                let empty = l.draw();
+                assert_eq!((empty.w, empty.h), (full.w, full.h), "{what}");
+                let [left, above, right, below] = full.edges;
+                let mut drawn = 0;
+                for (i, (a, b)) in full.pixels.chunks_exact(4).zip(empty.pixels.chunks_exact(4)).enumerate() {
+                    if a != b {
+                        let (x, y) = (i % full.w, i / full.w);
+                        drawn += 1;
+                        assert!(x + 1 >= left && x <= full.w - right, "{what}: {x} of {}", full.w);
+                        assert!(y + 1 >= above && y <= full.h - below, "{what}: {y} of {}", full.h);
+                    }
+                }
+                assert!(drawn > 1000, "{what}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_newest_line_and_what_is_below_it() {
+        let mut screen = Fake(Place { scale: 1.0, width: 1920.0, glass: true });
+        let mut tall = |look: Look, language: &str| {
+            let mut l = Label::default();
+            l.set(&mut screen, &look, Mood::Listening, "Listening", &[]);
+            beside(&mut l, &mut screen, language, "");
             l.step(1.0, 0.0);
-            assert!(l.idle());
+            let f = l.draw();
+            f.h - f.edges[1] - f.edges[3]
+        };
+        // Only with nothing below the words is there no room for it.
+        assert_eq!(tall(Look::FIRST, ""), (LINE + WAVE) as usize);
+        assert_eq!(tall(Look { wave: false, ..Look::FIRST }, "Ukrainian"), (LINE + WAVE) as usize);
+        assert_eq!(tall(Look { wave: false, ..Look::FIRST }, ""), LINE as usize);
+        assert_eq!(tall(Look { wave: false, tags: false, ..Look::FIRST }, "Ukrainian"), LINE as usize);
+    }
+
+    #[test]
+    fn keeps_its_look_while_on_screen() {
+        let mut screen = Fake(Place { scale: 1.0, width: 1920.0, glass: true });
+        let mut l = Label::default();
+        let other = Look { theme: 3, ..Look::FIRST };
+        l.set(&mut screen, &Look::FIRST, Mood::Listening, "Listening", &[]);
+        l.step(0.1, 0.0);
+        l.set(&mut screen, &other, Mood::Live, "one", &[]);
+        assert_eq!(l.look, Look::FIRST);
+        l.leaving = true;
+        l.step(1.0, 0.0);
+        l.set(&mut screen, &other, Mood::Live, "one", &[]);
+        assert_eq!(l.look, other);
+    }
+
+    /// Dimmed words can still be read on every theme, the light one too.
+    #[test]
+    fn dim_words_can_be_read() {
+        for t in look::THEMES {
+            let light = look::contrast(t.back, [0; 3]) > look::contrast(t.back, [255; 3]);
+            let (older, dim) = if light { ([LIGHT, LIGHT - 0.08], LIGHT) } else { (OLDER, UNSURE) };
+            for a in [older[0], older[1], dim] {
+                let seen = std::array::from_fn(|c| (t.back[c] as f32 + (t.pale[c] as f32 - t.back[c] as f32) * a) as u8);
+                assert!(look::contrast(seen, t.back) >= 3.0, "{} at {a}", t.name);
+            }
         }
     }
 }
