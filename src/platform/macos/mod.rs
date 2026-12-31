@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use dispatch2::DispatchQueue;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSWorkspace};
 
 use super::{APP, Access, Need, Permission, Recorded, Recording, single};
 use crate::controller;
@@ -41,8 +41,12 @@ use permissions::trusted;
 pub const UI_FONTS: (&str, &str) = ("/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/SFNS.ttf");
 
 /// The menu bar icon is SwiftUI's, which doesn't move yet: the `macside` task fills this in.
-#[allow(dead_code)]
 pub fn show_state(_state: crate::icon::State) {}
+
+/// Whether the user asked for less motion.
+pub fn still() -> bool {
+    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+}
 
 pub fn run(first_run: bool) -> Result<(), String> {
     if !single::start(|| on_main(|_| quit()))? {
@@ -52,7 +56,7 @@ pub fn run(first_run: bool) -> Result<(), String> {
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     label::start(mtm);
-    controller::start();
+    controller::start(first_run);
     let listening = listen();
     if !listening {
         // Start listening as soon as the permission is given in System Settings.

@@ -28,7 +28,6 @@ use crate::{controller, settings};
 use crate::tr::{fill, tr};
 pub use single::quit_running;
 pub use record::{record, recording_elsewhere};
-#[allow(unused_imports)]
 pub use tray::show_state;
 pub use typing::{backspace, type_text};
 
@@ -63,7 +62,7 @@ fn watch(first_run: bool) -> Any<()> {
     let mask = XIEventMask::RAW_KEY_PRESS | XIEventMask::RAW_KEY_RELEASE | XIEventMask::RAW_BUTTON_PRESS;
     conn.xinput_xi_select_events(root, &[EventMask { deviceid: Device::ALL_MASTER.into(), mask: vec![mask] }])?.check()?;
 
-    controller::start();
+    controller::start(first_run);
     hotkeys_changed();
     tray::start();
     std::thread::spawn(update::watch);
@@ -139,6 +138,11 @@ fn grab_masks(with: u8) -> Vec<ModMask> {
 }
 
 pub fn hotkey_pressed() {}
+
+/// X11 has no setting to switch animations off that all desktops share.
+pub fn still() -> bool {
+    false
+}
 
 pub fn label() -> Result<label::Label, String> {
     label::Label::new().map_err(|e| e.to_string())

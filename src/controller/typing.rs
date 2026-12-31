@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 use super::{Msg, send};
 use crate::cloud::{self, Target};
+use crate::recent::Recent;
 use crate::text;
 use crate::tr::{fill, tr};
 use crate::undo::Undo;
@@ -11,7 +12,7 @@ use crate::{langs, platform, settings};
 
 pub(super) static UNDO: Mutex<Undo> = Mutex::new(Undo::new());
 
-pub(super) static LAST_TEXT: Mutex<String> = Mutex::new(String::new());
+static RECENT: Mutex<Recent> = Mutex::new(Recent::new());
 
 /// Held while keystrokes are sent: typing and deleting at the same time would garble the text.
 pub(super) static SENDING: Mutex<()> = Mutex::new(());
@@ -28,10 +29,12 @@ pub(super) fn type_text(t: String, lang: &str) {
     if t.is_empty() {
         return; // it was only sounds of hesitation
     }
-    LAST_TEXT.lock().unwrap().clone_from(&t);
-    let t = spaced(t, lang);
-    let _sending = SENDING.lock().unwrap();
-    send_text(&t, None, platform::focus());
+    RECENT.lock().unwrap().add(&t);
+    {
+        let _sending = SENDING.lock().unwrap();
+        send_text(&spaced(t.clone(), lang), None, platform::focus());
+    }
+    send(Msg::Typed(t, lang.into()));
 }
 
 /// Types into the window `focus`, which is in front, and remembers the text for undoing. `SENDING` must be held.
@@ -57,23 +60,31 @@ pub(super) fn rewrite(said: &str, request: &str, original: String, lang: &str) {
     let (window, app) = (platform::focus(), platform::active_app());
     // Once, so that the label names the service that is called, even if the settings change meanwhile.
     let to = Target::of(&settings::get());
+    // Kept from now on: the service may take long, or never answer.
+    {
+        let mut recent = RECENT.lock().unwrap();
+        recent.add(&original);
+        recent.not_typed();
+    }
     send(Msg::Rewriting(to.service));
     let answer = cloud::ask(&to, said, request);
-    let (text, original, mut why) = match answer {
-        Ok(a) => (text::last(&a, app.as_deref(), &settings::get()), Some(original), None),
-        Err(e) => (original, None, Some(fill("Not rewritten: {error}", &[("error", &e)]))),
+    let (text, undone, mut why) = match answer {
+        Ok(a) => (text::last(&a, app.as_deref(), &settings::get()), Some(original.clone()), None),
+        Err(e) => (original.clone(), None, Some(fill("Not rewritten: {error}", &[("error", &e)]))),
     };
+    let mut typed = false;
     {
         let _sending = SENDING.lock().unwrap();
-        LAST_TEXT.lock().unwrap().clone_from(&text);
         if platform::focus() != window {
             why = Some(tr("Not typed, as you switched windows. It's kept as the last text").into());
         } else if !text.is_empty() {
-            let original = original.map(|o| spaced(o, lang));
-            send_text(&spaced(text, lang), original.as_deref(), window);
+            let undone = undone.map(|o| spaced(o, lang));
+            send_text(&spaced(text.clone(), lang), undone.as_deref(), window);
+            typed = true;
         }
+        RECENT.lock().unwrap().rewritten(&original, &text, typed);
     }
-    send(Msg::Rewritten(why));
+    send(Msg::Rewritten(typed.then(|| (text, lang.into())), why));
 }
 
 /// Takes back the last text, if nothing else has happened since. In place of a rewritten one comes what was said.
@@ -89,16 +100,22 @@ pub(super) fn undo() {
         return;
     }
     let Some(original) = original else { return };
-    LAST_TEXT.lock().unwrap().clone_from(&original.trim_end_matches(' ').to_string());
+    RECENT.lock().unwrap().replace(original.trim_end_matches(' '));
     if platform::focus() == focus {
         send_text(&original, None, focus);
     } else {
+        RECENT.lock().unwrap().not_typed();
         send(Msg::Notice(tr("Your words weren't typed, as you switched windows. They're kept as the last text").into()));
     }
 }
 
 pub fn last_text() -> String {
-    LAST_TEXT.lock().unwrap().clone()
+    recent().into_iter().next().unwrap_or_default()
+}
+
+/// The last texts, the newest first.
+pub fn recent() -> Vec<String> {
+    RECENT.lock().unwrap().all()
 }
 
 /// The user did something else, so the last text can't be taken back anymore. Must be quick.

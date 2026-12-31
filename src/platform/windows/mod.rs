@@ -29,8 +29,7 @@ use super::{APP, NEWS_TITLE, SETTINGS_TITLE, TOUR_TITLE};
 use crate::controller;
 use crate::tr::{self, tr};
 use tray::Choice;
-#[allow(unused_imports)]
-pub use tray::show_state;
+pub use tray::{show_state, still};
 pub use typing::{backspace, mask_alt as hotkey_pressed, type_text};
 use win::w;
 pub use record::record;
@@ -77,7 +76,7 @@ pub fn run(first_run: bool) -> Result<(), String> {
         }
         TASKBAR_CREATED.store(RegisterWindowMessageW(w("TaskbarCreated").as_ptr()), Relaxed); // not translated
 
-        controller::start();
+        controller::start(first_run);
         let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), inst, 0);
         if hook.is_null() {
             return Err(tr("Could not listen for the hotkeys.").into());
