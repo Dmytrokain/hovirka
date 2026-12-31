@@ -293,10 +293,10 @@ fn smooth(t: f32) -> f32 {
 }
 
 /// A cloud that rises from the edge of the screen: half an ellipse standing on that edge, solid in the middle and
-/// dissolving towards its rim, so that it looks round rather than like a blurred box. In a corner it stays solid from
-/// the side of the screen to where the words end, so that all of them are on it: `flat` is that far, and whether the
-/// side is the right one.
-fn gradient(w: usize, h: usize, back: Rgb, top: bool, flat: Option<(f32, bool)>) -> Vec<u8> {
+/// dissolving towards its rim, so that it looks round rather than like a blurred box. It can be wider than an ellipse:
+/// it stays as it is in the middle for `flat` to the sides, or, in a corner, for `flat` from the side of the screen,
+/// `right` or left.
+fn gradient(w: usize, h: usize, back: Rgb, top: bool, flat: f32, right: Option<bool>) -> Vec<u8> {
     let (middle, ry) = (w as f32 / 2.0, h as f32);
     let mut pixels = Vec::with_capacity(w * h * 4);
     let mut noise = 0x9E37_79B9u32;
@@ -304,13 +304,11 @@ fn gradient(w: usize, h: usize, back: Rgb, top: bool, flat: Option<(f32, bool)>)
         let from_edge = if top { y as f32 + 0.5 } else { h as f32 - y as f32 - 0.5 };
         let dy = from_edge / ry;
         for x in 0..w {
-            let dx = match flat {
-                None => (x as f32 + 0.5 - middle) / middle,
-                Some((flat, right)) => {
-                    let from_side = if right { w as f32 - x as f32 - 0.5 } else { x as f32 + 0.5 };
-                    (from_side - flat).max(0.0) / (w as f32 - flat).max(1.0)
-                }
+            let (from, all) = match right {
+                None => ((x as f32 + 0.5 - middle).abs(), middle),
+                Some(right) => (if right { w as f32 - x as f32 - 0.5 } else { x as f32 + 0.5 }, w as f32),
             };
+            let dx = (from - flat).max(0.0) / (all - flat).max(1.0);
             let r = (dx * dx + dy * dy).sqrt();
             let a = CLOUD * smooth(1.0 - (r - CORE) / (1.0 - CORE)).powf(1.4);
             // A little noise, or the gradient would show steps.
@@ -584,12 +582,14 @@ impl Label {
             let pixels = if self.look.solid || !place.glass {
                 flat_box(w, h, back, if place.glass { RADIUS * s } else { 0.0 })
             } else {
-                let flat = match column {
-                    0 => Some((e_left + wide, false)),
-                    2 => Some((e_right + wide, true)),
-                    _ => None,
+                // In a corner all the words are on the solid part. In the middle, the ends of a third line would be
+                // off the ellipse, so it widens as that line appears.
+                let (flat, right) = match column {
+                    0 => (e_left + wide, Some(false)),
+                    2 => (e_right + wide, Some(true)),
+                    _ => ((rows - 2.0).clamp(0.0, 1.0) * wide / 2.0, None),
                 };
-                gradient(w, h, back, top_edge, flat)
+                gradient(w, h, back, top_edge, flat, right)
             };
             self.back = ([w, h], pixels);
         }
