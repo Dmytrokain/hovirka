@@ -72,7 +72,6 @@ struct Card<Content: View>: View {
 struct MenuRow: View {
     let title: String
     let shortcut: String
-    var badge = false
     let action: () -> Void
     @Environment(\.themeColor) private var themeColor
     @State private var hover = false
@@ -81,11 +80,6 @@ struct MenuRow: View {
         Button(action: action) {
             HStack {
                 Text(title)
-                if badge {
-                    Text("New").font(.caption2.weight(.semibold)).foregroundStyle(.white)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(themeColor))
-                }
                 Spacer()
                 Text(shortcut).foregroundStyle(hover ? .white.opacity(0.85) : .secondary)
             }

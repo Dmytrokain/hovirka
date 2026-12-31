@@ -1,10 +1,9 @@
 //! The small panel by the tray icon.
 
-use eframe::egui::{self, Align, Color32, FontId, Frame, Layout, Margin, Pos2, RichText, ScrollArea, Sense, Stroke, Ui, pos2, vec2};
+use eframe::egui::{self, Align, FontId, Frame, Layout, Margin, Pos2, RichText, ScrollArea, Sense, Stroke, Ui, pos2, vec2};
 
 use super::*;
 use crate::platform::{self, Access};
-use crate::settings::NEWS;
 use crate::{langs, learn};
 
 /// The box in the panel for correcting the last text.
@@ -95,29 +94,14 @@ impl Window {
         line(ui);
         ui.add_space(2.0);
         ui.spacing_mut().item_spacing.y = 0.0;
-        let news = format!("What’s new in {NEWS}");
-        if menu_row(ui, &news, self.s.has_news(env!("CARGO_PKG_VERSION"))) {
-            self.leave_for(ui, "--news");
-        }
-        if menu_row(ui, "Take the tour", false) {
-            self.leave_for(ui, "--tour");
-        }
         for (title, tell) in [("Settings…", Some(platform::Tell::Settings)), ("Quit Hovirka", None)] {
-            if menu_row(ui, title, false) {
+            if menu_row(ui, title) {
                 match tell {
                     Some(t) => platform::tell_running(t),
                     None => platform::quit_running(),
                 }
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
-        }
-    }
-
-    /// Opens another window from the panel, which then has done its part.
-    pub(super) fn leave_for(&mut self, ui: &Ui, window: &str) {
-        match open(window) {
-            Ok(()) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
-            Err(e) => self.problem = Some(e),
         }
     }
 
@@ -166,19 +150,14 @@ impl Window {
     }
 }
 
-/// A row of the panel's menu, with a mark if there's something new behind it. True if clicked.
-fn menu_row(ui: &mut Ui, title: &str, new: bool) -> bool {
+/// A row of the panel's menu. True if clicked.
+fn menu_row(ui: &mut Ui, title: &str) -> bool {
     let c = colors(ui);
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
     if resp.hovered() || resp.has_focus() {
         ui.painter().rect_filled(r, 5.0, c.hover);
     }
-    let text = ui.painter().text(pos2(r.left() + 10.0, r.center().y), egui::Align2::LEFT_CENTER, title, FontId::proportional(14.0), c.text);
-    if new {
-        let mark = egui::Rect::from_min_size(pos2(text.right() + 8.0, r.center().y - 9.0), vec2(36.0, 18.0));
-        ui.painter().rect_filled(mark, 9.0, accent(ui));
-        ui.painter().text(mark.center(), egui::Align2::CENTER_CENTER, "New", FontId::new(11.0, bold()), Color32::WHITE);
-    }
+    ui.painter().text(pos2(r.left() + 10.0, r.center().y), egui::Align2::LEFT_CENTER, title, FontId::proportional(14.0), c.text);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
     resp.clicked()
 }

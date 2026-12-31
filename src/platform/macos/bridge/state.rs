@@ -7,7 +7,7 @@ use super::hotkeys::{self, keep_chosen};
 use super::languages::{Status, status};
 use super::name::{HEARING, keep_heard};
 use super::service::{KEY, TEST};
-use super::{ADDED, FRESH, give, js, look_tab, styles};
+use super::{ADDED, give, js, look_tab, styles};
 use crate::cloud::{Service, Target};
 use crate::keys::Hotkey;
 use crate::langs::{self, Model};
@@ -119,7 +119,7 @@ fn state_of_new(s: &Settings) -> String {
         .collect();
     let (styles, keys, look) = (styles::state(s, &to), hotkeys::state(), look_tab::state(&s.look));
     format!(
-        "{styles},{keys},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{},\"fresh\":{},\"added\":{}",
+        "{styles},{keys},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{},\"added\":{}",
         s.service as usize,
         js(&s.server),
         js(&s.model),
@@ -131,7 +131,6 @@ fn state_of_new(s: &Settings) -> String {
         names.join(","),
         js(h.now.as_ref().map_or("", |n| n.0.as_str())),
         js(NEWS),
-        FRESH.load(Relaxed),
         ADDED.load(Relaxed)
     )
 }

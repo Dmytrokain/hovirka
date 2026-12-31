@@ -85,14 +85,6 @@ pub fn close_settings() {
     }
 }
 
-/// Opens the tour or the news.
-#[cfg(not(target_os = "macos"))]
-pub fn open_help(arg: &str) {
-    if let Err(e) = settings_window::open(arg) {
-        platform::message(&e);
-    }
-}
-
 /// Shows what's new, once after an update. A new user has no news. Call it before any window is opened: they keep the
 /// settings as they found them.
 #[cfg(not(target_os = "macos"))]

@@ -14,11 +14,8 @@ use super::win::w;
 use crate::platform::APP;
 use super::WM_TRAY;
 use crate::controller;
-use crate::settings::NEWS;
 
 pub enum Choice {
-    News,
-    Tour,
     Settings,
     Update,
     Copy,
@@ -89,8 +86,6 @@ pub fn menu(hwnd: HWND, can_copy: bool, can_update: bool) -> Option<Choice> {
             AppendMenuW(m, MF_STRING | MF_GRAYED, 0, w(&line).as_ptr());
         }
         AppendMenuW(m, MF_SEPARATOR, 0, null());
-        AppendMenuW(m, MF_STRING, 5, w(&format!("What’s new in {NEWS}")).as_ptr());
-        AppendMenuW(m, MF_STRING, 6, w("Take the tour").as_ptr());
         AppendMenuW(m, MF_STRING, 1, w("Settings…").as_ptr());
         AppendMenuW(m, if can_copy { MF_STRING } else { MF_GRAYED }, 2, w("Copy last text").as_ptr());
         if can_update {
@@ -107,8 +102,6 @@ pub fn menu(hwnd: HWND, can_copy: bool, can_update: bool) -> Option<Choice> {
             2 => Some(Choice::Copy),
             3 => Some(Choice::Quit),
             4 => Some(Choice::Update),
-            5 => Some(Choice::News),
-            6 => Some(Choice::Tour),
             _ => None,
         }
     }

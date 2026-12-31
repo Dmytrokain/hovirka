@@ -29,7 +29,6 @@ void tad_test(const char *key);
 void tad_set_name(const char *name);
 void tad_say_name(const char *lang);
 bool tad_add_snippet(const char *phrase, const char *text);
-void tad_news_seen(void);
 bool tad_set_autostart(bool on);
 void tad_set_paused(bool on);
 void tad_retry(int32_t index);

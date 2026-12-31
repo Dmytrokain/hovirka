@@ -56,9 +56,7 @@ pub fn run(first_run: bool) -> Result<(), String> {
         });
     }
     unsafe { bridge::tad_ui_start() };
-    let news = news(first_run);
-    if news {
-        bridge::updated();
+    if news(first_run) {
         unsafe { bridge::tad_ui_open_news() };
     }
     // The setup asks for what's missing, and gets the languages ready.
