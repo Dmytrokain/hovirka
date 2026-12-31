@@ -144,7 +144,7 @@ struct TourView: View {
                 if let b = s?.binds.first {
                     HStack(spacing: 10) {
                         KeyCap(bind: b)
-                        Text(verbatim: tr(b.langName))
+                        Text(verbatim: b.langName)
                         Spacer()
                         LanguageStatus(bind: b)
                     }
@@ -244,7 +244,7 @@ struct TourView: View {
     @ViewBuilder func slangPicker(_ s: AppState?) -> some View {
         let codes = slangLanguages(s)
         if codes.count > 1 {
-            let names = codes.map { code in tr(s?.slang.first { $0.lang == code }?.langName ?? code) }
+            let names = codes.map { code in s?.slang.first { $0.lang == code }?.langName ?? code }
             Segments(label: tr("Language of the slang"), options: names, chosen: codes.firstIndex(of: slangLanguage(s)) ?? 0) { i in
                 language = codes[i]
                 player.go(3, english: codes[i] == "en")
@@ -261,7 +261,8 @@ struct TourView: View {
                 ? tr("The text of that dictation stays on this Mac, and your voice too.")
                 : tr("Only the text of that dictation goes to your server, never your voice.")
         } else {
-            note = tr("Needs your own API key. Only the text of that dictation goes to {who}, never your voice.", ["who": service == 1 ? "OpenAI" : "Anthropic"])
+            let who = service == 1 ? "OpenAI" : "Anthropic" // not translated
+            note = tr("Needs your own API key. Only the text of that dictation goes to {who}, never your voice.", ["who": who])
         }
         return Card {
             VStack(alignment: .leading, spacing: 10) {
@@ -271,9 +272,10 @@ struct TourView: View {
                     Button(tr("Set it up…")) { Windows.openSettings(tab: .ai) }
                 }
                 HStack {
+                    let example = "Hovirka" // not translated
                     Text(verbatim: tr("Call it"))
                     Spacer()
-                    SavedField(title: tr("Call it"), prompt: "Hovirka", value: s?.name ?? "", draft: $callIt, save: { text in
+                    SavedField(title: tr("Call it"), prompt: example, value: s?.name ?? "", draft: $callIt, save: { text in
                         core.then { text.withCString { tad_set_name($0) } }
                     })
                     .frame(width: 160)

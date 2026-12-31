@@ -96,13 +96,13 @@ struct LookTab: View {
         } label: {
             VStack(spacing: 5) {
                 VStack(spacing: 5) {
-                    Text("Aa").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color(hex: t.text))
+                    Text(verbatim: "Aa").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color(hex: t.text)) // not translated
                     RoundedRectangle(cornerRadius: 2).fill(Color(hex: t.accent)).frame(width: 32, height: 3)
                 }
                 .frame(width: 86, height: 52)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color(hex: t.back)))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.15)))
-                Text(t.name).font(.caption.weight(on ? .semibold : .regular))
+                Text(verbatim: tr(t.name)).font(.caption.weight(on ? .semibold : .regular))
             }
             .padding(4)
             .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(on ? themeColor : Color.clear, lineWidth: 2))
@@ -116,18 +116,18 @@ struct LookTab: View {
         Card {
             // In two parts, as a view builder takes at most ten views.
             sizes(look, looks)
-            LookRow(title: "Place") {
-                Text(verbatim: looks.places.indices.contains(look.place) ? looks.places[look.place] : "").font(.callout).foregroundStyle(.secondary)
+            LookRow(title: tr("Place")) {
+                Text(verbatim: looks.places.indices.contains(look.place) ? tr(looks.places[look.place]) : "").font(.callout).foregroundStyle(.secondary)
                 places(look, looks)
             }
             Divider().padding(.leading, 14)
-            SwitchRow(title: "Wave that moves with your voice", isOn: Binding(
+            SwitchRow(title: tr("Wave that moves with your voice"), isOn: Binding(
                 get: { look.wave },
                 set: { on in core.setLook("wave", on ? "1" : "0") }
             ))
             .padding(.horizontal, 2)
             Divider().padding(.leading, 14)
-            SwitchRow(title: "Language and key beside it", isOn: Binding(
+            SwitchRow(title: tr("Language and key beside it"), isOn: Binding(
                 get: { look.tags },
                 set: { on in core.setLook("tags", on ? "1" : "0") }
             ))
@@ -136,23 +136,23 @@ struct LookTab: View {
     }
 
     @ViewBuilder func sizes(_ look: LookState, _ looks: Looks) -> some View {
-        LookRow(title: "Colour") { colours(look, looks) }
+        LookRow(title: tr("Colour")) { colours(look, looks) }
         if look.color != look.accent {
-            Text("Made a little easier to read on this background.").font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: tr("Made a little easier to read on this background.")).font(.caption).foregroundStyle(.secondary)
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
         }
         Divider().padding(.leading, 14)
-        LookRow(title: "Size") {
-            Segments(label: "Size", options: ["S", "M", "L", "XL"], chosen: look.size) { i in core.setLook("size", "\(i)") }
+        LookRow(title: tr("Size")) {
+            Segments(label: tr("Size"), options: ["S", "M", "L", "XL"], chosen: look.size) { i in core.setLook("size", "\(i)") } // not translated
         }
         Divider().padding(.leading, 14)
-        LookRow(title: "Lines") {
-            Segments(label: "Lines", options: ["1", "2", "3"], chosen: look.lines - 1) { i in core.setLook("lines", "\(i + 1)") }
+        LookRow(title: tr("Lines")) {
+            Segments(label: tr("Lines"), options: ["1", "2", "3"], chosen: look.lines - 1) { i in core.setLook("lines", "\(i + 1)") }
         }
         Divider().padding(.leading, 14)
-        LookRow(title: "Background") {
-            Segments(label: "Background", options: ["Soft", "Solid"], chosen: look.solid ? 1 : 0) { i in core.setLook("solid", "\(i)") }
+        LookRow(title: tr("Background")) {
+            Segments(label: tr("Background"), options: [tr("Soft"), tr("Solid")], chosen: look.solid ? 1 : 0) { i in core.setLook("solid", "\(i)") }
         }
         Divider().padding(.leading, 14)
     }
@@ -170,11 +170,11 @@ struct LookTab: View {
                         .overlay(Circle().strokeBorder(on ? themeColor : Color.clear, lineWidth: 2))
                 }
                 .buttonStyle(.plain)
-                .help(c.name)
-                .accessibilityLabel(c.name)
+                .help(tr(c.name))
+                .accessibilityLabel(tr(c.name))
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
-            ColorPicker("Own colour", selection: Binding(
+            ColorPicker(tr("Own colour"), selection: Binding(
                 get: { Color(hex: look.color) },
                 set: { c in
                     let hex = c.hex
@@ -207,8 +207,8 @@ struct LookTab: View {
                 .frame(width: 22, height: 14)
         }
         .buttonStyle(.plain)
-        .help(name)
-        .accessibilityLabel(name)
+        .help(tr(name))
+        .accessibilityLabel(tr(name))
         .accessibilityAddTraits(i == look.place ? .isSelected : [])
     }
 }

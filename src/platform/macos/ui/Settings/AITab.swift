@@ -8,13 +8,13 @@ struct ServicePicker: View {
     @EnvironmentObject var core: Core
 
     var body: some View {
-        Picker("Service", selection: Binding(
+        Picker(tr("Service"), selection: Binding(
             get: { core.state?.service ?? 0 },
             set: { i in core.then { tad_set_service(Int32(i)) } }
         )) {
-            Text("Claude").tag(0)
-            Text("GPT").tag(1)
-            Text("Other server").tag(2)
+            Text(verbatim: "Claude").tag(0) // not translated
+            Text(verbatim: "GPT").tag(1) // not translated
+            Text(verbatim: tr("Other server")).tag(2)
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -36,21 +36,23 @@ struct RewritingSection: View {
         let s = core.state
         let service = s?.service ?? 0
         Section {
-            Explained(note: "End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this Mac.") {
-                Toggle("Rewrite with AI", isOn: Binding(
+            Explained(note: tr("End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this Mac.")) {
+                Toggle(tr("Rewrite with AI"), isOn: Binding(
                     get: { s?.cloud ?? false },
                     set: { on in core.then { tad_set_cloud(on) } }
                 ))
             }
             HStack(spacing: 8) {
                 AppMark(size: 24)
-                Text(verbatim: "Hovirka + \(["Claude", "GPT", "your server"][min(max(service, 0), 2)])").fontWeight(.semibold)
+                let names = ["Claude", "GPT"] // not translated
+                let who = service == 2 ? tr("your server") : names[service == 1 ? 1 : 0]
+                Text(verbatim: "Hovirka + " + who).fontWeight(.semibold) // not translated
                 Spacer()
                 ServicePicker()
             }
             if service == 2 {
-                field("Address", prompt: "http://localhost:11434/v1", value: s?.server ?? "", draft: $address, save: setAddress)
-                field("Model", prompt: "llama3.2", value: s?.model ?? "", draft: $model, save: setModel)
+                field(tr("Address"), prompt: "http://localhost:11434/v1", value: s?.server ?? "", draft: $address, save: setAddress)
+                field(tr("Model"), prompt: "llama3.2", value: s?.model ?? "", draft: $model, save: setModel)
                 if let e = s?.urlError, !e.isEmpty {
                     Text(verbatim: sentence(e)).font(.caption).foregroundStyle(.red)
                 }
@@ -59,7 +61,7 @@ struct RewritingSection: View {
             if service == 2 { testRow(s) }
             nameRows(s)
         } header: {
-            Text("Rewriting")
+            Text(verbatim: tr("Rewriting"))
         } footer: {
             Text(verbatim: footer(s, service)).font(.caption).foregroundStyle(.secondary)
         }
@@ -85,30 +87,30 @@ struct RewritingSection: View {
     @ViewBuilder func keyRow(_ s: AppState?, _ service: Int) -> some View {
         let empty = key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         HStack {
-            Text("API key")
+            Text(verbatim: tr("API key"))
             Spacer()
             if s?.keySaved == true && !changing {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.ready)
-                Text("Saved").foregroundStyle(.secondary)
-                Button("Change…") { changing = true }
+                Text(verbatim: tr("Saved")).foregroundStyle(.secondary)
+                Button(tr("Change…")) { changing = true }
             } else {
-                SecureField("API key", text: $key, prompt: Text(verbatim: service == 2 ? "Only if the server asks for one" : "sk-..."))
+                SecureField(tr("API key"), text: $key, prompt: Text(verbatim: service == 2 ? tr("Only if the server asks for one") : "sk-..."))
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 240)
                     .onSubmit { saveKey(service) }
                 // A server of one's own mostly needs none.
                 if service != 2 || !empty {
-                    Button("Save") { saveKey(service) }
+                    Button(tr("Save")) { saveKey(service) }
                         .buttonStyle(.borderedProminent)
                         .disabled(empty)
                 }
                 if changing {
-                    Button("Remove") {
+                    Button(tr("Remove")) {
                         changing = false
                         core.then { tad_remove_key(Int32(service)) }
                     }
-                    Button("Cancel") { (key, changing) = ("", false) }
+                    Button(tr("Cancel")) { (key, changing) = ("", false) }
                 }
             }
         }
@@ -122,15 +124,15 @@ struct RewritingSection: View {
         HStack {
             if s?.testing == true {
                 ProgressView().controlSize(.small)
-                Text("Testing…").foregroundStyle(.secondary)
+                Text(verbatim: tr("Testing…")).foregroundStyle(.secondary)
             } else if s?.testOk == true {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.ready)
-                Text("It answers").foregroundStyle(.secondary)
+                Text(verbatim: tr("It answers")).foregroundStyle(.secondary)
             } else if let e = s?.testError, !e.isEmpty {
                 Text(verbatim: sentence(e)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            Button("Test") {
+            Button(tr("Test")) {
                 // What is still being typed counts too.
                 address.commit(setAddress)
                 model.commit(setModel)
@@ -143,15 +145,16 @@ struct RewritingSection: View {
     }
 
     @ViewBuilder func nameRows(_ s: AppState?) -> some View {
-        Explained(note: "What you call it when you ask. “Hovirka” always works too.") {
+        Explained(note: tr("What you call it when you ask. “Hovirka” always works too.")) {
             HStack {
-                Text("Its name")
+                Text(verbatim: tr("Its name"))
                 Spacer()
-                SavedField(title: "Its name", prompt: "Hovirka", value: s?.name ?? "", draft: $name, save: setName).frame(width: 150)
+                let example = "Hovirka" // not translated
+                SavedField(title: tr("Its name"), prompt: example, value: s?.name ?? "", draft: $name, save: setName).frame(width: 150)
             }
         }
         if s?.nameShort == true {
-            Text("At least three letters, or it would be heard by chance.").font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: tr("At least three letters, or it would be heard by chance.")).font(.caption).foregroundStyle(.secondary)
         }
         ForEach(s?.names ?? []) { n in
             HStack {
@@ -159,23 +162,23 @@ struct RewritingSection: View {
                 Spacer()
                 if s?.saying == n.lang {
                     ProgressView().controlSize(.small)
-                    Text("Listening…").foregroundStyle(.secondary)
+                    Text(verbatim: tr("Listening…")).foregroundStyle(.secondary)
                 } else {
                     if !n.problem.isEmpty {
                         Text(verbatim: n.problem).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                     }
                     Group {
                         if n.heard.isEmpty {
-                            Button("Say it") { say(n.lang) }
+                            Button(tr("Say it")) { say(n.lang) }
                         } else {
                             Button { say(n.lang) } label: {
                                 HStack(spacing: 6) {
                                     Circle().fill(Color.ready).frame(width: 8, height: 8)
-                                    Text(verbatim: "Heard “\(n.heard)”").foregroundStyle(.secondary)
+                                    Text(verbatim: tr("Heard “{name}”", ["name": n.heard])).foregroundStyle(.secondary)
                                 }
                             }
                             .buttonStyle(.plain)
-                            .help("Say it again")
+                            .help(tr("Say it again"))
                         }
                     }
                     .disabled(s?.saying.isEmpty == false)
@@ -183,18 +186,22 @@ struct RewritingSection: View {
             }
         }
         if s?.names.isEmpty == false {
-            Text("Say the name once in each of your languages, and Hovirka learns how it’s heard.").font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: tr("Say the name once in each of your languages, and Hovirka learns how it’s heard.")).font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// What is said of a server of one's own, with where the text goes from this address.
+    func ollama(_ place: String) -> String {
+        tr("For any server that understands OpenAI’s format, such as Ollama. {where}", ["where": place]).trimmingCharacters(in: .whitespaces)
     }
 
     /// Where the text goes, honestly.
     func footer(_ s: AppState?, _ service: Int) -> String {
-        if service == 0 { return "The text of that dictation goes to Anthropic, with your API key and at your cost. Get a key at platform.claude.com." }
-        if service == 1 { return "The text of that dictation goes to OpenAI, with your API key and at your cost. Get a key at platform.openai.com." }
-        let what = "For any server that understands OpenAI’s format, such as Ollama."
-        guard let s, !s.server.isEmpty else { return what }
-        if s.staysHere { return what + " This address is on your Mac, so the text stays there." }
-        return s.urlError.isEmpty ? what + " The text of that dictation goes to the server at this address." : what
+        if service == 0 { return tr("The text of that dictation goes to Anthropic, with your API key and at your cost. Get a key at platform.claude.com.") }
+        if service == 1 { return tr("The text of that dictation goes to OpenAI, with your API key and at your cost. Get a key at platform.openai.com.") }
+        guard let s, !s.server.isEmpty else { return ollama("") }
+        if s.staysHere { return ollama(tr("This address is on your Mac, so the text stays there.")) }
+        return ollama(s.urlError.isEmpty ? tr("The text of that dictation goes to the server at this address.") : "")
     }
 
     func saveKey(_ service: Int) {

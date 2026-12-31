@@ -13,24 +13,24 @@ struct PopoverView: View {
             HStack(spacing: 10) {
                 AppMark(size: 32)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Hovirka").font(.headline)
+                    Text(verbatim: "Hovirka").font(.headline) // not translated
                     Text(status(s)).font(.caption).foregroundStyle(s?.ready == true && s?.paused == false ? Color.ready : Color.secondary)
                 }
                 Spacer()
-                Toggle("Dictation", isOn: Binding(
+                Toggle(tr("Dictation"), isOn: Binding(
                     get: { !(s?.paused ?? false) },
                     set: { on in core.then { tad_set_paused(!on) } }
                 ))
                 .toggleStyle(.switch)
                 .labelsHidden()
-                .help("Turn the dictation keys on or off")
+                .help(tr("Turn the dictation keys on or off"))
             }
 
             if let s, !s.permitted || !s.languagesReady || s.binds.isEmpty {
                 Button {
                     Windows.openSetup()
                 } label: {
-                    Label(s.permitted ? "Finish setting up…" : "Allow access to start dictating…", systemImage: "exclamationmark.triangle.fill")
+                    Label(s.permitted ? tr("Finish setting up…") : tr("Allow access to start dictating…"), systemImage: "exclamationmark.triangle.fill")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.borderedProminent)
@@ -42,10 +42,10 @@ struct PopoverView: View {
                     ForEach(binds) { b in
                         HStack(spacing: 10) {
                             KeyCap(bind: b)
-                            Text(b.langName)
+                            Text(verbatim: b.langName)
                             Spacer()
                             if b.status == "ready" {
-                                Text("Ready").font(.callout).foregroundStyle(.secondary)
+                                Text(verbatim: tr("Ready")).font(.callout).foregroundStyle(.secondary)
                             } else {
                                 LanguageStatus(bind: b)
                             }
@@ -61,9 +61,9 @@ struct PopoverView: View {
                 Card {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("LAST TEXT").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                            Text(verbatim: tr("LAST TEXT")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                             Spacer()
-                            Button("Copy") {
+                            Button(tr("Copy")) {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(text, forType: .string)
                             }
@@ -82,11 +82,11 @@ struct PopoverView: View {
 
             VStack(spacing: 0) {
                 Divider().padding(.horizontal, -14).padding(.bottom, 6)
-                MenuRow(title: "Settings…", shortcut: "⌘,") { Windows.openSettings() }
+                MenuRow(title: tr("Settings…"), shortcut: "⌘,") { Windows.openSettings() }
                 if Updates.available {
-                    MenuRow(title: "Check for Updates…", shortcut: "") { Updates.check() }
+                    MenuRow(title: tr("Check for Updates…"), shortcut: "") { Updates.check() }
                 }
-                MenuRow(title: "Quit Hovirka", shortcut: "⌘Q") { tad_quit() }
+                MenuRow(title: tr("Quit Hovirka"), shortcut: "⌘Q") { tad_quit() }
             }
         }
         .padding(14)
@@ -130,10 +130,10 @@ struct PopoverView: View {
 
     func status(_ s: AppState?) -> String {
         guard let s else { return "" }
-        if !s.permitted { return "Needs your permission" }
-        if s.binds.isEmpty { return "Choose a language" }
-        if !s.languagesReady { return "Getting languages ready…" }
-        if !s.listening { return "Starting…" }
-        return s.paused ? "Paused" : "Ready · hold a key to dictate"
+        if !s.permitted { return tr("Needs your permission") }
+        if s.binds.isEmpty { return tr("Choose a language") }
+        if !s.languagesReady { return tr("Getting languages ready…") }
+        if !s.listening { return tr("Starting…") }
+        return s.paused ? tr("Paused") : tr("Ready · hold a key to dictate")
     }
 }

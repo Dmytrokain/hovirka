@@ -26,6 +26,7 @@ struct Bind: Decodable, Equatable, Identifiable {
     var id: String { lang }
 
     /// The key as it's printed on a Mac keyboard. A combination, and most keys, are their names.
+    // not translated: the keys' names, as `bridge` gives them
     var glyph: String {
         switch keyName {
         case "Right Option", "Left Option": return "⌥"

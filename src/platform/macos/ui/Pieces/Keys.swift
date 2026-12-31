@@ -9,13 +9,13 @@ struct KeyCap: View {
     var body: some View {
         HStack(spacing: 3) {
             Text(bind.glyph).font(.system(size: 12, weight: .semibold))
-            if !bind.side.isEmpty { Text(bind.side).font(.system(size: 11, weight: .medium)) }
+            if !bind.side.isEmpty { Text(verbatim: tr(bind.side)).font(.system(size: 11, weight: .medium)) }
         }
         .padding(.horizontal, 7)
         .frame(minWidth: 30, minHeight: 22)
         .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.07)))
         .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
-        .accessibilityLabel("Hold \(bind.keyName)")
+        .accessibilityLabel(tr("Hold {key}", ["key": bind.keyName]))
     }
 }
 
@@ -33,14 +33,14 @@ struct KeyButton: View {
         Button {
             core.then { tad_record(slot) }
         } label: {
-            Text(verbatim: on ? (held.isEmpty ? "Press a key…" : held) : name)
+            Text(verbatim: on ? (held.isEmpty ? tr("Press a key…") : held) : name)
                 .fontWeight(.semibold)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(width: 150)
         }
         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(on ? themeColor : Color.clear, lineWidth: 2))
-        .accessibilityLabel("\(label): \(name). Click to change")
+        .accessibilityLabel(tr("{label}: {name}. Click to change", ["label": label, "name": name]))
     }
 }
 
@@ -56,7 +56,7 @@ struct KeyNote: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if n.swap {
-                    Button("Swap them") { core.then { tad_swap_keys() } }
+                    Button(tr("Swap them")) { core.then { tad_swap_keys() } }
                 }
             }
         }
@@ -64,4 +64,4 @@ struct KeyNote: View {
 }
 
 /// How hotkeys are chosen.
-let keyHint = "Click a key, then press the one you want, or several together, such as Control + Option + Space. Esc cancels."
+var keyHint: String { tr("Click a key, then press the one you want, or several together, such as Control + Option + Space. Esc cancels.") }

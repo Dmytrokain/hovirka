@@ -63,13 +63,13 @@ enum Windows {
             Tabs.shared.slang = slang
         }
         tad_read_key()
-        open(&settings, title: "Hovirka Settings", plain: false) {
+        open(&settings, title: tr("Hovirka Settings"), plain: false) {
             AnyView(SettingsView().environmentObject(Core.shared))
         }
     }
 
     static func openSetup() {
-        open(&setup, title: "Set Up Hovirka", plain: true) {
+        open(&setup, title: tr("Set Up Hovirka"), plain: true) {
             AnyView(SetupView(done: { Windows.setup?.close() }).environmentObject(Core.shared))
         }
     }
@@ -83,7 +83,7 @@ enum Windows {
         }
         // So that the list knows whether rewriting needs a key.
         tad_read_key()
-        open(&tour, title: "Hovirka", plain: false) {
+        open(&tour, title: "Hovirka", plain: false) { // not translated
             AnyView(TourView(close: { Windows.tour?.close() }).environmentObject(Core.shared))
         }
         StagePlayer.tour.host = tour
@@ -92,7 +92,7 @@ enum Windows {
 
     static func openNews(activate: Bool = true) {
         if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(7, fresh: true) }
-        open(&news, title: "Hovirka", plain: false, activate: activate) {
+        open(&news, title: "Hovirka", plain: false, activate: activate) { // not translated
             AnyView(NewsView(close: { Windows.news?.close() }).environmentObject(Core.shared))
         }
         StagePlayer.news.host = news

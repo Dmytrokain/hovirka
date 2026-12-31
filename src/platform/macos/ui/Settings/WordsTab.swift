@@ -35,9 +35,9 @@ struct WordsTab: View {
                     .frame(height: 84)
                     .onChange(of: words) { text in core.then { text.withCString { tad_set_words($0) } } }
             } header: {
-                Text("Your Words")
+                Text(verbatim: tr("Your Words"))
             } footer: {
-                Text("Names and terms to listen for, one per line. Or how it sounds = how to write it, like: гітхаб = GitHub").font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: tr("Names and terms to listen for, one per line. Or how it sounds = how to write it, like: гітхаб = GitHub")).font(.caption).foregroundStyle(.secondary)
             }
 
             SlangSection(opened: $tabs.slang, language: $language)

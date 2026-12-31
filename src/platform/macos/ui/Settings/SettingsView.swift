@@ -8,12 +8,12 @@ enum SettingsTab: CaseIterable {
 
     var title: String {
         switch self {
-        case .languages: return "Languages"
-        case .dictation: return "Dictation"
-        case .words: return "Words"
-        case .ai: return "AI"
-        case .look: return "Look"
-        case .help: return "Help"
+        case .languages: return tr("Languages")
+        case .dictation: return tr("Dictation")
+        case .words: return tr("Words")
+        case .ai: return tr("AI")
+        case .look: return tr("Look")
+        case .help: return tr("Help")
         }
     }
 
@@ -51,7 +51,7 @@ struct TabBar: View {
                     tabs.tab = t
                     tabs.slang = nil
                 } label: {
-                    Text(t.title).fontWeight(on ? .semibold : .regular).foregroundStyle(on ? Color.primary : Color.secondary)
+                    Text(verbatim: t.title).fontWeight(on ? .semibold : .regular).foregroundStyle(on ? Color.primary : Color.secondary)
                         .padding(.bottom, 7)
                         .overlay(alignment: .bottom) { Rectangle().fill(on ? themeColor : Color.clear).frame(height: 2) }
                         .padding(.horizontal, 8)
@@ -72,7 +72,7 @@ struct PermissionsSection: View {
     @EnvironmentObject var core: Core
 
     var body: some View {
-        Section("Permissions") {
+        Section(tr("Permissions")) {
             ForEach(core.state?.permissions ?? []) { p in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {

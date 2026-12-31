@@ -13,19 +13,19 @@ struct LanguagesTab: View {
             if s?.permitted == false { PermissionsSection() }
             Section {
                 ForEach(s?.binds ?? []) { b in LanguageRow(bind: b) }
-                Button("Add Language…") { adding = true }
+                Button(tr("Add Language…")) { adding = true }
                     .disabled(s?.canAdd == false)
             } header: {
-                Text("Languages and their keys")
+                Text(verbatim: tr("Languages and their keys"))
             } footer: {
                 Text(verbatim: keyHint).font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 undoRow(s?.undoName ?? "")
             } header: {
-                Text("Undo key")
+                Text(verbatim: tr("Undo key"))
             } footer: {
-                Text("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.").font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.")).font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -36,15 +36,15 @@ struct LanguagesTab: View {
     func undoRow(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Text("Takes back what was just dictated")
+                Text(verbatim: tr("Takes back what was just dictated"))
                 Spacer()
                 if !name.isEmpty {
-                    Button("None") { core.then { tad_reset_key(-1) } }.buttonStyle(.link)
+                    Button(tr("None")) { core.then { tad_reset_key(-1) } }.buttonStyle(.link)
                 }
-                KeyButton(slot: -1, name: name.isEmpty ? "None" : name, label: "Undo key")
+                KeyButton(slot: -1, name: name.isEmpty ? tr("None") : name, label: tr("Undo key"))
             }
             KeyNote(slot: -1)
         }
-        .help("Press it to delete what was just dictated, if you haven’t typed or clicked since. Option, Command or Control acts when let go by itself.")
+        .help(tr("Press it to delete what was just dictated, if you haven’t typed or clicked since. Option, Command or Control acts when let go by itself."))
     }
 }
