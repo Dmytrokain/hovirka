@@ -2002,6 +2002,11 @@ struct LookTab: View {
 
     @ViewBuilder func sizes(_ look: LookState, _ looks: Looks) -> some View {
         LookRow(title: "Colour") { colours(look, looks) }
+        if look.color != look.accent {
+            Text("Made a little easier to read on this background.").font(.caption).foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+        }
         Divider().padding(.leading, 14)
         LookRow(title: "Size") {
             Segments(label: "Size", options: ["S", "M", "L", "XL"], chosen: look.size) { i in core.setLook("size", "\(i)") }
