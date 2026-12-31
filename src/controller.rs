@@ -40,8 +40,8 @@ enum Msg {
     Outcome(Outcome),
     /// Something to tell when nobody is dictating.
     Notice(String),
-    /// Claude has been asked, and the text waits for the answer.
-    Rewriting,
+    /// The service has been asked, and the text waits for the answer.
+    Rewriting(cloud::Service),
     /// That is over, with what went wrong.
     Rewritten(Option<String>),
 }
@@ -130,17 +130,25 @@ fn send_text(t: &str, original: Option<&str>, focus: Option<u64>) {
     }
 }
 
-/// Has Claude rewrite what was said, and types that, or what was said if it can't. Takes seconds, and no lock is held
+/// Calls the service with its key from the system. Only the user's own server may need none.
+pub fn ask_cloud(to: &Target, said: &str, request: &str) -> Result<String, String> {
+    let key = platform::secret(to.service.key());
+    // `cloud` would refuse too, but without saying which key it means.
+    if key.as_deref().is_none_or(str::is_empty) && to.service != cloud::Service::Server {
+        return Err(format!("there is no {}, add one in the settings", to.service.key()));
+    }
+    cloud::rewrite(to, key.as_deref(), said, request)
+}
+
+/// Has the chosen service rewrite what was said, and types that, or what was said if it can't. Takes seconds, and no lock is held
 /// meanwhile: keys and undoing go on.
 fn rewrite(said: &str, request: &str, original: String, lang: &str) {
     // Where the user was when they asked.
     let (window, app) = (platform::focus(), platform::active_app());
-    send(Msg::Rewriting);
+    // Once, so that the label names the service that is called, even if the settings change meanwhile.
     let to = Target::of(&settings::get());
-    let answer = match platform::secret(to.service.key()) {
-        Some(key) => cloud::rewrite(&to, Some(&key), said, request),
-        None => Err("there is no API key, add one in the settings".into()),
-    };
+    send(Msg::Rewriting(to.service));
+    let answer = ask_cloud(&to, said, request);
     let (text, original, mut why) = match answer {
         Ok(a) => (text::last(&a, app.as_deref(), &settings::get()), Some(original), None),
         Err(e) => (original, None, Some(format!("Not rewritten: {e}"))),
@@ -362,8 +370,8 @@ struct Label {
     visible: bool,
     show_after: Duration,
     hide_at: Option<Instant>,
-    /// A text is being rewritten.
-    rewriting: bool,
+    /// Who is rewriting a text now.
+    rewriting: Option<cloud::Service>,
     /// Why it failed, to be told once nobody is dictating.
     failed: Option<String>,
 }
@@ -390,9 +398,9 @@ impl Label {
             label::tags("", "");
             self.show(Mood::Problem, &why);
             self.hide_at = Some(Instant::now() + NOTICE_FOR);
-        } else if self.rewriting {
+        } else if let Some(service) = self.rewriting {
             label::tags("", "");
-            self.show(Mood::Working, "Rewriting…");
+            self.show(Mood::Working, service.working());
         } else {
             self.hide();
         }
@@ -443,7 +451,7 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                 platform::hotkey_pressed();
                 label.listening = None;
                 // While a text is being rewritten, this one waits its turn.
-                if !label.visible || label.live.is_empty() && label.rewriting {
+                if !label.visible || label.live.is_empty() && label.rewriting.is_some() {
                     label.rest();
                 } else if label.live.is_empty() {
                     label.show(Mood::Working, "Transcribing…");
@@ -464,14 +472,14 @@ fn run(rx: Receiver<Msg>, audio: Sender<Cmd>) {
                     label.hide_at = Some(Instant::now() + NOTICE_FOR);
                 }
             }
-            Ok(Msg::Rewriting) => {
-                label.rewriting = true;
+            Ok(Msg::Rewriting(service)) => {
+                label.rewriting = Some(service);
                 if label.listening.is_none() {
                     label.rest();
                 }
             }
             Ok(Msg::Rewritten(why)) => {
-                label.rewriting = false;
+                label.rewriting = None;
                 label.failed = why;
                 if label.listening.is_none() {
                     label.rest();
