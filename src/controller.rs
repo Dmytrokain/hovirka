@@ -15,7 +15,6 @@ use crate::audio::{self, Cmd};
 use crate::cloud::Target;
 use crate::keys::{self, Action, Bind, Keys};
 use crate::recog::{self, Job, Outcome};
-use crate::recog::{self, Job, Outcome};
 use crate::label::{self, Mood};
 use crate::text::{self, Typed};
 use crate::undo::Undo;
