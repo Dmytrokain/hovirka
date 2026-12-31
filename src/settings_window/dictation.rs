@@ -18,13 +18,13 @@ impl Window {
         section(ui, tr("How to dictate"));
         card(ui, |ui| {
             self.setting_row(ui, "Hands-free");
-            note_below(ui, tr("Tap a language's key twice quickly, then speak without holding it. Press it once more to finish."));
+            note_below(ui, tr("Tap the key twice and speak without holding it. Press it once more to finish."));
             line(ui);
             self.setting_row(ui, "Spoken commands");
-            note_below(ui, tr("Say \"new line\" or \"new paragraph\" with a short pause around it, or only \"undo that\". Ukrainian, English, Russian, Polish, German, Spanish and French."));
+            note_below(ui, tr("“New line”, “new paragraph”, “undo that”."));
             line(ui);
             self.setting_row(ui, "Leave out \"um\"");
-            note_below(ui, tr("Sounds of hesitation aren't typed: \"Um, yes\" becomes \"Yes\"."));
+            note_below(ui, tr("“Um, yes” becomes “Yes”."));
             line(ui);
             self.setting_row(ui, "Show live words while speaking");
         });

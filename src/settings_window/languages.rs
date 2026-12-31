@@ -168,7 +168,7 @@ impl Window {
                     self.key_button(ui, Slot::Undo);
                     self.reset_link(ui, Slot::Undo);
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        ui.add(egui::Label::new(tr("Takes back what was just dictated")).truncate());
+                        ui.add(egui::Label::new(tr("Take back what was just dictated")).truncate());
                     });
                 });
             });

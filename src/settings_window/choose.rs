@@ -3,7 +3,7 @@
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Align, Color32, Layout, Rect, RichText, Stroke, Ui, vec2};
+use eframe::egui::{self, Align, Color32, FontId, Layout, Rect, RichText, Sense, Stroke, StrokeKind, Ui, vec2};
 
 use super::*;
 use crate::keys::{Hotkey, Pressed, Recorder, judge};
@@ -40,6 +40,11 @@ pub(super) enum Note {
     Taken(Hotkey, Slot),
     /// It's chosen, and there is something to know about it.
     Tip(String),
+}
+
+/// A name for what is on a key's row.
+fn row_id(what: &str, slot: Slot) -> egui::Id {
+    egui::Id::unique((what, match slot { Slot::Lang(i) => i + 1, Slot::Undo => 0 }))
 }
 
 impl Window {
@@ -124,13 +129,15 @@ impl Window {
         let (text, color) = match choosing.map(|ch| &ch.held) {
             Some(Some(held)) => (held.clone(), c.text),
             Some(None) => (tr("Press a key…").into(), c.quiet),
-            None => (self.s.hotkey(slot).map_or_else(|| tr("None").into(), |k| k.name()), c.text),
+            None => (self.s.hotkey(slot).map_or_else(|| tr("None").into(), |k| k.shown()), c.text),
         };
         let mut button = egui::Button::new(RichText::new(text).size(13.0).family(bold()).color(color)).min_size(vec2(150.0, 32.0));
         if on {
             button = button.fill(Color32::TRANSPARENT).stroke(Stroke::new(2.0, accent_text(ui)));
         }
         let r = ui.add(button);
+        // For `reset_link`, which shows up also when this has the focus.
+        ui.data_mut(|d| d.insert_temp(row_id("key", slot), r.id));
         if on {
             if let Some(ch) = &mut self.choosing {
                 ch.button = Some(r.rect);
@@ -140,7 +147,8 @@ impl Window {
         }
     }
 
-    /// Back to the key it began with, where it has another one. For undoing that is none.
+    /// Back to the key it began with, where it has another one. For undoing that is none. It shows only while its row is
+    /// pointed at or has the focus, or the key is being chosen; its place is kept, so that nothing jumps.
     pub(crate) fn reset_link(&mut self, ui: &mut Ui, slot: Slot) {
         let first = match slot {
             Slot::Lang(i) => match Hotkey::first(i) {
@@ -149,12 +157,26 @@ impl Window {
             },
             Slot::Undo => None,
         };
-        if self.s.hotkey(slot) == first || self.choosing.as_ref().is_some_and(|c| c.slot == slot) {
+        // Pale, so that the key itself is what one sees.
+        let text = ui.painter().layout_no_wrap(tr("Reset").into(), FontId::proportional(12.5), colors(ui).quiet);
+        let (place, _) = ui.allocate_exact_size(vec2(text.size().x + 16.0, 32.0), Sense::hover());
+        if self.s.hotkey(slot) == first {
             return;
         }
-        // Pale, so that the key itself is what one sees.
-        let text = RichText::new(tr("Reset")).size(12.5).color(colors(ui).quiet);
-        if ui.add(egui::Button::new(text).frame(false)).clicked() {
+        let r = ui.interact(place, row_id("reset", slot), Sense::click());
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Reset")));
+        let key: Option<egui::Id> = ui.data(|d| d.get_temp(row_id("key", slot)));
+        let shown = ui.rect_contains_pointer(ui.max_rect())
+            || r.has_focus()
+            || key.is_some_and(|k| ui.memory(|m| m.has_focus(k)))
+            || self.choosing.as_ref().is_some_and(|c| c.slot == slot);
+        if shown {
+            ui.painter().galley(place.center() - text.size() / 2.0, text, colors(ui).quiet);
+        }
+        if r.has_focus() {
+            ui.painter().rect_stroke(place, 5.0, Stroke::new(2.0, accent(ui)), StrokeKind::Inside);
+        }
+        if r.clicked() {
             match first {
                 Some(k) => self.s.give(slot, k),
                 None => self.s.undo_key = None,
@@ -180,7 +202,7 @@ impl Window {
                     Slot::Lang(i) => tr(self.s.binds.get(i).and_then(|b| langs::name(&b.lang)).unwrap_or("?")),
                     Slot::Undo => tr("The undo key"),
                 };
-                let text = fill("{who} uses {key} already.", &[("who", who), ("key", &key.name())]);
+                let text = fill("{who} uses {key} already.", &[("who", who), ("key", &key.shown())]);
                 let mut swap = false;
                 ui.allocate_ui_with_layout(vec2(ui.available_width(), 32.0), Layout::right_to_left(Align::Center), |ui| {
                     swap = ui.button(tr("Swap them")).clicked();
