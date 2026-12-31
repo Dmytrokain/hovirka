@@ -10,6 +10,7 @@
 - Рахунок у файлі `counts` поруч із налаштуваннями; пише лише запущена програма, не вікна; зіпсований файл — почати з нуля; запис не в потоці клавіш. Текстів там немає, лише числа.
 - `recent` замість `LAST_TEXT`: додає надруковане; переписування й скасування замінюють найновіший. Панелі передавай `pack` у тій самій змінній середовища (`settings_window::LAST_TEXT`); `last_text()` лишається.
 - Анімації системи вимкнені: `label::still(true)` (Windows `SPI_GETCLIENTAREAANIMATION`, macOS `accessibilityDisplayShouldReduceMotion`, Linux ні). Функція `platform::still()` у кожній системі.
+- Windows: `platform::still()` — це `!animations()` з `tray.rs` (тепер теж твій файл).
 - `Bind.key.shown()` усюди, де назву бачить людина.
 - Прибери `allow(dead_code)`, що стали зайвими, у своїх файлах.
 

@@ -253,7 +253,8 @@
     "src/platform/macos/mod.rs",
     "src/presence.rs",
     "src/recent.rs",
-    "res/ui/uk/presence.tsv"
+    "res/ui/uk/presence.tsv",
+    "src/platform/windows/tray.rs"
    ],
    "criteria": [
     {
