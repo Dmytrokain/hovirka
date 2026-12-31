@@ -169,7 +169,7 @@ fn keep_heard() {
         (lang, name, result)
     };
     // A name chosen meanwhile has nothing to do with it.
-    if settings::get().name != name {
+    if settings::get().name.to_lowercase() != name.to_lowercase() {
         return;
     }
     match result {
@@ -399,11 +399,13 @@ pub extern "C" fn tad_set_hands_free(on: bool) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_commands(on: bool) {
+    COMMANDS_CHOSEN.store(true, Relaxed);
     change(|s| s.commands = on);
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_fillers(on: bool) {
+    FILLERS_CHOSEN.store(true, Relaxed);
     change(|s| s.fillers = on);
 }
 
@@ -477,17 +479,27 @@ pub extern "C" fn tad_test(key: *const c_char) {
     });
 }
 
-/// A new name forgets how the old one was heard.
+/// A new name forgets how the old one was heard. Its own name always works, so it counts as none.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_name(name: *const c_char) {
-    let name = arg(name).split_whitespace().collect::<Vec<_>>().join(" ");
-    if name == settings::get().name {
+    let mut name = arg(name).split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.to_lowercase() == "hovirka" {
+        name.clear();
+    }
+    let old = settings::get().name;
+    if name == old {
         return;
     }
-    HEARING.lock().unwrap().problem = None;
+    // Other capitals are heard the same.
+    let renamed = name.to_lowercase() != old.to_lowercase();
+    if renamed {
+        HEARING.lock().unwrap().problem = None;
+    }
     change(|s| {
         s.name = name;
-        s.heard.clear();
+        if renamed {
+            s.heard.clear();
+        }
     });
 }
 
@@ -615,6 +627,11 @@ const DEMOS: [Demo; 11] = [
 /// The tour's and the news'.
 static STAGES: Mutex<[Option<Stage>; 2]> = Mutex::new([None, None]);
 
+/// Whether the user has changed these switches since the tour or the news were opened. Until then the stage plays
+/// with them on, to show what they do.
+static COMMANDS_CHOSEN: AtomicBool = AtomicBool::new(false);
+static FILLERS_CHOSEN: AtomicBool = AtomicBool::new(false);
+
 /// The stages' clock.
 fn now() -> Duration {
     static START: OnceLock<Instant> = OnceLock::new();
@@ -625,10 +642,14 @@ fn on_stage<T>(window: i32, f: impl FnOnce(&mut Stage) -> T) -> Option<T> {
     STAGES.lock().unwrap().get_mut(window as usize)?.as_mut().map(f)
 }
 
-/// `still` is for users who want less motion.
+/// `still` is for users who want less motion. `fresh` for a window that opens, not a step within it.
 #[unsafe(no_mangle)]
-pub extern "C" fn tad_stage_open(window: i32, group: i32, still: bool) {
+pub extern "C" fn tad_stage_open(window: i32, group: i32, still: bool, fresh: bool) {
     let Some(demos) = GROUPS.get(group as usize) else { return };
+    if fresh {
+        COMMANDS_CHOSEN.store(false, Relaxed);
+        FILLERS_CHOSEN.store(false, Relaxed);
+    }
     if let Some(stage) = STAGES.lock().unwrap().get_mut(window as usize) {
         *stage = Some(Stage::new(demos, still, now()));
     }
@@ -655,7 +676,9 @@ pub extern "C" fn tad_stage_release(window: i32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_stage_view(window: i32, say: *const c_char, types: *const c_char) -> *mut c_char {
     let s = settings::get();
-    let o = Options { commands: s.commands, fillers: s.fillers, name: s.name, service: s.service, say: arg(say), types: arg(types) };
+    let commands = s.commands || !COMMANDS_CHOSEN.load(Relaxed);
+    let fillers = s.fillers || !FILLERS_CHOSEN.load(Relaxed);
+    let o = Options { commands, fillers, name: s.name, service: s.service, say: arg(say), types: arg(types) };
     let Some(v) = on_stage(window, |stage| stage.view(&o, now())) else { return give(String::new()) };
     let words: Vec<String> = v.words.iter().map(|w| format!("{{\"text\":{},\"look\":{}}}", js(&w.text), w.look as i32)).collect();
     give(format!(

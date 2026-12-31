@@ -40,7 +40,7 @@ void tad_ask_permission(int32_t need);
 void tad_quit(void);
 
 // The stage of the tour (window 0) and of "What's new" (window 1).
-void tad_stage_open(int32_t window, int32_t group, bool still);
+void tad_stage_open(int32_t window, int32_t group, bool still, bool fresh);
 void tad_stage_play(int32_t window, int32_t demo);
 void tad_stage_press(int32_t window);
 void tad_stage_release(int32_t window);

@@ -300,7 +300,7 @@ enum Windows {
 
     static func openTour() {
         // From the start, unless it's only brought to the front.
-        if tour?.isVisible != true && tour?.isMiniaturized != true { StagePlayer.tour.go(0) }
+        if tour?.isVisible != true && tour?.isMiniaturized != true { StagePlayer.tour.go(0, fresh: true) }
         open(&tour, title: "Hovirka", plain: false) {
             AnyView(TourView(close: { Windows.tour?.close() }).environmentObject(Core.shared))
         }
@@ -310,7 +310,7 @@ enum Windows {
 
     static func openNews(activate: Bool = true) {
         if activate { Core.shared.then { tad_news_seen() } }
-        if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(5) }
+        if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(5, fresh: true) }
         open(&news, title: "Hovirka", plain: false, activate: activate) {
             AnyView(NewsView(close: { Windows.news?.close() }).environmentObject(Core.shared))
         }
@@ -1331,10 +1331,10 @@ final class StagePlayer: ObservableObject {
         self.window = window
     }
 
-    /// The tour's step, or 5 for the news.
-    func go(_ to: Int) {
+    /// The tour's step, or 5 for the news. `fresh` when the window opens.
+    func go(_ to: Int, fresh: Bool = false) {
         step = to
-        tad_stage_open(window, Int32(to), NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        tad_stage_open(window, Int32(to), NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, fresh)
         look()
     }
 
