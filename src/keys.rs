@@ -128,6 +128,11 @@ pub fn key(code: u32) -> Option<&'static Key> {
     KEYS.iter().find(|k| k.code == code)
 }
 
+/// Which kind of modifier this key is; 0 if it's none.
+fn modifier_of(code: u32) -> u8 {
+    key(code).map_or(0, |k| k.modifier)
+}
+
 /// What is held to dictate: one key, such as "Right Ctrl", or several, such as "Ctrl + Alt + Space".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hotkey {
@@ -229,11 +234,15 @@ pub struct Keys {
     second: bool,
     /// While the undo key is down: whether nothing else has been pressed with it.
     undo_down: Option<bool>,
+    /// The modifiers seen going down and not yet up. A release can go unseen, see `missed`.
+    mods: Vec<u32>,
+    /// Whether the key of `key` is still down, so that its auto-repeat isn't taken for a new press.
+    still: bool,
 }
 
 impl Keys {
     pub const fn new(binds: Vec<Bind>) -> Keys {
-        Keys { binds, hands_free: false, undo_key: None, state: State::Idle, key: Hotkey::alone(0), pressed: None, tapped: None, second: false, undo_down: None }
+        Keys { binds, hands_free: false, undo_key: None, state: State::Idle, key: Hotkey::alone(0), pressed: None, tapped: None, second: false, undo_down: None, mods: Vec::new(), still: false }
     }
 
     /// The hotkey being held, if any.
@@ -268,9 +277,40 @@ impl Keys {
         }
     }
 
-    /// Whether this key is one of the chosen ones.
+    /// Whether pressing this key is only part of using a hotkey.
     pub fn is_hotkey(&self, code: u32) -> bool {
-        self.binds.iter().map(|b| b.key).chain(self.undo_key).any(|k| k.code == Some(code))
+        let (kind, kinds) = (modifier_of(code), self.kinds());
+        let part = |k: Hotkey| k.with & kind != 0 || k.code == Some(code) && (k.with == 0 || k.with == kinds);
+        self.held().is_some_and(|k| k.code == Some(code)) || self.binds.iter().map(|b| b.key).chain(self.undo_key).any(part)
+    }
+
+    /// The modifiers thought to be down that `is_down` says are up: their release wasn't seen. The caller passes each
+    /// one to `event` as let go.
+    pub fn missed(&mut self, is_down: impl Fn(u32) -> Option<bool>) -> Vec<u32> {
+        let gone: Vec<u32> = self.mods.iter().copied().filter(|&c| is_down(c) == Some(false)).collect();
+        // Nobody knows when it was let go, or what was done meanwhile, so it's no undo.
+        if let (false, Some(alone)) = (gone.is_empty(), &mut self.undo_down) {
+            *alone = false;
+        }
+        gone
+    }
+
+    /// Drops what the last press began, as if it had not been a hotkey.
+    pub fn ignore(&mut self) {
+        (self.state, self.tapped, self.undo_down) = (State::Idle, None, None);
+    }
+
+    /// The kinds of modifiers down.
+    fn kinds(&self) -> u8 {
+        self.mods.iter().fold(0, |all, &c| all | modifier_of(c))
+    }
+
+    /// Whether pressing this key makes the hotkey complete. For a key alone, what else is down doesn't matter.
+    fn completes(&self, hotkey: Hotkey, code: u32) -> bool {
+        if hotkey.with == 0 {
+            return hotkey.code == Some(code);
+        }
+        self.kinds() == hotkey.with && hotkey.code.map_or(modifier_of(code) & hotkey.with != 0, |c| c == code)
     }
 
     /// Takes a key press or release. Returns what to do, and whether to hide the event from other programs.
@@ -279,49 +319,84 @@ impl Keys {
     }
 
     pub fn event_at(&mut self, code: u32, down: bool, at: Instant) -> (Action, bool) {
-        // Only a tap with nothing pressed since counts.
-        let tapped = if down { self.tapped.take() } else { None };
-        if let Some(done) = self.undo_event(code, down) {
+        let kind = modifier_of(code);
+        let repeat = down && self.mods.contains(&code);
+        if kind != 0 {
+            self.mods.retain(|&c| c != code);
+            if down {
+                self.mods.push(code);
+            }
+        }
+        // Only a tap with nothing pressed since counts. The modifiers of a combination are on the way to the next one.
+        let tapped = if down { self.tapped } else { None };
+        if down && !tapped.is_some_and(|(key, _)| key.with & kind != 0) {
+            self.tapped = None;
+        }
+        // Whether this lets go of a kind of modifier that the held combination needs.
+        let lets_go = !down && kind & self.key.with != 0 && self.kinds() & kind == 0;
+        // Modifiers alone leave nothing to hide, so a finished one is over at once.
+        if lets_go && self.state == State::Dead && self.key.code.is_none() {
+            self.state = State::Idle;
+        }
+        if let Some(done) = self.undo_event(code, down, repeat) {
             return done;
         }
         if let (true, Some(alone)) = (down, &mut self.undo_down) {
             *alone = false;
         }
-        if self.state == State::Idle {
-            if let (true, Some(b)) = (down, self.binds.iter().find(|b| b.key == Hotkey::alone(code))) {
-                (self.state, self.key, self.pressed) = (State::Active, b.key, Some(at));
-                self.second = tapped.is_some_and(|(key, up)| key == b.key && at.duration_since(up) <= BETWEEN_TAPS);
-                return (Action::Start(b.lang.clone()), !b.key.passes());
+        // A combination may grow out of the key already held.
+        if down && !repeat && self.state != State::Locked && (self.state == State::Idle || self.key.code != Some(code)) {
+            let combination = self.binds.iter().find(|b| b.key.with != 0 && self.completes(b.key, code));
+            let alone = || self.binds.iter().find(|b| self.state == State::Idle && b.key == Hotkey::alone(code));
+            if let Some(b) = combination.or_else(alone) {
+                if self.state != State::Active || b.key != self.key {
+                    let (key, lang) = (b.key, b.lang.clone());
+                    (self.state, self.key, self.pressed, self.still) = (State::Active, key, Some(at), true);
+                    self.second = tapped.is_some_and(|(tap, up)| tap == key && at.duration_since(up) <= BETWEEN_TAPS);
+                    self.tapped = None;
+                    return (Action::Start(lang), !key.passes());
+                }
             }
+        }
+        if self.state == State::Idle {
             return (Action::None, false);
         }
         let hotkey = self.key;
-        if Some(code) == hotkey.code {
-            if self.state == State::Locked {
-                if !down {
-                    return (Action::None, !hotkey.passes());
-                }
-                self.state = State::Dead;
-                return (Action::Stop, !hotkey.passes());
+        let hide = !hotkey.passes();
+        // With no key held, pressing the hotkey again ends it.
+        if down && !repeat && self.state == State::Locked && !(self.still && hotkey.code == Some(code)) && self.completes(hotkey, code) {
+            (self.state, self.still) = (State::Dead, true);
+            return (Action::Stop, hide);
+        }
+        if hotkey.code == Some(code) {
+            if !down {
+                self.still = false;
+                return match self.state {
+                    State::Locked => (Action::None, hide),
+                    State::Active => (self.let_go(at), hide),
+                    _ => {
+                        self.state = State::Idle;
+                        (Action::None, hide)
+                    }
+                };
             }
-            if down {
+            if self.state != State::Locked || self.still {
                 return (Action::None, true); // auto-repeat
             }
-            let mut action = Action::None;
-            if self.state == State::Active {
-                action = Action::Stop;
-                if self.hands_free && self.pressed.is_some_and(|p| at.duration_since(p) < TAP) {
-                    if self.second {
-                        self.state = State::Locked;
-                        return (Action::None, !hotkey.passes());
-                    }
-                    self.tapped = Some((self.key, at));
-                }
+        }
+        if lets_go && self.state == State::Active {
+            let action = self.let_go(at);
+            // Its key is still down, and stays hidden until it's up.
+            if self.state == State::Idle && hotkey.code.is_some() {
+                self.state = State::Dead;
             }
-            self.state = State::Idle;
-            return (action, !hotkey.passes());
+            return (action, false);
         }
         if down && matches!(self.state, State::Active | State::Locked) {
+            let undo = self.undo_key.map_or(0, |k| k.with);
+            if kind & hotkey.with != 0 || self.state == State::Locked && kind & undo != 0 {
+                return (Action::None, false);
+            }
             // With no key held there is no release to wait for.
             self.state = if self.state == State::Active { State::Dead } else { State::Idle };
             return (Action::Cancel, false);
@@ -329,35 +404,69 @@ impl Keys {
         (Action::None, false)
     }
 
+    /// The held hotkey was let go: stops, or after two taps goes on.
+    fn let_go(&mut self, at: Instant) -> Action {
+        self.state = State::Idle;
+        if self.hands_free && self.pressed.is_some_and(|p| at.duration_since(p) < TAP) {
+            if self.second {
+                self.state = State::Locked;
+                return Action::None;
+            }
+            self.tapped = Some((self.key, at));
+        }
+        Action::Stop
+    }
+
     /// The same as `event`, if this is about the undo key.
-    fn undo_event(&mut self, code: u32, down: bool) -> Option<(Action, bool)> {
+    fn undo_event(&mut self, code: u32, down: bool, repeat: bool) -> Option<(Action, bool)> {
         let key = self.undo_key?;
-        if key != Hotkey::alone(code) || self.binds.iter().any(|b| b.key == key) {
+        if self.binds.iter().any(|b| b.key == key) {
             return None;
         }
         let hide = !key.passes();
+        let ours = key.code.map_or(modifier_of(code) & key.with != 0, |c| c == code);
         if !down {
+            if !ours {
+                return None;
+            }
             // A modifier may be the start of a shortcut, so it only acts when let go alone.
             let alone = self.undo_down.take()?;
             return Some((if key.passes() && alone { Action::Undo } else { Action::None }, hide));
         }
-        if self.undo_down.is_some() {
+        if self.undo_down.is_some() && ours && (repeat || key.code.is_some()) {
             return Some((Action::None, hide)); // auto-repeat
         }
-        // With a dictation key held, it's a shortcut like any other.
-        if !matches!(self.state, State::Idle | State::Locked) {
+        if repeat || !self.completes(key, code) {
             return None;
         }
+        // With a dictation key held, it's a shortcut like any other. A combination may grow out of that key, though.
+        if key.with == 0 && !matches!(self.state, State::Idle | State::Locked) {
+            return None;
+        }
+        let grown = self.state == State::Active;
+        if grown {
+            self.state = State::Idle;
+        }
         self.undo_down = Some(true);
-        Some((if key.passes() { Action::None } else { Action::Undo }, hide))
+        let action = match key.passes() {
+            false => Action::Undo,
+            true if grown => Action::Cancel,
+            true => Action::None,
+        };
+        Some((action, hide))
     }
 }
+
+/// The code of Esc, which cancels choosing and so can't be chosen.
+const ESC: u32 = if cfg!(windows) { 0x1B } else if cfg!(target_os = "macos") { 53 } else { 9 };
 
 /// Collects what is pressed while the user chooses a hotkey.
 #[derive(Default)]
 #[allow(dead_code)] // until the windows use it
 pub struct Recorder {
     down: Vec<u32>,
+    /// What is down has been given out already.
+    done: bool,
 }
 
 #[allow(dead_code)]
@@ -383,16 +492,95 @@ pub struct Choice {
 
 #[allow(dead_code)]
 impl Recorder {
-    pub fn event(&mut self, _code: u32, _down: bool) -> Pressed {
-        _ = &self.down;
-        Pressed::Nothing
+    pub fn event(&mut self, code: u32, down: bool) -> Pressed {
+        if down {
+            if code == ESC {
+                *self = Recorder::default();
+                return Pressed::Escaped;
+            }
+            if self.down.contains(&code) {
+                return Pressed::Nothing; // auto-repeat
+            }
+            self.down.push(code);
+            self.done = false;
+            return Pressed::Holding(shown(&self.down));
+        }
+        // Held since before, such as the Enter that started it.
+        if !self.down.contains(&code) {
+            return Pressed::Nothing;
+        }
+        let held = (!self.done).then(|| self.down.clone());
+        self.done = true;
+        self.down.retain(|&c| c != code);
+        held.map_or(Pressed::Nothing, Pressed::Done)
     }
+}
+
+/// What is held, as it will be named: one key with its side, several without.
+#[allow(dead_code)]
+fn shown(held: &[u32]) -> String {
+    let name = |c: &u32| key(*c).map_or("?", |k| k.name);
+    if let [one] = held {
+        return name(one).into();
+    }
+    let with = held.iter().fold(0, |all, &c| all | modifier_of(c));
+    let kinds = KINDS.iter().filter(|k| with & k.0 != 0).map(|k| k.1);
+    kinds.chain(held.iter().filter(|&&c| modifier_of(c) == 0).map(name)).collect::<Vec<_>>().join(" + ")
 }
 
 /// Whether the keys held together can be a hotkey. If not, why, for the user.
 #[allow(dead_code)]
-pub fn judge(_held: &[u32]) -> Result<Choice, String> {
-    Err(String::new())
+pub fn judge(held: &[u32]) -> Result<Choice, String> {
+    let [ctrl, alt, shift, meta] = KINDS.map(|k| k.1);
+    let Some(keys) = held.iter().map(|&c| key(c)).collect::<Option<Vec<_>>>() else {
+        return Err("Hovirka can’t use this key. Choose another one.".into());
+    };
+    let with = keys.iter().fold(0, |all, k| all | k.modifier);
+    let rest: Vec<&Key> = keys.iter().copied().filter(|k| k.modifier == 0).collect();
+    if rest.len() > 1 {
+        return Err(format!("One letter or other key is enough, together with {ctrl}, {alt} or {shift}."));
+    }
+    let hotkey = match held {
+        [] => return Err("Press a key.".into()),
+        [one] => Hotkey::alone(*one),
+        _ => Hotkey { with, code: rest.first().map(|k| k.code) },
+    };
+    let text = hotkey.name();
+    if let Some(k) = rest.first() {
+        // Keys that type nothing, and so can be held by themselves.
+        let function = k.name.strip_prefix('F').is_some_and(|n| n.parse::<u8>().is_ok());
+        let free = function || ["Menu key", "Insert", "Help", "Scroll Lock", "Pause", "Caps Lock"].contains(&k.name);
+        if with & !SHIFT == 0 && !free {
+            return Err(format!("You type with {text}. Add {ctrl}, {alt} or {meta} to it."));
+        }
+    } else if with == SHIFT {
+        return Err(format!("Holding {shift} alone turns on a mode of the system. Add another key."));
+    } else if held.len() > 1 && with.count_ones() == 1 {
+        return Err(format!("One {text} key is enough. Hold just one, or add a different key."));
+    }
+    let taken = match text.as_str() {
+        "Ctrl + C" | "Command + C" => Some("copies"),
+        "Ctrl + V" | "Command + V" => Some("pastes"),
+        "Ctrl + X" | "Command + X" => Some("cuts"),
+        "Ctrl + Z" | "Command + Z" => Some("undoes"),
+        "Ctrl + S" | "Command + S" => Some("saves"),
+        "Ctrl + A" => Some("selects everything"),
+        "Command + Space" => Some("opens the search"),
+        "Win + L" | "Super + L" => Some("locks the computer"),
+        _ => None,
+    };
+    if let Some(does) = taken {
+        return Err(format!("{text} {does} in other programs. Choose something else."));
+    }
+    let letter = rest.first().is_some_and(|k| k.name.len() == 1 && k.name.chars().all(|c| c.is_ascii_alphanumeric()));
+    let note = if cfg!(not(target_os = "macos")) && with == CTRL | ALT && letter {
+        Some(format!("On some keyboards {text} types a letter, such as ą or €. Check it on yours."))
+    } else if held.len() == 1 && text.starts_with("Left ") {
+        Some("It works, but you use this key for shortcuts too. A right-hand one is calmer.".into())
+    } else {
+        None
+    };
+    Ok(Choice { hotkey, note })
 }
 
 #[cfg(test)]
