@@ -67,6 +67,20 @@ pub fn contrast(a: Rgb, b: Rgb) -> f32 {
     a.max(b) / a.min(b)
 }
 
+/// `color`, or if it can't be read on `back`, the nearest to it of the same hue that can: lighter on a dark
+/// background, and darker on a light one.
+pub fn readable(color: Rgb, back: Rgb) -> Rgb {
+    let to: u32 = if contrast([255; 3], back) > contrast([0; 3], back) { 255 } else { 0 };
+    let mixed = |t: u32| color.map(|v| ((v as u32 * (255 - t) + to * t + 127) / 255) as u8);
+    (0..=255).map(mixed).find(|&c| contrast(c, back) >= 4.5).unwrap_or([to as u8; 3])
+}
+
+impl Default for Look {
+    fn default() -> Look {
+        Look::FIRST
+    }
+}
+
 impl Look {
     /// For new users.
     pub const FIRST: Look = Look { theme: 0, color: None, size: 1, lines: 2, solid: false, place: 4, wave: true, tags: true, windows: Windows::System };
@@ -76,9 +90,8 @@ impl Look {
     }
 
     /// The color for the wave and the commands: the user's, or as near to it as can be read on the theme's background.
-    #[allow(dead_code)] // until the label uses it
     pub fn accent(&self) -> Rgb {
-        self.color.unwrap_or(self.theme().accent)
+        readable(self.color.unwrap_or(self.theme().accent), self.theme().back)
     }
 
     /// As lines of the settings file.
