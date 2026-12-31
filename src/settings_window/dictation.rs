@@ -4,34 +4,31 @@ use eframe::egui::{Align, ComboBox, Layout, RichText, Ui};
 
 use super::*;
 use crate::platform::{self, Access};
-use crate::tr::{fill, tr};
+use crate::tr::tr;
 
 impl Window {
     pub(super) fn dictation_tab(&mut self, ui: &mut Ui) {
         section(ui, tr("Dictation"));
         card(ui, |ui| {
-            option_row(ui, &mut self.s.hands_free, tr("Hands-free"), tr("Tap a language's key twice quickly, then speak without holding it. Press it once more to finish."));
+            self.setting_row(ui, "Hands-free");
+            note_below(ui, tr("Tap a language's key twice quickly, then speak without holding it. Press it once more to finish."));
             line(ui);
-            option_row(ui, &mut self.s.commands, tr("Spoken commands"), tr("Say \"new line\" or \"new paragraph\" with a short pause around it, or only \"undo that\". Ukrainian, English, Russian, Polish, German, Spanish and French."));
+            self.setting_row(ui, "Spoken commands");
+            note_below(ui, tr("Say \"new line\" or \"new paragraph\" with a short pause around it, or only \"undo that\". Ukrainian, English, Russian, Polish, German, Spanish and French."));
             line(ui);
-            option_row(ui, &mut self.s.fillers, tr("Leave out \"um\""), tr("Sounds of hesitation aren't typed: \"Um, yes\" becomes \"Yes\"."));
+            self.setting_row(ui, "Leave out \"um\"");
+            note_below(ui, tr("Sounds of hesitation aren't typed: \"Um, yes\" becomes \"Yes\"."));
         });
 
         section(ui, tr("Options"));
         card(ui, |ui| {
-            self.microphone(ui);
+            self.setting_row(ui, "Microphone");
             line(ui);
-            switch_row(ui, &mut self.s.live, tr("Show live words while speaking"));
+            self.setting_row(ui, "Show live words while speaking");
             line(ui);
-            let mut on = self.autostart;
-            if switch_row(ui, &mut on, tr("Start when you sign in")) && self.real {
-                match platform::set_autostart(on) {
-                    Ok(()) => self.autostart = on,
-                    Err(e) => self.problem = Some(fill("Can't change the startup setting: {error}", &[("error", &e.to_string())])),
-                }
-            }
+            self.setting_row(ui, "Start when you sign in");
             line(ui);
-            switch_row(ui, &mut self.s.greet, tr("Show that it’s on when it starts"));
+            self.setting_row(ui, "Show that it’s on when it starts");
         });
 
         if !self.permissions.is_empty() {
@@ -40,23 +37,18 @@ impl Window {
         }
     }
 
-    fn microphone(&mut self, ui: &mut Ui) {
+    pub(super) fn microphone_choice(&mut self, ui: &mut Ui) {
         let default = tr("System default");
         let name = match &self.s.mic {
             None => default,
             Some(id) => self.mics.iter().find(|m| m.0 == *id).map_or_else(|| tr("Chosen microphone (not connected)"), |m| &m.1),
         };
-        row(ui, |ui| {
-            ui.label(tr("Microphone"));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ComboBox::from_id_salt("microphone").width(280.0).truncate().selected_text(name).show_ui(ui, |ui| {
-                    compact(ui);
-                    ui.selectable_value(&mut self.s.mic, None, default);
-                    for (id, name) in &self.mics {
-                        ui.selectable_value(&mut self.s.mic, Some(id.clone()), name);
-                    }
-                });
-            });
+        ComboBox::from_id_salt("microphone").width(280.0).truncate().selected_text(name).show_ui(ui, |ui| {
+            compact(ui);
+            ui.selectable_value(&mut self.s.mic, None, default);
+            for (id, name) in &self.mics {
+                ui.selectable_value(&mut self.s.mic, Some(id.clone()), name);
+            }
         });
     }
 

@@ -184,6 +184,10 @@ pub(crate) struct Window {
     mics: Vec<(String, String)>,
     langs: Vec<(&'static str, &'static str)>,
     search: String,
+    /// What is typed in the settings' own search.
+    query: String,
+    /// The row found by it, to be shown.
+    found: Option<tabs::Found>,
     /// The user's own words as typed, one in each line.
     words: String,
     /// A snippet's phrase and text, and a program's name, as typed, until they're added.
@@ -256,6 +260,8 @@ impl Window {
             mics: if matches!(mode, Mode::Settings | Mode::Setup) { audio::microphones() } else { Vec::new() },
             langs: langs::all(),
             search: String::new(),
+            query: String::new(),
+            found: None,
             autostart: platform::autostart(),
             downloads: HashMap::new(),
             problem: None,
@@ -634,6 +640,20 @@ mod tests {
             assert_eq!(Tab::named(id), tab);
         }
         assert_eq!(Tab::named("nope"), Tab::Languages);
+    }
+
+    #[test]
+    fn ctrl_f_goes_to_the_search_and_esc_empties_it() {
+        let (mut w, ctx) = window(Mode::Settings, Tab::Languages, settings::get());
+        let key = |key, modifiers| vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }];
+        draw(&mut w, &ctx, vec![]);
+        let command = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), events: key(egui::Key::F, command), focused: true, ..Default::default() };
+        _ = ctx.run_ui(input, |ui| w.draw(ui));
+        draw(&mut w, &ctx, vec![egui::Event::Text("hands".into())]);
+        assert_eq!(w.query, "hands");
+        draw(&mut w, &ctx, key(egui::Key::Escape, Default::default()));
+        assert_eq!(w.query, "");
     }
 
     /// Two languages, and the keys pressed for the first one, without the system's keyboard.

@@ -1,9 +1,11 @@
 //! The settings: the menu at the side, and beside it the chosen section, which scrolls.
 
-use eframe::egui::{self, Align, FontId, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
+use eframe::egui::{self, Align, FontId, Frame, Key, Layout, Margin, Modifiers, Rect, RichText, ScrollArea, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, pos2, text::LayoutJob, vec2};
 
 use super::*;
-use crate::tr::tr;
+use crate::look::Windows;
+use crate::platform;
+use crate::tr::{self, fill, tr};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub(super) enum Tab {
@@ -48,6 +50,17 @@ impl Tab {
 }
 
 const MENU_WIDTH: f32 = 210.0;
+/// The box above the menu.
+const FIND_SETTING: &str = "find a setting";
+/// For how long a row that was found stands out.
+const SHOWN_FOR: Duration = Duration::from_millis(2500);
+
+/// A row to be shown in its section.
+pub(super) struct Found {
+    anchor: &'static str,
+    until: Instant,
+    scrolled: bool,
+}
 
 impl Window {
     pub(super) fn settings(&mut self, ui: &mut Ui) {
@@ -64,11 +77,15 @@ impl Window {
     }
 
     fn body(&mut self, ui: &mut Ui) {
-        // Each scrolls by itself.
-        ScrollArea::vertical().id_salt(("tab", self.tab as u8, self.slang.open.map(|s| s.id))).auto_shrink(false).show(ui, |ui| {
+        // Each scrolls by itself, and so do the results of a search.
+        let searching = !self.query.trim().is_empty();
+        ScrollArea::vertical().id_salt(("tab", self.tab as u8, self.slang.open.map(|s| s.id), searching)).auto_shrink(false).show(ui, |ui| {
             Frame::new().inner_margin(Margin { left: 24, right: 24, top: 8, bottom: 20 }).show(ui, |ui| {
                 if let Some(p) = &self.problem {
                     ui.add(egui::Label::new(RichText::new(p).color(colors(ui).bad)).wrap());
+                }
+                if searching {
+                    return self.results(ui);
                 }
                 match self.tab {
                     Tab::Languages => self.languages_tab(ui),
@@ -81,6 +98,7 @@ impl Window {
                     Tab::Look => self.look_tab(ui),
                     Tab::Help => self.help_tab(ui),
                 }
+                self.mark_found(ui);
             });
         });
     }
@@ -93,13 +111,14 @@ impl Window {
         Frame::new().inner_margin(Margin::symmetric(10, 12)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 2.0;
+            self.search_box(ui);
             for (i, (tab, title, _)) in Tab::ALL.into_iter().enumerate() {
                 if let Some(group) = tab.group() {
                     ui.add_space(8.0);
                     let heading = RichText::new(tr(group)).size(11.0).family(bold()).color(c.quiet);
                     Frame::new().inner_margin(Margin { left: 10, right: 0, top: 0, bottom: 2 }).show(ui, |ui| ui.label(heading));
                 }
-                let on = self.tab == tab;
+                let on = self.tab == tab && self.query.trim().is_empty();
                 let title = tr(title);
                 let (part, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
                 let r = ui.interact(part, id(i), Sense::click());
@@ -138,11 +157,224 @@ impl Window {
         }
     }
 
-    /// To a section from its start: an opened set of slang is closed.
+    /// To a section from its start: an opened set of slang is closed, and a search is over.
     fn go(&mut self, tab: Tab) {
         self.tab = tab;
         self.slang.open = None;
+        self.found = None;
+        self.query.clear();
     }
+
+    /// Ctrl+F goes to it, and Esc empties it.
+    fn search_box(&mut self, ui: &mut Ui) {
+        let c = colors(ui);
+        let id = egui::Id::unique(FIND_SETTING);
+        if ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
+            ui.memory_mut(|m| m.request_focus(id));
+        }
+        // While a key is being chosen, Esc is about that.
+        if self.choosing.is_none() && ui.input(|i| i.key_pressed(Key::Escape)) {
+            self.query.clear();
+        }
+        let edge = if self.query.is_empty() { c.line } else { accent_text(ui) };
+        Frame::new().fill(c.control).stroke(Stroke::new(1.0, edge)).corner_radius(5).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+            // Or the row would be as tall as a button, with the words at its top.
+            ui.spacing_mut().interact_size.y = 20.0;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                let (at, _) = ui.allocate_exact_size(vec2(16.0, 20.0), Sense::hover());
+                icon(ui.painter(), at.center(), Icon::Find, c.quiet);
+                ui.add(egui::TextEdit::singleline(&mut self.query).id(id).frame(Frame::NONE).margin(Margin::ZERO).desired_width(f32::INFINITY).hint_text(tr("Find")));
+            });
+        });
+        ui.add_space(6.0);
+    }
+
+    /// In place of the section: every setting with these words, where it is, and its switch or choice if it's simple.
+    fn results(&mut self, ui: &mut Ui) {
+        let found = search::find(&self.query);
+        section(ui, &fill("Found: {n}", &[("n", &found.len().to_string())]));
+        if found.is_empty() {
+            return caption(ui, tr("Nothing by these words. Try another one."));
+        }
+        let mut open = None;
+        card(ui, |ui| {
+            for (i, item) in found.iter().filter_map(|e| search::ITEMS.iter().find(|i| i.entry == *e)).enumerate() {
+                if i > 0 {
+                    line(ui);
+                }
+                // Each with names of its own for what is in it.
+                ui.push_id(item.entry.title, |ui| {
+                    if self.result_row(ui, item) {
+                        open = Some(item);
+                    }
+                });
+            }
+        });
+        caption(ui, tr("Simple switches and choices work right here."));
+        if let Some(item) = open {
+            self.go(Tab::named(item.entry.tab));
+            self.found = Some(Found { anchor: item.anchor, until: Instant::now() + SHOWN_FOR, scrolled: false });
+            ui.ctx().request_repaint();
+        }
+    }
+
+    /// True if its section is to be opened.
+    fn result_row(&mut self, ui: &mut Ui, item: &search::Item) -> bool {
+        const HIGH: f32 = 56.0;
+        let c = colors(ui);
+        let (title, width) = (item.entry.title, ui.available_width());
+        let at = Rect::from_min_size(ui.cursor().min, vec2(width, HIGH));
+        let mut right = ui.new_child(UiBuilder::new().max_rect(at).layout(Layout::right_to_left(Align::Center)));
+        let mut open = !self.control(&mut right, title) && right.button(tr("Open")).clicked();
+        let room = width - right.min_rect().width() - 14.0;
+
+        let tab = Tab::ALL.iter().find(|t| t.2 == item.entry.tab).map_or("", |t| t.1);
+        let mut path = tr(tab).to_string();
+        if !item.part.is_empty() && tr(item.part) != path {
+            path += &format!(" → {}", tr(item.part));
+        }
+        let name = ui.painter().layout_job(marked(tr(title), &self.query, c.text, accent_text(ui), room));
+        let under = ui.painter().layout(path.clone(), FontId::proportional(12.5), c.quiet, room);
+        let text = name.size().y + under.size().y;
+        let (rect, _) = ui.allocate_exact_size(vec2(width, HIGH.max(text + 16.0)), Sense::hover());
+        let top = pos2(rect.left(), rect.center().y - text / 2.0);
+        let words = Rect::from_min_size(top, vec2(room, text));
+        let r = ui.interact(words, ui.scope_id().with("open"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        if r.has_focus() {
+            ui.painter().rect_stroke(words.expand(3.0), 5.0, Stroke::new(2.0, accent(ui)), StrokeKind::Outside);
+        }
+        let below = top + vec2(0.0, name.size().y);
+        ui.painter().galley(top, name, c.text);
+        ui.painter().galley(below, under, c.quiet);
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}, {path}", tr(title))));
+        open |= r.clicked();
+        open
+    }
+
+    /// Makes the found row stand out for a while, and scrolls to it. It's looked for among what is drawn, so that the
+    /// sections need know nothing of this.
+    fn mark_found(&mut self, ui: &mut Ui) {
+        let Some(found) = &mut self.found else { return };
+        let now = Instant::now();
+        if now >= found.until {
+            self.found = None;
+            return;
+        }
+        let (text, area) = (tr(found.anchor), ui.min_rect());
+        let middle = ui.ctx().graphics(|g| {
+            g.get(ui.layer_id())?.all_entries().find_map(|s| match &s.shape {
+                Shape::Text(t) if t.galley.text() == text && t.pos.x >= area.left() => Some(t.pos.y + t.galley.size().y / 2.0),
+                _ => None,
+            })
+        });
+        // Not every row is there for everyone.
+        let Some(middle) = middle else { return };
+        let row = Rect::from_x_y_ranges(area.x_range(), middle - 20.0..=middle + 20.0).expand2(vec2(8.0, 0.0));
+        ui.painter().rect(row, 8.0, accent(ui).gamma_multiply(0.16), Stroke::new(1.5, accent_text(ui)), StrokeKind::Inside);
+        if !found.scrolled {
+            found.scrolled = true;
+            ui.scroll_to_rect(row, Some(Align::Center));
+        }
+        ui.ctx().request_repaint_after(found.until - now);
+    }
+
+    /// A row of a section with a setting's name and what changes it.
+    pub(super) fn setting_row(&mut self, ui: &mut Ui, title: &str) {
+        row(ui, |ui| {
+            ui.label(tr(title));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| self.control(ui, title));
+        });
+    }
+
+    /// The switch or choice of a setting, by its title: the same in its section and among the results of a search. False
+    /// if it has none that is simple enough for that.
+    pub(super) fn control(&mut self, ui: &mut Ui, title: &str) -> bool {
+        let name = tr(title);
+        match title {
+            "Hands-free" => _ = switch(ui, &mut self.s.hands_free, name),
+            "Spoken commands" => _ = switch(ui, &mut self.s.commands, name),
+            "Leave out \"um\"" => _ = switch(ui, &mut self.s.fillers, name),
+            "Show live words while speaking" => _ = switch(ui, &mut self.s.live, name),
+            "Show that it’s on when it starts" => _ = switch(ui, &mut self.s.greet, name),
+            "Start when you sign in" => {
+                let mut on = self.autostart;
+                if switch(ui, &mut on, name) && self.real {
+                    match platform::set_autostart(on) {
+                        Ok(()) => self.autostart = on,
+                        Err(e) => self.problem = Some(fill("Can't change the startup setting: {error}", &[("error", &e.to_string())])),
+                    }
+                }
+            }
+            "Microphone" => self.microphone_choice(ui),
+            "Languages you no longer use" => return self.delete_button(ui),
+            "Rewrite with AI" => _ = switch(ui, &mut self.s.cloud, name),
+            "Wave that moves with your voice" => _ = switch(ui, &mut self.s.look.wave, name),
+            "Language and key beside it" => _ = switch(ui, &mut self.s.look.tags, name),
+            "Size" => {
+                // not translated: sizes as on clothes
+                const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
+
+                if let Some(i) = segments(ui, &SIZES, self.s.look.size) {
+                    self.s.look.size = i;
+                }
+            }
+            "Lines" => {
+                if let Some(i) = segments(ui, &["1", "2", "3"], self.s.look.lines.saturating_sub(1)) {
+                    self.s.look.lines = i + 1;
+                }
+            }
+            "Background" => {
+                if let Some(i) = segments(ui, &[tr("Soft"), tr("Solid")], self.s.look.solid as usize) {
+                    self.s.look.solid = i == 1;
+                }
+            }
+            "Language of the windows" => {
+                const UIS: [Option<tr::Ui>; 3] = [None, Some(tr::Ui::English), Some(tr::Ui::Ukrainian)];
+                // Each language by its own name, so that it's found from the other one.
+                let names = [
+                    tr("As the system"),
+                    "English",    // not translated
+                    "Українська", // not translated
+                ];
+                if let Some(i) = segments(ui, &names, UIS.iter().position(|u| *u == self.s.ui).unwrap_or(0)) {
+                    self.s.ui = UIS[i];
+                    // At once, and not only when the settings are saved.
+                    tr::set(tr::Ui::choose(self.s.ui, platform::ui_language().as_deref()));
+                    ui.ctx().request_repaint();
+                }
+            }
+            "Light or dark" => {
+                const ALL: [Windows; 3] = [Windows::System, Windows::Light, Windows::Dark];
+                let chosen = ALL.iter().position(|w| *w == self.s.look.windows).unwrap_or(0);
+                if let Some(i) = segments(ui, &[tr("As the system"), tr("Light"), tr("Dark")], chosen) {
+                    self.s.look.windows = ALL[i];
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+}
+
+/// A title with what was typed of it in color.
+fn marked(title: &str, typed: &str, color: egui::Color32, mark: egui::Color32, width: f32) -> LayoutJob {
+    // Letter by letter, so that the places are those of the title itself.
+    let small = |s: &str| s.chars().map(|c| c.to_lowercase().next().unwrap_or(c)).collect::<Vec<_>>();
+    let (letters, shown) = (small(title), title.chars().collect::<Vec<_>>());
+    let mut on = vec![false; shown.len()];
+    for word in typed.split_whitespace().map(small) {
+        if let Some(at) = letters.windows(word.len()).position(|w| w == word) {
+            on[at..at + word.len()].fill(true);
+        }
+    }
+    let mut job = LayoutJob::default();
+    job.wrap.max_width = width;
+    for (i, c) in shown.into_iter().enumerate() {
+        let format = egui::TextFormat { font_id: if on[i] { FontId::new(14.0, bold()) } else { FontId::proportional(14.0) }, color: if on[i] { mark } else { color }, ..Default::default() };
+        job.append(c.encode_utf8(&mut [0; 4]), 0.0, format);
+    }
+    job
 }
 
 fn tab_icon(tab: Tab) -> Icon {
@@ -290,6 +522,64 @@ mod tests {
                 check("setup", texts(&mut w, &ctx, Window::setup), &[]);
             }
         }
+    }
+
+    /// Every setting of the search is where it says, under the words that are shown once it's found.
+    #[test]
+    fn what_is_found_is_in_its_section() {
+        let binds = [("uk", 0), ("en", 1)].map(|(lang, n)| Bind { key: Hotkey::first(n).unwrap(), lang: lang.into() });
+        let (mut w, ctx) = window(Mode::Panel, Settings { binds: binds.into(), cloud: true, ..long() });
+        for item in search::ITEMS {
+            // Only for those who have something to delete, or to allow.
+            if ["Languages you no longer use", "Permissions"].contains(&item.entry.title) {
+                continue;
+            }
+            w.go(Tab::named(item.entry.tab));
+            let found = texts(&mut w, &ctx, |w, ui| w.body(ui));
+            assert!(found.iter().any(|t| t.1 == tr::tr(item.anchor)), "{}: {}", item.entry.title, item.anchor);
+        }
+    }
+
+    #[test]
+    fn the_results_fit_in_ukrainian() {
+        let (mut w, ctx) = window(Mode::Panel, long());
+        for item in search::ITEMS {
+            tr::set(Lang::Ukrainian);
+            w.query = tr::tr(item.entry.title).to_string();
+            let found = texts(&mut w, &ctx, |w, ui| w.results(ui));
+            let names: Vec<&str> = w.query.split(|c: char| !c.is_ascii_alphabetic()).collect();
+            // A long list of the microphones' own names is cut short.
+            check(item.entry.title, found.into_iter().filter(|t| !t.2).collect(), &names);
+        }
+    }
+
+    #[test]
+    fn a_switch_works_among_the_results_and_a_name_opens_its_section() {
+        let (mut w, ctx) = window(Mode::Panel, Settings { hands_free: false, ..long() });
+        let draw = |w: &mut Window, events: Vec<egui::Event>| {
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(649.0, 600.0))), events, focused: true, ..Default::default() };
+            _ = ctx.run_ui(input, |ui| w.body(ui));
+        };
+        let click = |at: Pos2| {
+            let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+            vec![egui::Event::PointerMoved(at), button(true), button(false)]
+        };
+        w.query = "hands".into();
+        draw(&mut w, vec![]);
+        for y in (20..200).step_by(6) {
+            if !w.s.hands_free {
+                draw(&mut w, click(pos2(590.0, y as f32)));
+            }
+        }
+        assert!(w.s.hands_free && !w.query.is_empty());
+        for y in (20..200).step_by(6) {
+            if !w.query.is_empty() {
+                draw(&mut w, click(pos2(50.0, y as f32)));
+            }
+        }
+        assert_eq!((w.tab, w.found.as_ref().map(|f| f.anchor)), (Tab::Dictation, Some("Hands-free")));
+        draw(&mut w, vec![]);
+        assert!(w.found.as_ref().is_some_and(|f| f.scrolled));
     }
 
     #[test]

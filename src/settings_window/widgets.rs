@@ -401,12 +401,6 @@ pub(crate) fn field<'a>(text: &'a mut String, hint: &'a str, width: f32) -> egui
     egui::TextEdit::singleline(text).desired_width(width).margin(Margin::symmetric(10, 7)).hint_text(hint)
 }
 
-/// A switch with a line or two on what it does.
-pub(crate) fn option_row(ui: &mut Ui, on: &mut bool, title: &str, note: &str) {
-    switch_row(ui, on, title);
-    note_below(ui, note);
-}
-
 /// The explanation under a row's title.
 pub(crate) fn note_below(ui: &mut Ui, note: &str) {
     let c = colors(ui).quiet;
