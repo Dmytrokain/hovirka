@@ -23,7 +23,6 @@ pub enum Demo {
     Shorter,
     English,
     /// A sentence of a ready set, by its place in `slang::SETS`.
-    #[allow(dead_code)] // until the tour plays it
     Slang(usize),
 }
 
