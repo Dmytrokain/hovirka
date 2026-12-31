@@ -206,7 +206,7 @@ impl Hotkey {
 /// A key's name for the user. Only what says where a key is gets translated. The rest is as written on the key, and
 /// must stay so even where the tables have the same word with another meaning, such as "Help".
 fn in_words(name: &str) -> &str {
-    let side = ["Left ", "Right ", "Numpad "].iter().any(|p| name.starts_with(p));
+    let side = ["Left ", "Right ", "Numpad "].iter().any(|p| name.starts_with(p)); // not translated
     let word = ["Space", "Left", "Up", "Right", "Down", "Menu key", "Forward Delete"].contains(&name); // not translated
     if side || word { tr(name) } else { name }
 }
