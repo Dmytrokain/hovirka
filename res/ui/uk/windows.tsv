@@ -1,14 +1,14 @@
 Hold, speak, let go	Утримуйте, говоріть, відпустіть
-Hold {key} in any app and talk. Your words are typed when you let go. With hands-free on, two quick taps do it too.	Утримуйте {key} у будь-якій програмі й говоріть. Слова надрукуються, щойно відпустите. З «Без рук» досить двічі швидко торкнутися клавіші.
+Hold {key} in any app and talk. Your words are typed when you let go. With hands-free on, two quick taps do it too.	Утримуйте {key} і говоріть будь-де: слова надрукуються, щойно відпустите. З «Без рук» досить двічі торкнутися клавіші.
 Say the line breaks too	Нові рядки — теж голосом
 “New line”, “new paragraph” and “undo that” do what they say. “Um” can be left out.	«Новий рядок», «новий абзац» і «скасуй» виконуються як команди. «Е-е» можна прибирати.
 Teach it your words	Навчіть її своїх слів
 Names it should know, and short phrases that stand for longer texts. Add one of yours.	Імена, які їй варто знати, і короткі фрази замість довгих текстів. Додайте свою.
 It knows your slang	Вона знає ваш сленг
 Ready lists for the way you talk, so that these words are heard and spelled right. Switch on the ones that are yours.	Готові списки під вашу манеру говорити, щоб ці слова розпізнавалися й писалися правильно. Увімкніть свої.
-End with a request, and call it any name you like: Hovirka, Jarvis, Max.	Закінчіть проханням і звіть її як завгодно: Hovirka, Джарвіс, Макс.
+End with a request, and call it any name you like: Hovirka, Jarvis, Max.	Завершіть проханням і звіть її як завгодно: Hovirka, Джарвіс, Макс.
 Everything it can do	Усе, що вона вміє
-Most of it is off until you want it. Click one to set it up.	Більшість вимкнено, доки ви не захочете. Клацніть, щоб налаштувати.
+Most of it is off until you want it. Click one to set it up.	Більшість вимкнено, доки не знадобиться. Клацніть, щоб налаштувати.
 You’ll find this list again in the settings, under Help.	Цей список є також у налаштуваннях, на вкладці «Довідка».
 It’s in the tray panel, under the last text.	Це в панелі біля значка в треї, під останнім текстом.
 Skip to the list	Одразу до списку
@@ -22,8 +22,8 @@ All the words…	Усі слова…
 Other server	Інший сервер
 Set it up…	Налаштувати…
 Call it	Як її звати
-Needs your own API key. Only the text of that dictation goes to Anthropic, never your voice.	Потрібен ваш ключ API. До Anthropic надходить лише текст цього диктування, а голос — ніколи.
-Needs your own API key. Only the text of that dictation goes to OpenAI, never your voice.	Потрібен ваш ключ API. До OpenAI надходить лише текст цього диктування, а голос — ніколи.
+Needs your own API key. Only the text of that dictation goes to Anthropic, never your voice.	Потрібен ваш ключ API. До Anthropic надходить лише текст, не голос.
+Needs your own API key. Only the text of that dictation goes to OpenAI, never your voice.	Потрібен ваш ключ API. До OpenAI надходить лише текст, не голос.
 The text of that dictation stays on this computer, and your voice too.	Текст цього диктування не залишає комп’ютер, як і ваш голос.
 Only the text of that dictation goes to your server, never your voice.	На ваш сервер надходить лише текст цього диктування, а голос — ніколи.
 Rewrite	Переписати
@@ -44,14 +44,14 @@ Needs a key	Потрібен ключ
 What Hovirka can do	Що вміє Hovirka
 Click one to go to its settings.	Клацніть, щоб перейти до налаштувань.
 Help	Довідка
-See it played, step by step	Покроковий показ
+See it played, step by step	Подивитися все крок за кроком
 What’s new in 1.1	Що нового в 1.1
 Show	Показати
 Write to us: @jstginger on Telegram	Напишіть нам: @jstginger у Telegram
 Open Telegram	Відкрити Telegram
 Changes are saved right away. Your voice never leaves this computer.	Зміни зберігаються відразу. Ваш голос не залишає цей комп’ютер.
 New in Hovirka {version}	Нове в Hovirka {version}
-Rewriting, slang and hands-free dictation. Everything here is off until you want it.	Переписування, сленг і диктування без рук. Усе це вимкнено, доки ви не захочете.
+Rewriting, slang and hands-free dictation. Everything here is off until you want it.	Переписування, сленг і диктування без рук. Усе це вимкнено, доки не знадобиться.
 With Claude, GPT or a server of your own.	З Claude, GPT або власним сервером.
 Ready words for IT, games, friends and more.	Готові слова для ІТ, ігор, друзів тощо.
 Choose…	Вибрати…

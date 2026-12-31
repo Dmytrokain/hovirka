@@ -39,7 +39,7 @@ Search	Пошук
 No language yet. Add one to start.	Ще немає жодної мови. Додайте, щоб почати.
 Remove this language	Видалити цю мову
 Languages and their keys	Мови та їхні клавіші
-Click a key, then press the one you want, or several together, such as Ctrl + Alt + Space. Esc cancels.	Клацніть клавішу, а тоді натисніть потрібну або кілька разом, наприклад Ctrl + Alt + Space. Esc — скасувати.
+Click a key, then press the one you want, or several together, such as Ctrl + Alt + Space. Esc cancels.	Клацніть клавішу, а тоді натисніть потрібну або кілька разом, наприклад Ctrl + Alt + Space. Скасувати: Esc.
 Takes back what was just dictated	Прибирає щойно продиктоване
 Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.	Поки говорите, тримайте клавішу мови або всі клавіші її комбінації. Без рук: двічі торкніться.
 +  Add a language	+  Додати мову
@@ -71,7 +71,7 @@ Your system asks you to allow these once. Your voice never leaves this computer.
 Choose your languages	Виберіть мови
 Each language has its own key. Hold it, speak, release.	У кожної мови своя клавіша. Утримуйте її, говоріть, відпустіть.
 The words appear at the cursor, in any app.	Слова з’являються там, де курсор, у будь-якій програмі.
-Click in the box, then hold {key} and say something in {lang}.	Клацніть у полі, а тоді, утримуючи {key}, скажіть щось. Мова — {lang}.
+Click in the box, then hold {key} and say something in {lang}.	Клацніть у полі, а тоді тримайте {key} і скажіть щось. Мова: {lang}.
 Your words appear here	Тут з’являться ваші слова
 You can change keys and languages later in the settings.	Клавіші та мови можна змінити пізніше в налаштуваннях.
 It works. Hovirka stays in the tray.	Працює. Hovirka залишається в треї.
