@@ -92,7 +92,7 @@ impl Default for Look {
 
 impl Look {
     /// For new users.
-    pub const FIRST: Look = Look { theme: 0, color: None, size: 1, lines: 2, solid: false, place: 4, wave: true, tags: true, windows: Windows::System };
+    pub const FIRST: Look = Look { theme: 0, color: None, size: 1, lines: 2, solid: true, place: 4, wave: true, tags: true, windows: Windows::System };
 
     pub fn theme(&self) -> &'static Theme {
         THEMES.get(self.theme).unwrap_or(&THEMES[0])
