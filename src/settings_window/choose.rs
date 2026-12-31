@@ -26,6 +26,7 @@ pub(super) struct Choosing {
     /// Where its button was drawn last; None if it wasn't, as after another tab is opened.
     pub(super) button: Option<Rect>,
     /// For what presses the keys instead of the system, where the window isn't the real one.
+    #[cfg_attr(not(test), allow(dead_code))] // a test presses through it
     pub(super) spare: Option<Sender<(u32, bool)>>,
 }
 
