@@ -382,6 +382,15 @@
       "wave": 9,
       "agent": "builder",
       "files": [
+        "src/keys.rs",
+        "src/label.rs",
+        "src/look.rs",
+        "src/settings.rs",
+        "src/text/ask.rs",
+        "src/platform/text.rs",
+        "src/platform/mod.rs",
+        "src/platform/windows/*",
+        "src/platform/linux/*",
         "src/settings_window.rs",
         "src/settings_window/*",
         "src/cli.rs",
@@ -403,6 +412,7 @@
       "wave": 9,
       "agent": "builder",
       "files": [
+        "src/platform/macos.rs",
         "src/platform/macos_ui/*",
         "src/platform/macos_bridge.rs"
       ],
