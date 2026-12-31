@@ -2,7 +2,7 @@
 
 Твої файли: `src/platform/macos/ui/*`, `src/platform/macos/bridge/*`, `res/ui/uk/mac.tsv`. Дизайн затверджений: `harness/design/new-tour-mac.png`, `new-lists.png`, `new-rows.png`, поведінка й точні тексти `new-tour.js`, усе в головній папці. Подивися картинки через Read.
 
-**macOS тут не збирається.** Rust перевіряй так: `bash C:/Users/Dimik/AppData/Local/Temp/claude/s/915818746873/scratchpad/cross/check.sh aarch64-apple-darwin` з твоєї папки. Swift не перевіриш нічим: пиши якнайпростіше, лише способами, які вже є в цих файлах, macOS 13, кожну функцію моста звір тричі (Rust, `tad.h`, Swift), і поля `AppState` проти JSON: одна помилка робить порожніми всі вікна.
+**macOS тут не збирається.** Rust перевіряй так: `bash CROSS/check.sh aarch64-apple-darwin` з твоєї папки. Swift не перевіриш нічим: пиши якнайпростіше, лише способами, які вже є в цих файлах, macOS 13, кожну функцію моста звір тричі (Rust, `tad.h`, Swift), і поля `AppState` проти JSON: одна помилка робить порожніми всі вікна.
 
 - **Тур, 6 кроків:** утримання разом із «Hands-free»; голосові команди; слова; **сленг**; переписування; **усе, що вміє**. «Skip to the list» веде на останній крок, там сцени немає. `GROUPS` і `DEMOS` у `bridge/stage.rs` доповни `Demo::Slang(0..8)`, `View::marks` передай так, щоб Swift не рахував байти (частини тексту з позначкою). Крок сленгу лише коли для мов користувача є набори (`slang::SETS`), вибір мови лише коли їх дві. «All the words…» відкриває набір у вкладці Words.
 - **Плитки** (`Feature::ALL`, стан у JSON) на останньому кроці й на вкладці Help; клац відкриває вкладку.

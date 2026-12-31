@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path'),{execFileSync}=require('child_process');
 const u=require('./ui.js'),P=require('./play.js'),{T,N,s,row,col}=u;
 const out=path.join(__dirname,'../canvas/project');
-const REPO='C:/Users/Dimik/tinyasr-dictate';
+const REPO=process.cwd();
 const src=fs.readFileSync(REPO+'/src/slang.rs','utf8');
 const SETS=[...src.matchAll(/set!\("([\w-]+)", "(\w+)", "([^"]+)", "([^"]+)"\)/g)].map(m=>({id:m[1],lang:m[2],name:m[3],eg:m[4],few:fs.readFileSync(`${REPO}/res/slang/${m[1]}.tsv`,'utf8').split('\n').filter(l=>l&&l[0]!=='#').slice(0,6).map(l=>l.split('\t')[0]).join(', ')+'…'}));
 if(SETS.length!==8)throw 'sets';
