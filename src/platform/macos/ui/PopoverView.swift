@@ -37,46 +37,16 @@ struct PopoverView: View {
                 .controlSize(.large)
             }
 
-            if let binds = s?.binds, !binds.isEmpty {
-                Card {
-                    ForEach(binds) { b in
-                        HStack(spacing: 10) {
-                            KeyCap(bind: b)
-                            Text(verbatim: b.langName)
-                            Spacer()
-                            if b.status == "ready" {
-                                Text(verbatim: tr("Ready")).font(.callout).foregroundStyle(.secondary)
-                            } else {
-                                LanguageStatus(bind: b)
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 40)
-                        if b.id != binds.last?.id { Divider().padding(.leading, 12) }
-                    }
-                }
-            }
+            keys(s?.binds ?? [])
 
-            if let text = s?.lastText, !text.isEmpty {
-                Card {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(verbatim: tr("LAST TEXT")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                            Spacer()
-                            Button(tr("Copy")) {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(text, forType: .string)
-                            }
-                            .controlSize(.small)
-                        }
-                        Text(text).lineLimit(4).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(12)
-                }
+            if let texts = s?.recent, !texts.isEmpty {
+                LastTexts(texts: texts).id(core.opening)
             }
 
             // Not while the setting up isn't finished.
-            if let tip = s?.tip, tip.id == core.tip, s?.permitted == true, s?.languagesReady == true, s?.binds.isEmpty == false {
+            // Nor with several texts on a low screen, where it would push the top of the panel off.
+            if let tip = s?.tip, tip.id == core.tip, s?.permitted == true, s?.languagesReady == true, s?.binds.isEmpty == false,
+               (NSScreen.main?.frame.height ?? 900) >= 900 || (s?.recent.count ?? 0) <= 1 {
                 tipCard(tip)
             }
 
@@ -91,6 +61,31 @@ struct PopoverView: View {
         }
         .padding(14)
         .frame(width: 320)
+    }
+
+    /// The key of each language, and the microphone. Only its choice: the panel never opens it.
+    func keys(_ binds: [Bind]) -> some View {
+        Card {
+            ForEach(binds) { b in
+                HStack(spacing: 10) {
+                    Text(verbatim: b.langName).lineLimit(1)
+                    Spacer()
+                    // Only what stands in the way is said.
+                    if b.status != "ready" { LanguageStatus(bind: b) }
+                    KeyCap(bind: b)
+                }
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+            }
+            if !binds.isEmpty { Divider().padding(.horizontal, 12) }
+            HStack(spacing: 8) {
+                Image(systemName: "mic").foregroundStyle(.secondary).accessibilityHidden(true)
+                MicrophonePicker().labelsHidden()
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 40)
+        }
     }
 
     /// One thing the user doesn't use yet.

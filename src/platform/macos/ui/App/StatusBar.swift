@@ -1,7 +1,8 @@
-// The menu bar icon: a voice wave inside brackets.
+// The menu bar icon: a voice wave inside brackets, which moves while there is something going on.
 
 import AppKit
 import SwiftUI
+import TADCore
 
 enum Icon {
     static func make(crossed: Bool) -> NSImage {
@@ -44,6 +45,23 @@ enum Icon {
         image.accessibilityDescription = crossed ? tr("Hovirka: needs your attention") : app
         return image
     }
+
+    /// The side of a moving picture in points: its brackets come out as large as those at rest.
+    static let side: CGFloat = 14
+
+    /// A picture that the app has drawn: `pixels` by `pixels` of RGBA, the colors not multiplied by alpha.
+    static func drawn(_ rgba: [UInt8], pixels: Int) -> NSImage? {
+        guard let data = CGDataProvider(data: Data(rgba) as CFData),
+              let image = CGImage(
+                  width: pixels, height: pixels, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: pixels * 4,
+                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+                  provider: data, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { return nil }
+        let out = NSImage(cgImage: image, size: NSSize(width: side, height: side))
+        let app = "Hovirka" // not translated
+        out.accessibilityDescription = app
+        return out
+    }
 }
 
 @MainActor
@@ -52,6 +70,8 @@ final class StatusBar: NSObject {
     private var item: NSStatusItem?
     private let popover = NSPopover()
     private var shown: (Bool, Bool, String)?
+    // Runs only while the picture moves.
+    private var timer: Timer?
 
     func setup() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -65,14 +85,44 @@ final class StatusBar: NSObject {
         update()
     }
 
+    /// Called on every change, and by the timer while the picture moves.
     func update() {
         guard let button = item?.button, let s = Core.shared.state else { return }
-        // And the language of what the icon is called.
-        let look = (s.ready, s.paused, s.ui)
-        if shown.map({ $0 != look }) ?? true {
-            shown = look
-            button.image = Icon.make(crossed: !s.ready)
-            button.appearsDisabled = s.paused
+        let pixels = Int(Icon.side * (button.window?.backingScaleFactor ?? 2).rounded(.up))
+        // The menu bar is light or dark by the desktop picture, whatever the windows are.
+        let dark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        var rgba = [UInt8](repeating: 0, count: pixels * pixels * 4)
+        let kind = rgba.withUnsafeMutableBufferPointer { tad_icon($0.baseAddress, Int32(pixels), dark) }
+        if kind >= 2 {
+            button.image = Icon.drawn(rgba, pixels: pixels)
+            button.appearsDisabled = false
+            shown = nil
+        } else {
+            // And the language of what the icon is called.
+            let paused = kind == 1
+            let look = (paused, s.ready, s.ui)
+            if shown.map({ $0 != look }) ?? true {
+                shown = look
+                let image = Icon.make(crossed: paused || !s.ready)
+                if paused {
+                    let app = "Hovirka" // not translated
+                    image.accessibilityDescription = "\(app): \(tr("Paused"))"
+                }
+                button.image = image
+                button.appearsDisabled = paused
+            }
+        }
+        if kind == 3 {
+            if timer == nil {
+                let t = Timer(timeInterval: 0.1, repeats: true) { _ in
+                    MainActor.assumeIsolated { StatusBar.shared.update() }
+                }
+                RunLoop.main.add(t, forMode: .common)
+                timer = t
+            }
+        } else {
+            timer?.invalidate()
+            timer = nil
         }
     }
 
@@ -82,6 +132,8 @@ final class StatusBar: NSObject {
             popover.performClose(nil)
         } else {
             Core.shared.refresh()
+            Core.shared.loadMicrophones()
+            Core.shared.opening += 1
             Core.shared.tip = Core.shared.state?.tip?.id
             NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
