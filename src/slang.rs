@@ -42,7 +42,7 @@ pub struct Word {
     forms: Vec<&'static str>,
     /// How it's written in Latin letters, for who prefers that. Empty if nobody does.
     pub latin: &'static str,
-    /// What the model writes instead of it.
+    /// What the model writes instead of it, or of one of its forms: "тімейти = тіммейти".
     misheard: Vec<&'static str>,
     pub meaning: &'static str,
     /// Whether it means something else too, outside of the slang. Then the model is only told to expect it.
@@ -80,7 +80,7 @@ impl Set {
         for w in self.words().iter().filter(|w| !w.ordinary && !chosen.left_out(self, w.word)) {
             let spoken = std::iter::once(w.word).chain(w.forms.iter().copied());
             if latin && !w.latin.is_empty() {
-                out.extend(spoken.chain(w.misheard.iter().copied()).flat_map(said).map(|heard| format!("{heard} = {}", w.latin)));
+                out.extend(spoken.chain(w.misheard.iter().map(|m| wrong(m, w.word).0)).flat_map(said).map(|heard| format!("{heard} = {}", w.latin)));
             } else {
                 for form in spoken {
                     // Words without capitals or a hyphen are right however they are heard.
@@ -91,7 +91,7 @@ impl Set {
                         out.extend(said(form).skip(1).map(|heard| format!("{heard} = {form}")));
                     }
                 }
-                out.extend(w.misheard.iter().map(|heard| format!("{heard} = {}", w.word)));
+                out.extend(w.misheard.iter().map(|m| wrong(m, w.word)).map(|(heard, right)| format!("{heard} = {right}")));
             }
         }
         for own in chosen.own(self) {
@@ -109,6 +109,11 @@ impl Set {
 fn said(word: &str) -> impl Iterator<Item = String> {
     let other = |from: char, to: &str| word.contains(from).then(|| word.replace(from, to));
     std::iter::once(word.to_string()).chain(other('-', " ")).chain(other('-', "")).chain(other('\'', "’"))
+}
+
+/// What is heard instead of what.
+fn wrong(misheard: &'static str, word: &'static str) -> (&'static str, &'static str) {
+    misheard.split_once('=').map_or((misheard, word), |(heard, right)| (heard.trim(), right.trim()))
 }
 
 fn read(line: &'static str) -> Option<Word> {
@@ -276,7 +281,7 @@ mod tests {
             for w in set.words() {
                 assert!(!w.meaning.is_empty() && (w.latin.is_empty() || !w.ordinary), "{}", w.word);
                 // Two entries for one word would fight.
-                for heard in std::iter::once(&w.word).chain(&w.forms).chain(&w.misheard) {
+                for heard in std::iter::once(w.word).chain(w.forms.iter().copied()).chain(w.misheard.iter().map(|m| wrong(m, w.word).0)) {
                     assert!(!heard.contains(['=', '|', '*']) && seen.insert(heard.to_lowercase()), "{}: {heard}", set.id);
                 }
             }
