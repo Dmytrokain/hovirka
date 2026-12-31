@@ -10,6 +10,7 @@ mod help;
 mod languages;
 pub(crate) mod lists;
 mod look_tab;
+mod mic;
 mod news;
 mod panel;
 mod preview;
@@ -30,6 +31,7 @@ use ai::{ApiKey, Listening, Trial};
 use choose::{Choosing, Note};
 use guide::Guide;
 use languages::Download;
+use mic::Mic;
 use panel::PANEL_WIDTH;
 use preview::Preview;
 use slang::SlangPage;
@@ -46,7 +48,7 @@ use crate::settings::{self, NEWS, Settings, Slot, one_line as tidy};
 use crate::slang::SETS;
 use crate::tour_window::Show;
 use crate::tr::{self, fill, tr};
-use crate::{api_key, audio, platform, words};
+use crate::{api_key, audio, platform, recent, words};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -168,6 +170,12 @@ const SETTINGS_LOW: f32 = 560.0;
 /// The news with all their rows, where the screen is high enough.
 const NEWS_HEIGHT: f32 = 795.0;
 
+/// The last texts as the running app gives them; until it packs them, one plain text.
+fn last_texts(given: &str) -> Vec<String> {
+    let texts = recent::unpack(given);
+    if texts.is_empty() && !given.is_empty() && given != "[]" { vec![given.into()] } else { texts }
+}
+
 pub(crate) struct Window {
     pub(crate) mode: Mode,
     /// In the order of `Service::ALL`, so that one's key never reaches another.
@@ -182,6 +190,8 @@ pub(crate) struct Window {
     unheard: Option<(String, String)>,
     pub(crate) s: Settings,
     mics: Vec<(String, String)>,
+    /// The check of the microphone.
+    mic: Mic,
     langs: Vec<(&'static str, &'static str)>,
     search: String,
     /// What is typed in the settings' own search.
@@ -203,6 +213,9 @@ pub(crate) struct Window {
     /// The setup's step: the permissions (if the system has any), the languages, a try.
     step: usize,
     try_text: String,
+    /// The last texts, the newest first, from the running app; `last` is the newest.
+    #[allow(dead_code)]
+    recent: Vec<String>,
     /// The panel: the last text, whether dictation is paused and whether there can be updates, from the running app.
     last: String,
     paused: bool,
@@ -240,7 +253,8 @@ impl Window {
     pub(crate) fn new(mode: Mode) -> Window {
         let permissions = platform::permissions();
         let step = if permissions.iter().all(|p| p.access == Access::Granted) { 1 } else { 0 };
-        let last = std::env::var(LAST_TEXT).unwrap_or_default();
+        let recent = last_texts(&std::env::var(LAST_TEXT).unwrap_or_default());
+        let last = recent.first().cloned().unwrap_or_default();
         let s = settings::get();
         let styles = Styles::of(&s.styles);
         Window {
@@ -257,7 +271,8 @@ impl Window {
             new_app: String::new(),
             s,
             saved: None,
-            mics: if matches!(mode, Mode::Settings | Mode::Setup) { audio::microphones() } else { Vec::new() },
+            mics: if matches!(mode, Mode::Settings | Mode::Setup | Mode::Panel) { audio::microphones() } else { Vec::new() },
+            mic: Mic::default(),
             langs: langs::all(),
             search: String::new(),
             query: String::new(),
@@ -271,6 +286,7 @@ impl Window {
             try_text: String::new(),
             corrected: last.clone(),
             last,
+            recent,
             suggested: Vec::new(),
             height: 0.0,
             paused: std::env::var_os(PAUSED).is_some(),
@@ -375,7 +391,9 @@ impl Window {
 impl Window {
     /// Everything in the window, for one frame.
     fn draw(&mut self, ui: &mut Ui) {
-        self.follow_keys(ui.ctx()); // before anything is drawn
+        // Both before anything is drawn.
+        self.follow_keys(ui.ctx());
+        self.follow_mic();
         let look = (self.s.look.theme, self.s.look.windows);
         if self.colored != Some(look) {
             apply_look(ui.ctx(), &self.s.look);
@@ -451,6 +469,7 @@ impl eframe::App for Window {
         }
         if ui.input(|i| i.viewport().close_requested()) {
             self.stop_choosing(); // gives the keys back
+            self.mic = Mic::default(); // closes the microphone
             match self.mode {
                 Mode::Settings => self.keep_typed(),
                 Mode::Tour => self.rename(), // a name may still be in its box
@@ -767,6 +786,14 @@ mod tests {
         assert_eq!((w.s.binds[0].key, w.s.undo_key), (Hotkey::first(0).unwrap(), None));
     }
 
+
+    #[test]
+    fn the_last_texts_come_packed_or_as_one() {
+        let two = ["one".to_string(), "two".to_string()];
+        assert_eq!(last_texts(&recent::pack(&two)), two);
+        assert_eq!(last_texts("[a note]"), ["[a note]"]);
+        assert!(last_texts("").is_empty() && last_texts(&recent::pack(&[])).is_empty());
+    }
 
     #[test]
     fn a_word_added_elsewhere_stays() {

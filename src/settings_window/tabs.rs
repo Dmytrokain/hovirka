@@ -322,7 +322,7 @@ impl Window {
                     }
                 }
             }
-            "Microphone" => self.microphone_choice(ui),
+            "Microphone" => self.mic_choice(ui),
             "Languages you no longer use" => return self.delete_button(ui),
             "Rewrite with AI" => _ = switch(ui, &mut self.s.cloud, name),
             "Wave that moves with your voice" => _ = switch(ui, &mut self.s.look.wave, name),

@@ -1,6 +1,6 @@
 //! The Dictation section: how dictating goes, the microphone, and what the system must allow.
 
-use eframe::egui::{Align, ComboBox, Layout, RichText, Ui};
+use eframe::egui::{Align, Layout, RichText, Ui};
 
 use super::*;
 use crate::platform::{self, Access};
@@ -8,7 +8,14 @@ use crate::tr::tr;
 
 impl Window {
     pub(super) fn dictation_tab(&mut self, ui: &mut Ui) {
-        section(ui, tr("Dictation"));
+        section(ui, tr("Microphone"));
+        card(ui, |ui| {
+            self.mic_row(ui);
+            line(ui);
+            self.mic_check(ui);
+        });
+
+        section(ui, tr("How to dictate"));
         card(ui, |ui| {
             self.setting_row(ui, "Hands-free");
             note_below(ui, tr("Tap a language's key twice quickly, then speak without holding it. Press it once more to finish."));
@@ -18,16 +25,12 @@ impl Window {
             line(ui);
             self.setting_row(ui, "Leave out \"um\"");
             note_below(ui, tr("Sounds of hesitation aren't typed: \"Um, yes\" becomes \"Yes\"."));
-        });
-
-        section(ui, tr("Options"));
-        card(ui, |ui| {
-            self.setting_row(ui, "Microphone");
             line(ui);
             self.setting_row(ui, "Show live words while speaking");
-            line(ui);
-            self.setting_row(ui, "Start when you sign in");
         });
+
+        section(ui, tr("Startup"));
+        card(ui, |ui| self.setting_row(ui, "Start when you sign in"));
 
         section(ui, tr("Presence"));
         card(ui, |ui| {
@@ -50,21 +53,6 @@ impl Window {
             section(ui, tr("Permissions"));
             self.permission_rows(ui);
         }
-    }
-
-    pub(super) fn microphone_choice(&mut self, ui: &mut Ui) {
-        let default = tr("System default");
-        let name = match &self.s.mic {
-            None => default,
-            Some(id) => self.mics.iter().find(|m| m.0 == *id).map_or_else(|| tr("Chosen microphone (not connected)"), |m| &m.1),
-        };
-        ComboBox::from_id_salt("microphone").width(280.0).truncate().selected_text(name).show_ui(ui, |ui| {
-            compact(ui);
-            ui.selectable_value(&mut self.s.mic, None, default);
-            for (id, name) in &self.mics {
-                ui.selectable_value(&mut self.s.mic, Some(id.clone()), name);
-            }
-        });
     }
 
     pub(super) fn permission_rows(&mut self, ui: &mut Ui) {
