@@ -20,9 +20,10 @@ pub fn secret(name: &str) -> Option<String> {
         if CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut found) == 0 {
             return None;
         }
-        let (blob, size) = ((*found).CredentialBlob, (*found).CredentialBlobSize as usize);
+        let credential = found.as_ref()?;
+        let (blob, size) = (credential.CredentialBlob, credential.CredentialBlobSize as usize);
         // An empty one may come without a pointer.
-        let bytes = if size == 0 { Vec::new() } else { std::slice::from_raw_parts(blob, size).to_vec() };
+        let bytes = if size == 0 || blob.is_null() { Vec::new() } else { std::slice::from_raw_parts(blob, size).to_vec() };
         CredFree(found.cast());
         String::from_utf8(bytes).ok()
     }
