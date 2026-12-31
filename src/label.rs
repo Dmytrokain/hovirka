@@ -9,6 +9,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::ops::Range;
 use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -91,6 +92,15 @@ static LABEL: OnceLock<Sender<Message>> = OnceLock::new();
 /// What is shown at the two ends of the wave: the language, and the key that is held.
 static TAGS: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
 
+/// The place of the label that is on screen, as it was when it appeared. Its background was made for that place.
+static PLACE: AtomicUsize = AtomicUsize::new(Look::FIRST.place);
+
+/// For `position`, so that a change in the settings doesn't move a label that is already there.
+#[allow(dead_code)] // until the platforms use it
+pub fn shown_place() -> usize {
+    PLACE.load(Relaxed)
+}
+
 /// Sets what the next label shows beside the wave.
 pub fn tags(language: &str, key: &str) {
     *TAGS.lock().unwrap_or_else(|e| e.into_inner()) = (language.into(), key.into());
@@ -148,9 +158,31 @@ fn run<S: Screen>(mut screen: S, rx: Receiver<Message>) {
             screen.hide();
             continue;
         }
+        PLACE.store(label.look.place, Relaxed);
         screen.show(&label.draw());
         std::thread::sleep(Duration::from_secs(1).div_f32(S::FPS as f32).saturating_sub(now.elapsed()));
     }
+}
+
+/// The label as it looks once all of it is there, for the settings page. `screen` only measures: its `show` isn't
+/// called. `tags` are the language and the key beside the wave, and the wave moves as `time` does, in seconds.
+#[allow(dead_code)] // until the settings page uses it
+pub fn preview(screen: &mut impl Screen, look: &Look, text: &str, marks: &[Range<usize>], tags: [&str; 2], time: f32) -> Frame {
+    let mut label = Label::default();
+    label.set(screen, look, Mood::Live, text, marks);
+    let scale = label.unit(screen.place());
+    label.tag(screen, scale, tags);
+    // The last moments are lived through, so that it has faded in and the wave has a voice behind it.
+    label.time = time - PREVIEW;
+    for _ in 0..(PREVIEW / PREVIEW_STEP) as usize {
+        label.step(PREVIEW_STEP, voice(label.time));
+    }
+    label.draw()
+}
+
+/// A made-up loudness.
+fn voice(time: f32) -> f32 {
+    (0.55 + 0.25 * (time * 7.3).sin() + 0.2 * (time * 2.9).sin()).clamp(0.0, 1.0)
 }
 
 /// Where a line may end: after a space, and between the characters of languages written without spaces.
@@ -236,6 +268,9 @@ fn line_length(text: &str, fits: &mut impl FnMut(&str) -> bool) -> usize {
     longest(&good).or_else(|| longest(&places().map(|p| p.0).collect::<Vec<_>>())).unwrap_or(part.chars().next().map_or(1, char::len_utf8))
 }
 
+/// How long a preview has been on screen, and in what steps; exact in binary, so the same time gives the same picture.
+const PREVIEW: f32 = 2.0;
+const PREVIEW_STEP: f32 = 1.0 / 64.0;
 /// Seconds to appear and to disappear.
 const FADE: f32 = 0.16;
 // In units of 1/96 inch, at the usual size.
@@ -449,7 +484,7 @@ impl Label {
             self.back = Default::default();
         }
         let s = self.unit(place);
-        let moved = self.place.is_none_or(|p| p.scale != s || p.width != place.width || p.glass != place.glass);
+        let moved = self.place.is_none_or(|p| p.scale != place.scale || p.width != place.width || p.glass != place.glass);
         if fresh || moved || self.mood != Some(mood) {
             self.lines = Lines::default();
             self.rows.clear();
@@ -460,9 +495,7 @@ impl Label {
         self.lines.set(text, |t| screen.width(t, s) <= width);
         if fresh || moved || self.mood != Some(mood) {
             let (language, key) = TAGS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-            let shown = self.look.tags;
-            let mut tag = |t: &str| if t.is_empty() || !shown { Mask::default() } else { screen.line(t, s * TAG) };
-            self.tags = [tag(&language), tag(&key)];
+            self.tag(screen, s, [&language, &key]);
         }
 
         // One more than can be seen, for while they move.
@@ -513,6 +546,12 @@ impl Label {
             (self.opacity, self.level) = (0.0, 0.0);
             self.heard.clear();
         }
+    }
+
+    /// Draws what goes beside the wave.
+    fn tag(&mut self, screen: &mut impl Screen, scale: f32, tags: [&str; 2]) {
+        let (s, shown) = (scale * TAG, self.look.tags);
+        self.tags = tags.map(|t| if t.is_empty() || !shown { Mask::default() } else { screen.line(t, s) });
     }
 
     fn wanted_height(&self) -> f32 {
@@ -583,11 +622,12 @@ impl Label {
                 flat_box(w, h, back, if place.glass { RADIUS * s } else { 0.0 })
             } else {
                 // In a corner all the words are on the solid part. In the middle, the ends of a third line would be
-                // off the ellipse, so it widens as that line appears.
+                // off the ellipse, so it widens as that line appears; for high contrast it's always that wide.
+                let widen = if theme.id == "contrast" { 1.0 } else { (rows - 2.0).clamp(0.0, 1.0) };
                 let (flat, right) = match column {
                     0 => (e_left + wide, Some(false)),
                     2 => (e_right + wide, Some(true)),
-                    _ => ((rows - 2.0).clamp(0.0, 1.0) * wide / 2.0, None),
+                    _ => (widen * wide / 2.0, None),
                 };
                 gradient(w, h, back, top_edge, flat, right)
             };
@@ -853,9 +893,8 @@ mod tests {
 
     /// Puts a language and a key beside the wave, without the ones that all tests share.
     fn beside(l: &mut Label, screen: &mut Fake, language: &str, key: &str) {
-        let s = l.unit(screen.0) * TAG;
-        let mut tag = |t: &str| if t.is_empty() || !l.look.tags { Mask::default() } else { screen.line(t, s) };
-        l.tags = [tag(language), tag(key)];
+        let s = l.unit(screen.0);
+        l.tag(screen, s, [language, key]);
     }
 
     /// Every way the label can be set up, on a usual screen and on narrow ones: the background stays on the screen, and
@@ -921,6 +960,58 @@ mod tests {
         assert_eq!(tall(Look { wave: false, ..Look::FIRST }, "Ukrainian"), (LINE + WAVE) as usize);
         assert_eq!(tall(Look { wave: false, ..Look::FIRST }, ""), LINE as usize);
         assert_eq!(tall(Look { wave: false, tags: false, ..Look::FIRST }, "Ukrainian"), LINE as usize);
+    }
+
+    #[test]
+    fn new_words_keep_the_lines_on_screen() {
+        for size in 0..look::SIZES.len() {
+            let mut screen = Fake(Place { scale: 1.25, width: 1920.0, glass: true });
+            let mut l = Label::default();
+            let look = Look { size, ..Look::FIRST };
+            l.set(&mut screen, &look, Mood::Live, "one two", &[]);
+            l.step(1.0, 0.0);
+            l.set(&mut screen, &look, Mood::Live, "one two three", &[]);
+            assert_eq!(l.rows.values().map(|r| r.opacity).collect::<Vec<_>>(), [1.0], "size {size}");
+        }
+    }
+
+    #[test]
+    fn a_preview_is_what_the_label_draws() {
+        let mut screen = Fake(Place { scale: 1.25, width: 900.0, glass: true });
+        let (text, marks) = ("We can confirm the date, new line, and I'll send the notes to everyone on the team today", [25..34]);
+        for look in [Look::FIRST, Look { theme: 3, size: 3, lines: 3, place: 2, ..Look::FIRST }, Look { solid: true, wave: false, ..Look::FIRST }] {
+            let shown = preview(&mut screen, &look, text, &marks, ["EN", "Right Ctrl"], 3.0);
+            // As on screen: it appears, and lives for three seconds.
+            let mut l = Label::default();
+            l.set(&mut screen, &look, Mood::Live, text, &marks);
+            beside(&mut l, &mut screen, "EN", "Right Ctrl");
+            for _ in 0..192 {
+                l.step(PREVIEW_STEP, voice(l.time));
+            }
+            let f = l.draw();
+            assert_eq!((shown.w, shown.h, shown.edges, shown.radius), (f.w, f.h, f.edges, f.radius), "{look:?}");
+            assert!(shown.pixels == f.pixels, "{look:?}");
+            let later = preview(&mut screen, &look, text, &marks, ["EN", "Right Ctrl"], 3.3);
+            assert_eq!(later.pixels != shown.pixels, look.wave, "{look:?}");
+        }
+    }
+
+    /// The ends of long lines, on the theme for those who need it most.
+    #[test]
+    fn high_contrast_is_dense_under_long_lines() {
+        let mut screen = Fake(Place { scale: 1.0, width: 1920.0, glass: true });
+        let text = "слово ".repeat(60);
+        // How dense the background is where the newest line can begin, at its middle.
+        let mut at_the_end = |theme: usize, lines: usize| {
+            let f = preview(&mut screen, &Look { theme, lines, ..Look::FIRST }, &text, &[], ["", ""], 3.0);
+            let y = f.h - f.edges[3] - (WAVE + LINE / 2.0) as usize;
+            f.pixels[(y * f.w + f.edges[0] - 1) * 4 + 3]
+        };
+        let contrast = look::THEMES.iter().position(|t| t.id == "contrast").unwrap();
+        for lines in [1, 2] {
+            assert!(at_the_end(contrast, lines) > 230, "{lines}");
+            assert!(at_the_end(0, lines) < 100, "{lines}");
+        }
     }
 
     #[test]
