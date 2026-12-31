@@ -3,7 +3,6 @@
 use crate::words;
 
 /// An entry's phrase and its text, with real line breaks. None if it isn't one yet.
-#[allow(dead_code)] // until the windows use it
 pub fn pair(entry: &str) -> Option<(String, String)> {
     let (phrase, full) = entry.split_once('=')?;
     // Trimmed before the breaks are real, so that one at either end stays.
@@ -12,7 +11,6 @@ pub fn pair(entry: &str) -> Option<(String, String)> {
 }
 
 /// The entry for a phrase and a text as the user typed them. None if they can't be one.
-#[allow(dead_code)]
 pub fn entry(phrase: &str, text: &str) -> Option<String> {
     let phrase = phrase.trim();
     // A text box on Windows can end lines with "\r\n" or a lone "\r".

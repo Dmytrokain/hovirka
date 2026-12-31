@@ -5,11 +5,9 @@
 //! - `no-breaks`: spaces instead of line breaks.
 
 /// The rules in the order the windows show them.
-#[allow(dead_code)] // until the windows use it
 pub const RULES: [&str; 3] = ["no-period", "lowercase", "no-breaks"];
 
 /// Each program of the entries once, as the user wrote it first, and which of `RULES` it has.
-#[allow(dead_code)]
 pub fn list(entries: &[String]) -> Vec<(String, [bool; 3])> {
     let mut found: Vec<(String, [bool; 3])> = Vec::new();
     for (name, rules) in entries.iter().filter_map(|e| parse(e)) {
@@ -27,7 +25,6 @@ pub fn list(entries: &[String]) -> Vec<(String, [bool; 3])> {
 }
 
 /// Switches one of `RULES` for a program. Adds the program if it isn't there.
-#[allow(dead_code)]
 pub fn switch(entries: &mut Vec<String>, app: &str, rule: usize, on: bool) {
     add(entries, app);
     let (app, rule) = (program(app), RULES[rule]);
@@ -50,7 +47,6 @@ pub fn switch(entries: &mut Vec<String>, app: &str, rule: usize, on: bool) {
 }
 
 /// Adds a program, with no rules yet. False if it's there already, or can't be a name.
-#[allow(dead_code)]
 pub fn add(entries: &mut Vec<String>, app: &str) -> bool {
     let (name, key) = (app.trim(), program(app));
     // The first "=" ends the name, and an entry is one line of the settings.
@@ -63,7 +59,6 @@ pub fn add(entries: &mut Vec<String>, app: &str) -> bool {
 }
 
 /// Forgets a program.
-#[allow(dead_code)]
 pub fn remove(entries: &mut Vec<String>, app: &str) {
     let app = program(app);
     entries.retain(|e| parse(e).is_none_or(|(name, _)| program(name) != app));
