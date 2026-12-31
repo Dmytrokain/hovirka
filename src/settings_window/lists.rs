@@ -164,6 +164,10 @@ impl Window {
             // Whether it would be taken: a name can't have "=", and each program is listed once.
             let mut after = self.s.rules.clone();
             let can = rules::add(&mut after, &self.new_app);
+            if can {
+                // Something to begin with, as most who add one want this.
+                rules::switch(&mut after, &self.new_app, 0, true);
+            }
             let clicked = ui.add_enabled(can, egui::Button::new(tr("Add")).min_size(vec2(button, 32.0))).clicked();
             if can && (clicked || entered) {
                 self.s.rules = after;
@@ -280,7 +284,7 @@ mod tests {
             draw(&mut w, &ctx, APP, enter(false).to_vec());
             draw(&mut w, &ctx, APP, vec![]);
         }
-        assert_eq!(w.s.rules, ["slack ="]);
+        assert_eq!(w.s.rules, ["slack = no-period"]);
     }
 
     #[test]

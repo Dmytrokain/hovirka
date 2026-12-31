@@ -1,5 +1,5 @@
-Hold, speak, let go	Утримуйте й говоріть
-Hold {key} in any app and talk. Your words are typed when you let go. With hands-free on, two quick taps do it too.	Утримуйте {key} у будь-якій програмі й говоріть. Відпустите — слова надрукуються. З «Без рук» можна й двічі швидко торкнутися клавіші.
+Hold, speak, let go	Утримуйте, говоріть, відпустіть
+Hold {key} in any app and talk. Your words are typed when you let go. With hands-free on, two quick taps do it too.	Утримуйте {key} у будь-якій програмі й говоріть. Слова надрукуються, щойно відпустите. З «Без рук» досить двічі швидко торкнутися клавіші.
 Say the line breaks too	Нові рядки — теж голосом
 “New line”, “new paragraph” and “undo that” do what they say. “Um” can be left out.	«Новий рядок», «новий абзац» і «скасуй» виконуються як команди. «Е-е» можна прибирати.
 Teach it your words	Навчіть її своїх слів
@@ -21,7 +21,7 @@ Use this set	Увімкнути набір
 All the words…	Усі слова…
 Other server	Інший сервер
 Set it up…	Налаштувати…
-Call it	Звати її
+Call it	Як її звати
 Needs your own API key. Only the text of that dictation goes to Anthropic, never your voice.	Потрібен ваш ключ API. До Anthropic надходить лише текст цього диктування, а голос — ніколи.
 Needs your own API key. Only the text of that dictation goes to OpenAI, never your voice.	Потрібен ваш ключ API. До OpenAI надходить лише текст цього диктування, а голос — ніколи.
 The text of that dictation stays on this computer, and your voice too.	Текст цього диктування не залишає комп’ютер, як і ваш голос.
@@ -57,9 +57,9 @@ Ready words for IT, games, friends and more.	Готові слова для ІТ
 Choose…	Вибрати…
 Tap the key twice, then speak without holding it.	Двічі торкніться клавіші й говоріть, не тримаючи її.
 Say “new line”, “new paragraph” or “undo that”.	Скажіть «новий рядок», «новий абзац» чи «скасуй».
-And more	І ще
+And more	І не тільки
 Undo key, snippets, app rules, themes.	Клавіша скасування, шаблони, правила, теми.
-See everything	Усі можливості
+See everything	Показати все
 All changes	Усі зміни
 Got it	Зрозуміло
 Finish setting up to start	Завершіть налаштування
@@ -75,7 +75,7 @@ In your words	Уже у ваших словах
 Remember	Запам’ятати
 Add other cases	Додати інші відмінки
 Quit Hovirka	Вийти з Hovirka
-DID YOU KNOW	ЧИ ЗНАЄТЕ ВИ
+DID YOU KNOW	А ВИ ЗНАЛИ?
 Try it	Спробувати
 All it can do	Усі можливості
 Names and terms to listen for, one per line. Or how it sounds = how to write it.	Імена й терміни, які треба розчути, по одному в рядку. Або так: як звучить = як писати.
