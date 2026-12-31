@@ -4,7 +4,7 @@ use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
 use ksni::{Icon, MenuItem};
 
-use super::{APP, single, typing};
+use super::{APP, single};
 use crate::controller;
 use crate::settings::NEWS;
 
@@ -50,7 +50,7 @@ impl ksni::Tray for Tray {
         m.push(item("Type last text again", true, || {
             std::thread::spawn(|| {
                 std::thread::sleep(std::time::Duration::from_millis(300)); // until the focus is back
-                typing::type_text(&controller::last_text());
+                controller::type_last_again();
             });
         }));
         m.push(item("Quit", true, || single::exit()));

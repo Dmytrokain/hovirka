@@ -1,21 +1,33 @@
 //! What the native macOS windows (SwiftUI, in `macos_ui`) ask of the app, and tell it. Plain C calls on the main thread.
 //! The state goes as JSON text, which Swift decodes; every other call is a small command.
 
+#[path = "macos_bridge/hotkeys.rs"]
+mod hotkeys;
+#[path = "macos_bridge/look_tab.rs"]
+mod look_tab;
+#[path = "macos_bridge/service.rs"]
+mod service;
+#[path = "macos_bridge/stage.rs"]
+mod stage;
+#[path = "macos_bridge/styles.rs"]
+mod styles;
+
 use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex};
+
+use hotkeys::keep_chosen;
+use service::{KEY, TEST};
+use stage::{COMMANDS_CHOSEN, FILLERS_CHOSEN};
 
 use super::{Access, Need, Recording};
 use crate::cloud::{Service, Target};
-use crate::demo::{Demo, Options, Stage};
-use crate::keys::{Bind, Hotkey, Pressed, Recorder, judge};
+use crate::keys::{Bind, Hotkey};
 use crate::langs::{self, Model};
-use crate::look::{self, Look, Rgb};
-use crate::settings::{self, NEWS, Settings, Slot};
-use crate::text::{ask, sentence};
-use crate::{api_key, audio, cloud, controller, hear, models, words};
+use crate::settings::{self, NEWS, Settings};
+use crate::text::ask;
+use crate::{audio, controller, hear, models, words};
 
 unsafe extern "C" {
     pub fn tad_ui_start();
@@ -57,8 +69,6 @@ pub extern "C" fn tad_free(p: *mut c_char) {
     }
 }
 
-// ---- Downloads ----
-
 #[derive(Default)]
 struct Download {
     bytes: AtomicU64,
@@ -96,64 +106,6 @@ fn status(m: &'static Model) -> Status {
     Status::Downloading(0.0)
 }
 
-// ---- The keys of the services ----
-
-/// What the window knows of a service's key in the Keychain. The system may ask the user before it answers, so every
-/// read and change is on a thread of its own, and the state has only what the last one found. Never the key itself.
-struct ApiKey {
-    /// Whether one is kept; None until the Keychain has answered.
-    saved: Option<bool>,
-    busy: bool,
-    problem: String,
-}
-
-const NO_KEY: ApiKey = ApiKey { saved: None, busy: false, problem: String::new() };
-
-/// In the order of `Service::ALL`, so that what is found for one service is never shown for another.
-static KEY: Mutex<[ApiKey; 3]> = Mutex::new([NO_KEY; 3]);
-
-/// Saves or removes the key, if asked, then looks whether there is one.
-fn ask_store(service: Service, change: Option<Option<String>>) {
-    let i = service as usize;
-    {
-        let mut keys = KEY.lock().unwrap();
-        // A look while a change is under way would lose what that one finds.
-        if change.is_none() && keys[i].busy {
-            return;
-        }
-        keys[i].busy = true;
-    }
-    if change.is_some() && service == Service::Server {
-        forget_test();
-    }
-    std::thread::spawn(move || {
-        let of = Target { service, ..Target::of(&settings::get()) };
-        let r = change.map_or(Ok(()), |v| api_key::save(&of, v.as_deref()));
-        let saved = Some(api_key::read(&of).is_some());
-        KEY.lock().unwrap()[i] = ApiKey { saved, busy: false, problem: r.err().unwrap_or_default() };
-    });
-}
-
-// ---- Trying the user's server ----
-
-struct Test {
-    /// What was tried; None if nothing was, or it no longer counts.
-    of: Option<Target>,
-    result: Option<Result<(), String>>,
-    /// So that a late answer to an earlier try is dropped.
-    round: u64,
-}
-
-static TEST: Mutex<Test> = Mutex::new(Test { of: None, result: None, round: 0 });
-
-fn forget_test() {
-    let mut t = TEST.lock().unwrap();
-    t.of = None;
-    t.round += 1;
-}
-
-// ---- Learning how the name is heard ----
-
 struct Hearing {
     /// The language being listened to, and the name it's for.
     now: Option<(String, String)>,
@@ -182,294 +134,6 @@ fn keep_heard() {
     }
 }
 
-// ---- Choosing a hotkey ----
-
-/// What the window says under a hotkey.
-struct Note {
-    slot: Slot,
-    text: String,
-    /// It's a refusal, not a piece of advice.
-    bad: bool,
-    /// The hotkey that someone else has, which the two can swap.
-    swap: Option<Hotkey>,
-}
-
-struct Choosing {
-    /// The hotkey being chosen, what keeps the keys coming here, and since when.
-    now: Option<(Slot, Recording, Instant)>,
-    keys: Option<Recorder>,
-    /// What is held so far.
-    holding: String,
-    /// What the keys came to, until the state is next asked for: the event tap must return fast.
-    done: Option<Pressed>,
-    note: Option<Note>,
-}
-
-static CHOOSING: Mutex<Choosing> = Mutex::new(Choosing { now: None, keys: None, holding: String::new(), done: None, note: None });
-
-impl Choosing {
-    /// Gives the keys back.
-    fn end(&mut self) {
-        (self.now, self.keys, self.done) = (None, None, None);
-        self.holding.clear();
-    }
-}
-
-/// Caps Lock and Fn: the event tap doesn't see them let go, so they can't be held to dictate.
-const CAPS_LOCK: u32 = 57;
-const FN: u32 = 63;
-
-/// Called in the event tap for every key while one is being chosen.
-fn pressed(code: u32, down: bool) {
-    // Fn is held to type F1 to F12 on a laptop: the key that comes with it is the one meant.
-    if code == FN {
-        return;
-    }
-    {
-        let mut c = CHOOSING.lock().unwrap();
-        if c.done.is_some() {
-            return;
-        }
-        let pressed = if down && code == CAPS_LOCK {
-            // As Fn, which Hovirka has no name for, so that it says it can't use this key.
-            Pressed::Done(vec![FN])
-        } else {
-            c.keys.get_or_insert_default().event(code, down)
-        };
-        match pressed {
-            Pressed::Nothing => return,
-            Pressed::Holding(held) => c.holding = held,
-            over => c.done = Some(over),
-        }
-    }
-    super::on_main(|_| unsafe { tad_ui_refresh() });
-}
-
-/// Takes what was pressed, on the main thread.
-fn keep_chosen() {
-    let (slot, hotkey, tip) = {
-        let mut c = CHOOSING.lock().unwrap();
-        let Some(&(slot, _, since)) = c.now.as_ref() else { return };
-        // The recording has ended by itself.
-        if since.elapsed() >= crate::platform::RECORD_FOR {
-            c.end();
-            c.note = None;
-            return;
-        }
-        let Some(done) = c.done.take() else { return };
-        let Pressed::Done(held) = done else {
-            c.end();
-            c.note = None;
-            return;
-        };
-        match judge(&held) {
-            // Still listening, so that another one can be pressed right away.
-            Err(why) => {
-                c.holding.clear();
-                c.note = Some(Note { slot, text: why, bad: true, swap: None });
-                return;
-            }
-            Ok(choice) => {
-                c.end();
-                (slot, choice.hotkey, choice.note)
-            }
-        }
-    };
-    offer(slot, hotkey, tip);
-}
-
-/// Gives the hotkey to this one, or if another has it, asks whether to swap.
-fn offer(slot: Slot, hotkey: Hotkey, tip: Option<String>) {
-    let s = settings::get();
-    let note = match s.user_of(hotkey, slot) {
-        Some(other) => {
-            let who = match other {
-                Slot::Lang(i) => s.binds.get(i).and_then(|b| langs::name(&b.lang)).unwrap_or("Another language"),
-                Slot::Undo => "The undo key",
-            };
-            Some(Note { slot, text: format!("{who} uses {} already.", hotkey.name()), bad: true, swap: Some(hotkey) })
-        }
-        None => {
-            change(|s| s.give(slot, hotkey));
-            tip.map(|text| Note { slot, text, bad: false, swap: None })
-        }
-    };
-    CHOOSING.lock().unwrap().note = note;
-}
-
-/// The window's number for a hotkey: a language's place, or -1 for undoing.
-fn slot(i: i32) -> Slot {
-    usize::try_from(i).map_or(Slot::Undo, Slot::Lang)
-}
-
-fn number(slot: Slot) -> i64 {
-    match slot {
-        Slot::Lang(i) => i as i64,
-        Slot::Undo => -1,
-    }
-}
-
-/// Starts choosing a hotkey: every key comes here until one is chosen, Esc, or `tad_record_stop`.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_record(i: i32) {
-    {
-        let mut c = CHOOSING.lock().unwrap();
-        c.end();
-        c.note = None;
-    }
-    let recording = super::record(pressed);
-    let mut c = CHOOSING.lock().unwrap();
-    match recording {
-        Ok(r) => c.now = Some((slot(i), r, Instant::now())),
-        Err(e) => c.note = Some(Note { slot: slot(i), text: e, bad: true, swap: None }),
-    }
-}
-
-/// The window was closed, or the user went elsewhere.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_record_stop() {
-    let mut c = CHOOSING.lock().unwrap();
-    if c.now.is_some() {
-        c.end();
-        c.note = None;
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_swap_keys() {
-    let note = CHOOSING.lock().unwrap().note.take();
-    if let Some(Note { slot, swap: Some(hotkey), .. }) = note {
-        change(|s| s.give(slot, hotkey));
-    }
-}
-
-/// Back to the key a language in that place gets at first; for undoing, to none.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_reset_key(i: i32) {
-    {
-        let mut c = CHOOSING.lock().unwrap();
-        c.end();
-        c.note = None;
-    }
-    match slot(i) {
-        Slot::Undo => change(|s| s.undo_key = None),
-        Slot::Lang(n) => {
-            if let Some(first) = Hotkey::first(n) {
-                offer(Slot::Lang(n), first, None);
-            }
-        }
-    }
-}
-
-// ---- Trying a style ----
-
-struct Trial {
-    /// The style that was tried, as the window sent it, and who was asked.
-    name: String,
-    how: String,
-    to: Target,
-    result: Option<Result<String, String>>,
-    /// So that a late answer to an earlier try is dropped.
-    round: u64,
-}
-
-static TRIAL: Mutex<Option<Trial>> = Mutex::new(None);
-static ROUNDS: AtomicU64 = AtomicU64::new(0);
-
-/// Rewrites the sample as if the style had been asked for aloud. Takes seconds.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_try_style(name: *const c_char, how: *const c_char) {
-    let (name, how) = (arg(name), arg(how));
-    let s = settings::get();
-    let to = Target::of(&s);
-    let request = ask::in_style(&name, &how);
-    let round = ROUNDS.fetch_add(1, Relaxed) + 1;
-    let result = (!s.cloud).then(|| Err("Switch on Rewrite with AI first.".to_string()));
-    *TRIAL.lock().unwrap() = Some(Trial { name, how, to: to.clone(), result, round });
-    if !s.cloud {
-        return;
-    }
-    std::thread::spawn(move || {
-        let r = cloud::ask(&to, ask::EXAMPLE, &request).map_err(|e| sentence(&e));
-        if let Some(t) = TRIAL.lock().unwrap().as_mut().filter(|t| t.round == round) {
-            t.result = Some(r);
-        }
-        super::on_main(|_| unsafe { tad_ui_refresh() });
-    });
-}
-
-/// What is wrong with a style; empty if nothing is.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_style_error(name: *const c_char, how: *const c_char) -> *mut c_char {
-    give(ask::style_error(&arg(name), &arg(how)).unwrap_or("").to_string())
-}
-
-/// The user's styles, "name = how" in each line.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_set_styles(text: *const c_char) {
-    let text = arg(text);
-    change(|s| s.styles = words::lines(&text));
-}
-
-// ---- The look ----
-
-fn hex([r, g, b]: Rgb) -> String {
-    format!("#{r:02x}{g:02x}{b:02x}")
-}
-
-/// What the Look tab offers, which doesn't change.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_looks() -> *mut c_char {
-    let themes: Vec<String> = look::THEMES
-        .iter()
-        .map(|t| {
-            format!(
-                "{{\"id\":{},\"name\":{},\"back\":{},\"text\":{},\"pale\":{},\"accent\":{},\"button\":{}}}",
-                js(t.id), js(t.name), js(&hex(t.back)), js(&hex(t.text)), js(&hex(t.pale)), js(&hex(t.accent)), js(&hex(t.button))
-            )
-        })
-        .collect();
-    let swatches: Vec<String> = look::SWATCHES.iter().map(|(name, c)| format!("{{\"name\":{},\"color\":{}}}", js(name), js(&hex(*c)))).collect();
-    let places: Vec<String> = look::PLACES.iter().map(|p| js(p)).collect();
-    let sizes: Vec<String> = look::SIZES.iter().map(|z| z.to_string()).collect();
-    give(format!("{{\"themes\":[{}],\"swatches\":[{}],\"places\":[{}],\"sizes\":[{}]}}", themes.join(","), swatches.join(","), places.join(","), sizes.join(",")))
-}
-
-fn look_state(l: &Look) -> String {
-    format!(
-        "{{\"theme\":{},\"color\":{},\"accent\":{},\"button\":{},\"size\":{},\"lines\":{},\"solid\":{},\"place\":{},\"wave\":{},\"tags\":{},\"windows\":{}}}",
-        l.theme,
-        js(&hex(l.color.unwrap_or(l.theme().accent))),
-        js(&hex(l.accent())),
-        js(&hex(l.theme().button)),
-        l.size,
-        l.lines,
-        l.solid,
-        l.place,
-        l.wave,
-        l.tags,
-        l.windows as i32
-    )
-}
-
-/// One setting of the look, named and written as in the settings file.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_set_look(name: *const c_char, value: *const c_char) {
-    let (name, value) = (arg(name), arg(value));
-    change(|s| {
-        s.look.read(&name, &value);
-        // A theme comes with its own color.
-        if name == "theme" {
-            s.look.color = None;
-        }
-    });
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_reset_look() {
-    change(|s| s.look = Look::FIRST);
-}
-
 /// Whether this run is the first after an update, until the user has looked at the news.
 static FRESH: AtomicBool = AtomicBool::new(false);
 
@@ -479,8 +143,6 @@ pub fn updated() {
 
 /// So that the settings window reads the snippets again, which it otherwise keeps as typed.
 static ADDED: AtomicU64 = AtomicU64::new(0);
-
-// ---- State ----
 
 fn access(a: Access) -> &'static str {
     match a {
@@ -583,36 +245,9 @@ fn state_of_new(s: &Settings) -> String {
             format!("{{\"lang\":{},\"langName\":{},\"heard\":{},\"problem\":{}}}", js(&b.lang), js(langs::name(&b.lang).unwrap_or("?")), js(heard), js(problem))
         })
         .collect();
-    let styles: Vec<String> = s
-        .styles
-        .iter()
-        .map(|e| {
-            let (name, how) = e.split_once('=').unwrap_or((e, ""));
-            format!("{{\"name\":{},\"how\":{}}}", js(name.trim()), js(how.trim()))
-        })
-        .collect();
-    let trial = TRIAL.lock().unwrap().as_ref().filter(|t| t.to == to).map_or("null".to_string(), |t| {
-        let (answer, error) = match &t.result {
-            Some(Ok(a)) => (a.as_str(), ""),
-            Some(Err(e)) => ("", e.as_str()),
-            None => ("", ""),
-        };
-        format!(
-            "{{\"name\":{},\"how\":{},\"said\":{},\"busy\":{},\"answer\":{},\"error\":{}}}",
-            js(&t.name), js(&t.how), js(ask::EXAMPLE), t.result.is_none(), js(answer), js(error)
-        )
-    });
-    let (recording, holding, note) = {
-        let c = CHOOSING.lock().unwrap();
-        let note = c.note.as_ref().map_or("null".to_string(), |n| {
-            format!("{{\"slot\":{},\"text\":{},\"bad\":{},\"swap\":{}}}", number(n.slot), js(&n.text), n.bad, n.swap.is_some())
-        });
-        (c.now.as_ref().map_or("null".to_string(), |n| number(n.0).to_string()), js(&c.holding), note)
-    };
-    let look = look_state(&s.look);
+    let (styles, keys, look) = (styles::state(s, &to), hotkeys::state(), look_tab::state(&s.look));
     format!(
-        "\"styles\":[{}],\"trial\":{trial},\"recording\":{recording},\"holding\":{holding},\"note\":{note},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{},\"fresh\":{},\"added\":{}",
-        styles.join(","),
+        "{styles},{keys},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{},\"fresh\":{},\"added\":{}",
         s.service as usize,
         js(&s.server),
         js(&s.model),
@@ -641,8 +276,6 @@ pub extern "C" fn tad_microphones() -> *mut c_char {
     give(format!("[{}]", all.join(",")))
 }
 
-// ---- Commands ----
-
 fn change(f: impl FnOnce(&mut Settings)) {
     let mut s = settings::get();
     f(&mut s);
@@ -666,11 +299,7 @@ pub extern "C" fn tad_add_language(code: *const c_char) {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_remove_language(index: i32) {
     // The places of the others change, so what was said about a key no longer fits.
-    {
-        let mut c = CHOOSING.lock().unwrap();
-        c.end();
-        c.note = None;
-    }
+    hotkeys::forget();
     change(|s| {
         if (index as usize) < s.binds.len() {
             s.binds.remove(index as usize);
@@ -724,73 +353,6 @@ pub extern "C" fn tad_set_fillers(on: bool) {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_set_cloud(on: bool) {
     change(|s| s.cloud = on);
-}
-
-/// The place in `Service::ALL`; the choice is what the window shows, so a key typed for one never goes to another.
-fn service(i: i32) -> Service {
-    usize::try_from(i).ok().and_then(|i| Service::ALL.get(i).copied()).unwrap_or(Service::Claude)
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_set_service(i: i32) {
-    change(|s| s.service = service(i));
-    ask_store(service(i), None);
-}
-
-/// Looks whether there is a key, for a window that opens.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_read_key() {
-    ask_store(settings::get().service, None);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_save_key(of: i32, key: *const c_char) {
-    let key = arg(key).trim().to_string();
-    if !key.is_empty() {
-        ask_store(service(of), Some(Some(key)));
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_remove_key(of: i32) {
-    ask_store(service(of), Some(None));
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_set_server(address: *const c_char) {
-    let address = arg(address).trim().to_string();
-    forget_test();
-    change(|s| s.server = address);
-    // The key is for the address it was given with.
-    ask_store(Service::Server, None);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_set_model(model: *const c_char) {
-    let model = arg(model).trim().to_string();
-    forget_test();
-    change(|s| s.model = model);
-}
-
-/// Tries the server with the key just typed, or else the one kept. May take a minute, so on a thread of its own.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_test(key: *const c_char) {
-    let typed = arg(key).trim().to_string();
-    let to = Target::of(&settings::get());
-    let round = {
-        let mut t = TEST.lock().unwrap();
-        t.round += 1;
-        (t.of, t.result) = (Some(to.clone()), None);
-        t.round
-    };
-    std::thread::spawn(move || {
-        let key = if typed.is_empty() { api_key::read(&to) } else { Some(typed) };
-        let r = cloud::test(&to, key.as_deref());
-        let mut t = TEST.lock().unwrap();
-        if t.round == round {
-            t.result = Some(r);
-        }
-    });
 }
 
 #[unsafe(no_mangle)]
@@ -884,101 +446,4 @@ pub extern "C" fn tad_ask_permission(need: i32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_quit() {
     super::single::exit()
-}
-
-// ---- The stage of the tour and of "What's new" ----
-
-/// What each step of the tour plays, and last what the news play.
-const GROUPS: [&[Demo]; 6] = [
-    &[Demo::Hold],
-    &[Demo::Free],
-    &[Demo::Line, Demo::Um, Demo::Undo],
-    &[Demo::Name, Demo::Snippet, Demo::Own],
-    &[Demo::Friendlier, Demo::Shorter, Demo::English],
-    &[Demo::Friendlier, Demo::Free, Demo::Line, Demo::Undo, Demo::Snippet],
-];
-
-/// In the order of `Demo`, whose place in it is what the window knows it by.
-const DEMOS: [Demo; 11] = [
-    Demo::Hold,
-    Demo::Free,
-    Demo::Line,
-    Demo::Um,
-    Demo::Undo,
-    Demo::Name,
-    Demo::Snippet,
-    Demo::Own,
-    Demo::Friendlier,
-    Demo::Shorter,
-    Demo::English,
-];
-
-/// The tour's and the news'.
-static STAGES: Mutex<[Option<Stage>; 2]> = Mutex::new([None, None]);
-
-/// Whether the user has changed these switches since the tour or the news were opened. Until then the stage plays
-/// with them on, to show what they do.
-static COMMANDS_CHOSEN: AtomicBool = AtomicBool::new(false);
-static FILLERS_CHOSEN: AtomicBool = AtomicBool::new(false);
-
-/// The stages' clock.
-fn now() -> Duration {
-    static START: OnceLock<Instant> = OnceLock::new();
-    START.get_or_init(Instant::now).elapsed()
-}
-
-fn on_stage<T>(window: i32, f: impl FnOnce(&mut Stage) -> T) -> Option<T> {
-    STAGES.lock().unwrap().get_mut(window as usize)?.as_mut().map(f)
-}
-
-/// `still` is for users who want less motion. `fresh` for a window that opens, not a step within it.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_stage_open(window: i32, group: i32, still: bool, fresh: bool) {
-    let Some(demos) = GROUPS.get(group as usize) else { return };
-    if fresh {
-        COMMANDS_CHOSEN.store(false, Relaxed);
-        FILLERS_CHOSEN.store(false, Relaxed);
-    }
-    if let Some(stage) = STAGES.lock().unwrap().get_mut(window as usize) {
-        *stage = Some(Stage::new(demos, still, now()));
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_stage_play(window: i32, demo: i32) {
-    if let Some(&demo) = DEMOS.get(demo as usize) {
-        on_stage(window, |s| s.play(demo, now()));
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_stage_press(window: i32) {
-    on_stage(window, |s| s.press(now()));
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_stage_release(window: i32) {
-    on_stage(window, |s| s.release(now()));
-}
-
-/// What to draw now, as JSON. `say` and `types` are the user's own snippet, as they type it.
-#[unsafe(no_mangle)]
-pub extern "C" fn tad_stage_view(window: i32, say: *const c_char, types: *const c_char) -> *mut c_char {
-    let s = settings::get();
-    let commands = s.commands || !COMMANDS_CHOSEN.load(Relaxed);
-    let fillers = s.fillers || !FILLERS_CHOSEN.load(Relaxed);
-    let o = Options { commands, fillers, name: s.name, service: s.service, say: arg(say), types: arg(types) };
-    let Some(v) = on_stage(window, |stage| stage.view(&o, now())) else { return give(String::new()) };
-    let words: Vec<String> = v.words.iter().map(|w| format!("{{\"text\":{},\"look\":{}}}", js(&w.text), w.look as i32)).collect();
-    give(format!(
-        "{{\"demo\":{},\"typed\":{},\"words\":[{}],\"lang\":{},\"lit\":{},\"loud\":{:.2},\"hint\":{},\"moving\":{}}}",
-        v.demo as i32,
-        js(&v.typed),
-        words.join(","),
-        js(v.lang),
-        v.lit,
-        v.loud,
-        js(v.hint),
-        v.moving
-    ))
 }

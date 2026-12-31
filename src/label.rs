@@ -6,11 +6,18 @@
 //! It's drawn here, the same for every system, on a thread of its own so that neither the keys nor the recognition
 //! wait for it. The system only turns lines into pictures and puts the result on screen (`Screen`).
 
+mod lines;
+mod paint;
+
 use std::collections::{BTreeMap, VecDeque};
 use std::ops::Range;
 use std::sync::{Mutex, OnceLock};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
+
+pub use lines::within;
+use lines::*;
+use paint::*;
 
 use crate::audio;
 use crate::look::{self, Look};
@@ -176,89 +183,6 @@ fn voice(time: f32) -> f32 {
     (0.55 + 0.25 * (time * 7.3).sin() + 0.2 * (time * 2.9).sin()).clamp(0.0, 1.0)
 }
 
-/// Where a line may end: after a space, and between the characters of languages written without spaces.
-fn may_break(before: char, after: char) -> bool {
-    let alone = |c| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}');
-    before == ' ' || ((alone(before) || alone(after)) && !"。、，．！？：；）」』ー々っゃゅょッャュョ.,!?:;)".contains(after))
-}
-
-/// A text cut into lines. Finished lines stay as they are when words are added.
-#[derive(Default)]
-struct Lines {
-    text: String,
-    /// Where each line ends.
-    ends: Vec<usize>,
-}
-
-impl Lines {
-    fn set(&mut self, text: &str, mut fits: impl FnMut(&str) -> bool) {
-        let same = self.text.char_indices().zip(text.chars()).find(|((_, a), b)| a != b).map_or(self.text.len().min(text.len()), |((i, _), _)| i);
-        // Where a line ends depends on the word after it.
-        let keep = self.ends.iter().skip(1).take_while(|e| **e < same).count();
-        self.ends.truncate(keep);
-        self.text = text.into();
-        let mut from = self.ends.last().copied().unwrap_or(0);
-        while from < text.len() {
-            from += line_length(&text[from..], &mut fits);
-            self.ends.push(from);
-        }
-    }
-
-    /// Where a line's words are in the text, without the spaces around them.
-    fn range(&self, i: usize) -> Range<usize> {
-        let from = if i == 0 { 0 } else { self.ends[i - 1] };
-        let line = &self.text[from..self.ends[i]];
-        let start = from + line.len() - line.trim_start().len();
-        start..start + line.trim().len()
-    }
-
-    fn line(&self, i: usize) -> &str {
-        &self.text[self.range(i)]
-    }
-}
-
-/// The parts of `marks` that fall into this line of the text, counted from the line's start.
-pub fn within(marks: &[Range<usize>], line: Range<usize>) -> Vec<Range<usize>> {
-    let cut = marks.iter().map(|m| m.start.max(line.start)..m.end.min(line.end));
-    cut.filter(|m| !m.is_empty()).map(|m| m.start - line.start..m.end - line.start).collect()
-}
-
-/// Scripts written from right to left. In their lines, the width of what comes before a place doesn't tell where on
-/// screen it is.
-fn right_to_left(c: char) -> bool {
-    matches!(c, '\u{0590}'..='\u{08FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}' | '\u{10800}'..='\u{10FFF}' | '\u{1E800}'..='\u{1EFFF}')
-}
-
-/// Where the marked parts of a line are on screen, from the line's left edge.
-fn spans(screen: &mut impl Screen, text: &str, marks: &[Range<usize>], scale: f32) -> Vec<(f32, f32)> {
-    // Better all white than the wrong part blue.
-    if marks.is_empty() || text.chars().any(right_to_left) {
-        return Vec::new();
-    }
-    // To the line's end, no matter how the picture was rounded.
-    let mut to = |end: usize| match end {
-        0 => 0.0,
-        n if n == text.len() => f32::MAX,
-        n => screen.width(&text[..n], scale),
-    };
-    // A space before a mark isn't measured: some systems leave it out at the end, and some don't.
-    marks.iter().map(|m| (to(text[..m.start].trim_end().len()), to(m.end))).collect()
-}
-
-/// How much of the text goes on its first line.
-fn line_length(text: &str, fits: &mut impl FnMut(&str) -> bool) -> usize {
-    // No line holds more than this.
-    let part = &text[..text.char_indices().nth(200).map_or(text.len(), |c| c.0)];
-    if part.len() == text.len() && fits(text.trim_end()) {
-        return text.len();
-    }
-    let mut longest = |places: &[usize]| places.partition_point(|&p| fits(part[..p].trim_end())).checked_sub(1).map(|i| places[i]);
-    let places = || part.char_indices().zip(part.chars().skip(1)).map(|((i, a), b)| (i + a.len_utf8(), a, b));
-    let good: Vec<usize> = places().filter(|p| may_break(p.1, p.2)).map(|p| p.0).collect();
-    // A word that's too long for a line is cut anywhere.
-    longest(&good).or_else(|| longest(&places().map(|p| p.0).collect::<Vec<_>>())).unwrap_or(part.chars().next().map_or(1, char::len_utf8))
-}
-
 /// How long a preview has been on screen, and in what steps; exact in binary, so the same time gives the same picture.
 const PREVIEW: f32 = 2.0;
 const PREVIEW_STEP: f32 = 1.0 / 64.0;
@@ -291,9 +215,6 @@ const GAP: f32 = 36.0;
 /// How far the gradient reaches beyond the contents: at the sides, above, and below. Towards an edge of the screen that
 /// the words are at, it reaches that edge.
 const SOFT: [f32; 3] = [170.0, 110.0, 110.0];
-/// How dense the cloud is in its middle, and how far out (from 0 to 1) it stays that dense.
-const CLOUD: f32 = 0.94;
-const CORE: f32 = 0.38;
 /// The same as SOFT for a background that can't be see-through.
 const HARD: [f32; 3] = [22.0, 12.0, 0.0];
 /// And for a box that was asked for.
@@ -305,77 +226,8 @@ const TRAVEL: f32 = 0.55;
 /// Loudness is remembered this many times a second.
 const RATE: f32 = 60.0;
 
-type Rgb = [f32; 3];
 /// For problems; made darker where it couldn't be seen.
 const ORANGE: look::Rgb = [255, 159, 10];
-
-fn rgb(c: look::Rgb) -> Rgb {
-    c.map(f32::from)
-}
-
-fn smooth(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-/// A cloud that rises from the edge of the screen: half an ellipse standing on that edge, solid in the middle and
-/// dissolving towards its rim, so that it looks round rather than like a blurred box. It can be wider than an ellipse:
-/// it stays as it is in the middle for `flat` to the sides, or, in a corner, for `flat` from the side of the screen,
-/// `right` or left.
-fn gradient(w: usize, h: usize, back: Rgb, top: bool, flat: f32, right: Option<bool>) -> Vec<u8> {
-    let (middle, ry) = (w as f32 / 2.0, h as f32);
-    let mut pixels = Vec::with_capacity(w * h * 4);
-    let mut noise = 0x9E37_79B9u32;
-    for y in 0..h {
-        let from_edge = if top { y as f32 + 0.5 } else { h as f32 - y as f32 - 0.5 };
-        let dy = from_edge / ry;
-        for x in 0..w {
-            let (from, all) = match right {
-                None => ((x as f32 + 0.5 - middle).abs(), middle),
-                Some(right) => (if right { w as f32 - x as f32 - 0.5 } else { x as f32 + 0.5 }, w as f32),
-            };
-            let dx = (from - flat).max(0.0) / (all - flat).max(1.0);
-            let r = (dx * dx + dy * dy).sqrt();
-            let a = CLOUD * smooth(1.0 - (r - CORE) / (1.0 - CORE)).powf(1.4);
-            // A little noise, or the gradient would show steps.
-            noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            let alpha = (a * 255.0 + (noise >> 24) as f32 / 256.0) as u8;
-            pixels.extend([back[2], back[1], back[0]].map(|v| ((v * a + 0.5) as u8).min(alpha)));
-            pixels.push(alpha);
-        }
-    }
-    pixels
-}
-
-/// A flat box. Its corners are cut here if the picture can be see-through (`radius` over 0), and by the system if not.
-fn flat_box(w: usize, h: usize, back: Rgb, radius: f32) -> Vec<u8> {
-    let mut pixels = [back[2] as u8, back[1] as u8, back[0] as u8, 255].repeat(w * h);
-    let radius = radius.min(w.min(h) as f32 / 2.0);
-    let corner = radius.ceil() as usize;
-    for y in (0..h).filter(|y| *y < corner || *y + corner >= h) {
-        for x in (0..w).filter(|x| *x < corner || *x + corner >= w) {
-            let past = |at: usize, len: usize| (radius - (at as f32 + 0.5).min(len as f32 - at as f32 - 0.5)).max(0.0);
-            let cover = (radius + 0.5 - past(x, w).hypot(past(y, h))).clamp(0.0, 1.0);
-            pixels[(y * w + x) * 4..][..4].iter_mut().for_each(|p| *p = (*p as f32 * cover + 0.5) as u8);
-        }
-    }
-    pixels
-}
-
-/// How strong a line is that is `up` lines above the bottom one, with `most` lines to be seen. It fades out on its way
-/// above those.
-fn strength(up: f32, most: usize, older: [f32; 2]) -> f32 {
-    let steps = [1.0, older[0], older[1]];
-    let last = most - 1;
-    if up < 0.0 {
-        1.0 + up
-    } else if up < last as f32 {
-        let i = up as usize;
-        steps[i] + (steps[i + 1] - steps[i]) * (up - i as f32)
-    } else {
-        steps[last] * (1.0 - (up - last as f32) * 1.25)
-    }
-}
 
 /// A line on screen.
 struct Row {
