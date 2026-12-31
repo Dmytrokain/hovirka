@@ -106,7 +106,6 @@ mod tests {
     use eframe::egui::{Pos2, Rect, Shape};
 
     use super::*;
-    use crate::cloud::Service;
     use crate::keys::{Bind, Hotkey};
     use crate::slang::{Chosen, SETS};
     use crate::tr::{self, Ui as Lang};
@@ -174,6 +173,8 @@ mod tests {
         Settings { binds: binds.into(), undo_key: Some(key("Numpad 2")), styles: Vec::new(), name: "Jarvis".into(), heard: Vec::new(), cloud: true, ui: Some(Lang::Ukrainian), ..settings::get() }
     }
 
+    // On macOS these windows are SwiftUI ones, and the longer names of its keys have no room here.
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn the_tabs_fit_in_ukrainian() {
         let (mut w, ctx) = window(Mode::Panel, long());
@@ -185,9 +186,9 @@ mod tests {
         }
         check("dictation", texts(&mut w, &ctx, Window::dictation_tab), &[]);
         check("look", texts(&mut w, &ctx, Window::look_tab), &[]);
-        for (i, service) in Service::ALL.into_iter().enumerate() {
+        for (i, service) in crate::cloud::Service::ALL.into_iter().enumerate() {
             w.s.service = service;
-            w.keys[i].saved = Some(service == Service::Gpt);
+            w.keys[i].saved = Some(service == crate::cloud::Service::Gpt);
             check("ai", texts(&mut w, &ctx, Window::ai_tab), &["Jarvis"]);
         }
         w.styles = Styles::of(&["for customers = short".into()]);
@@ -213,6 +214,8 @@ mod tests {
         }
     }
 
+    // On macOS these windows are SwiftUI ones, and the longer names of its keys have no room here.
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn the_setup_fits_in_ukrainian() {
         let (mut w, ctx) = window(Mode::Setup, long());
