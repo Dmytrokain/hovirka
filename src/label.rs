@@ -6,6 +6,7 @@
 //! wait for it. The system only turns lines into pictures and puts the result on screen (`Screen`).
 
 use std::collections::{BTreeMap, VecDeque};
+use std::ops::Range;
 use std::sync::{Mutex, OnceLock};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
@@ -65,7 +66,10 @@ pub trait Screen {
     fn hide(&mut self);
 }
 
-static LABEL: OnceLock<Sender<Option<(Mood, String)>>> = OnceLock::new();
+/// What to show: the mood, the text, and the parts of it to color. None hides.
+type Message = Option<(Mood, String, Vec<Range<usize>>)>;
+
+static LABEL: OnceLock<Sender<Message>> = OnceLock::new();
 /// What is shown at the two ends of the wave: the language, and the key that is held.
 static TAGS: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
 
@@ -85,14 +89,21 @@ pub fn start<S: Screen>(screen: impl FnOnce() -> Result<S, String> + Send + 'sta
 }
 
 pub fn show(mood: Mood, text: &str) {
-    _ = LABEL.get().map(|l| l.send(Some((mood, text.into()))));
+    _ = LABEL.get().map(|l| l.send(Some((mood, text.into(), Vec::new()))));
+}
+
+/// The words so far, with the parts that will be followed, not typed, in blue. `marks` are bytes of `text`, in order:
+/// see `text::commands_in`.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub fn show_live(text: &str, marks: Vec<Range<usize>>) {
+    _ = LABEL.get().map(|l| l.send(Some((Mood::Live, text.into(), marks))));
 }
 
 pub fn hide() {
     _ = LABEL.get().map(|l| l.send(None));
 }
 
-fn run<S: Screen>(mut screen: S, rx: Receiver<Option<(Mood, String)>>) {
+fn run<S: Screen>(mut screen: S, rx: Receiver<Message>) {
     let mut label = Label::default();
     let mut last = Instant::now();
     loop {
@@ -109,7 +120,7 @@ fn run<S: Screen>(mut screen: S, rx: Receiver<Option<(Mood, String)>>) {
             msg = Some(m);
         }
         match msg {
-            Some(Some((mood, text))) => label.set(&mut screen, mood, &text),
+            Some(Some((mood, text, marks))) => label.set(&mut screen, mood, &text, &marks),
             Some(None) => label.leaving = true,
             None => {}
         }
@@ -153,17 +164,45 @@ impl Lines {
         }
     }
 
-    fn line(&self, i: usize) -> &str {
+    /// Where a line's words are in the text, without the spaces around them.
+    fn range(&self, i: usize) -> Range<usize> {
         let from = if i == 0 { 0 } else { self.ends[i - 1] };
-        self.text[from..self.ends[i]].trim()
+        let line = &self.text[from..self.ends[i]];
+        let start = from + line.len() - line.trim_start().len();
+        start..start + line.trim().len()
+    }
+
+    fn line(&self, i: usize) -> &str {
+        &self.text[self.range(i)]
     }
 }
 
 /// The parts of `marks` that fall into this line of the text, counted from the line's start.
-#[allow(dead_code)]
-pub fn within(marks: &[std::ops::Range<usize>], line: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
-    _ = (marks, line);
-    Vec::new()
+pub fn within(marks: &[Range<usize>], line: Range<usize>) -> Vec<Range<usize>> {
+    let cut = marks.iter().map(|m| m.start.max(line.start)..m.end.min(line.end));
+    cut.filter(|m| !m.is_empty()).map(|m| m.start - line.start..m.end - line.start).collect()
+}
+
+/// Scripts written from right to left. In their lines, the width of what comes before a place doesn't tell where on
+/// screen it is.
+fn right_to_left(c: char) -> bool {
+    matches!(c, '\u{0590}'..='\u{08FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}' | '\u{10800}'..='\u{10FFF}' | '\u{1E800}'..='\u{1EFFF}')
+}
+
+/// Where the marked parts of a line are on screen, from the line's left edge.
+fn spans(screen: &mut impl Screen, text: &str, marks: &[Range<usize>], scale: f32) -> Vec<(f32, f32)> {
+    // Better all white than the wrong part blue.
+    if marks.is_empty() || text.chars().any(right_to_left) {
+        return Vec::new();
+    }
+    // To the line's end, no matter how the picture was rounded.
+    let mut to = |end: usize| match end {
+        0 => 0.0,
+        n if n == text.len() => f32::MAX,
+        n => screen.width(&text[..n], scale),
+    };
+    // A space before a mark isn't measured: some systems leave it out at the end, and some don't.
+    marks.iter().map(|m| (to(text[..m.start].trim_end().len()), to(m.end))).collect()
 }
 
 /// How much of the text goes on its first line.
@@ -256,6 +295,9 @@ struct Row {
     big: bool,
     /// How wide the text is up to its last word.
     settled: f32,
+    /// The parts to color, as bytes of the text, and where they are on screen.
+    marks: Vec<Range<usize>>,
+    blue: Vec<(f32, f32)>,
     /// Glides to the text's width, so that new words push the others aside smoothly.
     width: f32,
     opacity: f32,
@@ -292,7 +334,7 @@ impl Label {
         self.mood.is_none() || (self.leaving && self.opacity <= 0.0)
     }
 
-    fn set(&mut self, screen: &mut impl Screen, mood: Mood, text: &str) {
+    fn set(&mut self, screen: &mut impl Screen, mood: Mood, text: &str, marks: &[Range<usize>]) {
         let place = screen.place();
         let s = place.scale;
         let fresh = self.idle();
@@ -325,19 +367,27 @@ impl Label {
                 Some(at) if big && mood == Mood::Live => screen.width(&text[..at], size),
                 _ => f32::MAX,
             };
+            let marks = within(marks, self.lines.range(i));
+            // The color may change while the text stays.
+            let same = self.rows.get(&i).is_some_and(|r| r.text == text && r.big == big);
+            if let Some(r) = self.rows.get_mut(&i).filter(|_| same) {
+                r.settled = settled;
+                if r.marks != marks {
+                    (r.blue, r.marks) = (spans(screen, text, &marks, size), marks);
+                }
+                continue;
+            }
+            let (mask, blue) = (screen.line(text, size), spans(screen, text, &marks, size));
             match self.rows.get_mut(&i) {
-                Some(r) if r.text == text && r.big == big => r.settled = settled,
                 Some(r) => {
-                    let mask = screen.line(text, size);
                     // A line that changes size takes its new width at once, or it would seem to shrink into place.
                     if r.big != big {
                         r.width = mask.w as f32;
                     }
-                    (r.text, r.mask, r.big, r.settled) = (text.into(), mask, big, settled);
+                    (r.text, r.mask, r.big, r.settled, r.marks, r.blue) = (text.into(), mask, big, settled, marks, blue);
                 }
                 None => {
-                    let mask = screen.line(text, size);
-                    self.rows.insert(i, Row { text: text.into(), width: mask.w as f32, mask, big, settled, opacity: 0.0 });
+                    self.rows.insert(i, Row { text: text.into(), width: mask.w as f32, mask, big, settled, marks, blue, opacity: 0.0 });
                 }
             }
         }
@@ -489,7 +539,8 @@ impl Label {
                 let unsure = ((x as f32 - r.settled) / (4.0 * s)).clamp(0.0, 1.0);
                 let sure = 1.0 - (1.0 - UNSURE) * unsure;
                 let tint = if r.big { unsure } else { 1.0 };
-                let ink: Rgb = std::array::from_fn(|c| TEXT[c] + (PALE[c] - TEXT[c]) * tint);
+                let followed = r.blue.iter().any(|&(from, to)| (from..to).contains(&(x as f32 + 0.5)));
+                let ink: Rgb = if followed { BLUE } else { std::array::from_fn(|c| TEXT[c] + (PALE[c] - TEXT[c]) * tint) };
                 // A light that passes over the text while there's nothing to read yet.
                 let light = if sweep { 0.62 + 0.38 * (1.0 - ((at / (150.0 * s) - self.time * 0.9).rem_euclid(2.0) - 1.0).abs() * 2.2).max(0.0) } else { 1.0 };
                 let cover = |y: usize| r.mask.alpha.get(y * r.mask.w + x).copied().unwrap_or(0) as f32 / 255.0;
@@ -529,6 +580,11 @@ pub fn demo(text: &str) {
         wait(130);
     }
     wait(700);
+    // A request and a command turn blue.
+    let asked = "Milk and bread, new line, eggs. Hovirka, make it friendlier";
+    let marks: Vec<_> = ["new line", "Hovirka"].iter().filter_map(|p| asked.find(p)).collect();
+    show_live(asked, vec![marks[0]..marks[0] + "new line".len(), marks[1]..asked.len()]);
+    wait(2500);
     show(Mood::Working, "Transcribing…");
     wait(1300);
     show(Mood::Problem, "No speech heard");
@@ -591,13 +647,52 @@ mod tests {
     }
 
     #[test]
+    fn colors_what_is_marked() {
+        // The newest line is "one two three", and the one before it takes the start of the request.
+        let mut screen = Fake(Place { scale: 1.0, width: 1000.0, glass: false });
+        let text = format!("{}one two three", "word ".repeat(14));
+        let at = text.find("two").unwrap();
+        let mut l = Label::default();
+        // Blue has much more green than red, unlike white and pale.
+        let blue = |l: &mut Label| {
+            for _ in 0..60 {
+                l.step(0.016, 0.0);
+            }
+            let f = l.draw();
+            let row = &l.rows[l.rows.keys().next_back().unwrap()];
+            let left = ((f.w as f32 - row.width) / 2.0).round() as usize;
+            // The row of pixels through the middle of the newest line.
+            let y = (HARD[1] + l.height * LINE - LINE / 2.0 + 4.0) as usize;
+            (0..row.mask.w).map(|x| { let p = &f.pixels[(y * f.w + left + x) * 4..]; p[1] as f32 > 1.7 * p[2] as f32 }).collect::<Vec<_>>()
+        };
+        // Set twice: the color changes while the text stays.
+        l.set(&mut screen, Mood::Live, &text, &[]);
+        assert!(blue(&mut l).iter().all(|b| !b));
+        l.set(&mut screen, Mood::Live, &text, std::slice::from_ref(&(at..at + 3)));
+        let drawn = blue(&mut l);
+        let line = l.lines.line(l.lines.ends.len() - 1).to_string();
+        let start = line.find("two").unwrap();
+        // The fake screen's letters are all 9 wide.
+        for (x, b) in drawn.iter().enumerate() {
+            let inside = (9 * (start - 1)..9 * (start + 3)).contains(&x);
+            assert_eq!(*b, inside, "{x}");
+        }
+        // A mark that begins in the older line goes on in the newest one.
+        l.set(&mut screen, Mood::Live, &text, std::slice::from_ref(&(5..text.len())));
+        assert!(l.rows.values().all(|r| !r.blue.is_empty()));
+        assert!(blue(&mut l)[..9 * start].iter().all(|b| *b));
+        // Right to left, nothing is colored.
+        assert!(spans(&mut screen, "שלום עולם", std::slice::from_ref(&(0..8)), 1.0).is_empty());
+    }
+
+    #[test]
     fn draws_every_state() {
         for (glass, scale, width) in [(true, 1.0, 1000.0), (true, 2.0, 700.0), (false, 1.25, 1000.0)] {
             let mut screen = Fake(Place { scale, width, glass });
             let mut l = Label::default();
             let long = "слово ".repeat(60);
             for (mood, text) in [(Mood::Listening, "Listening"), (Mood::Live, "one"), (Mood::Live, &long), (Mood::Live, "less"), (Mood::Working, "…"), (Mood::Problem, "No"), (Mood::Live, "")] {
-                l.set(&mut screen, mood, text);
+                l.set(&mut screen, mood, text, &[]);
                 for _ in 0..60 {
                     l.step(0.016, 1.0);
                     let f = l.draw();
