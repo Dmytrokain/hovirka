@@ -500,6 +500,7 @@
       "wave": 11,
       "agent": "builder",
       "files": [
+        "src/demo.rs",
         "src/tour_window.rs",
         "src/cli.rs",
         "src/main.rs",
