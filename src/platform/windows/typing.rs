@@ -87,8 +87,9 @@ pub fn copy(hwnd: HWND, text: &str) {
         EmptyClipboard();
         let t = w(text);
         let mem = GlobalAlloc(GMEM_MOVEABLE, t.len() * 2);
-        if !mem.is_null() {
-            std::ptr::copy_nonoverlapping(t.as_ptr(), GlobalLock(mem) as *mut u16, t.len());
+        let to = if mem.is_null() { std::ptr::null_mut() } else { GlobalLock(mem) as *mut u16 };
+        if !to.is_null() {
+            std::ptr::copy_nonoverlapping(t.as_ptr(), to, t.len());
             GlobalUnlock(mem);
             SetClipboardData(13, mem); // CF_UNICODETEXT
         }

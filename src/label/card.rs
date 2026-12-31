@@ -46,13 +46,6 @@ pub(super) struct Card {
     time: f32,
 }
 
-/// Mixes a color into a finished pixel, which may be see-through.
-fn mix(p: &mut [u8], c: Rgb, a: f32) {
-    for (p, v) in p.iter_mut().zip([c[2], c[1], c[0], 255.0]) {
-        *p = (*p as f32 + (v - *p as f32) * a + 0.5) as u8;
-    }
-}
-
 /// How far a point is outside a box with round corners; negative inside.
 fn outside([x, y]: [f32; 2], [left, top, w, h]: [f32; 4], radius: f32) -> f32 {
     let dx = (x - left - w / 2.0).abs() - w / 2.0 + radius;

@@ -49,6 +49,13 @@ pub struct Word {
     ordinary: bool,
 }
 
+impl Word {
+    /// As it's written, with or without Latin letters for borrowed words.
+    pub fn shown(&self, latin: bool) -> &'static str {
+        if latin && !self.latin.is_empty() { self.latin } else { self.word }
+    }
+}
+
 impl Set {
     #[cfg(any(test, target_os = "macos"))]
     pub fn named(id: &str) -> Option<&'static Set> {
@@ -63,7 +70,7 @@ impl Set {
 
     /// The example in parts, and which of them are slang, as this user would get it.
     pub fn example(&self, chosen: &Chosen) -> Vec<(String, bool)> {
-        let latin = chosen.latin.iter().any(|id| id == self.id);
+        let latin = chosen.in_latin(self);
         let write = |part: &str| if latin { words::fix(part, &self.entries(chosen)) } else { part.to_string() };
         self.example.split('*').enumerate().map(|(i, part)| if i % 2 == 1 { (write(part), true) } else { (part.to_string(), false) }).collect()
     }
@@ -75,7 +82,7 @@ impl Set {
 
     /// Its words as entries for `words::fix`, without what the user left out. The user's own come last, where they win.
     fn entries(&self, chosen: &Chosen) -> Vec<String> {
-        let latin = chosen.latin.iter().any(|id| id == self.id);
+        let latin = chosen.in_latin(self);
         let mut out = Vec::new();
         for w in self.words().iter().filter(|w| !w.ordinary && !chosen.left_out(self, w.word)) {
             let spoken = std::iter::once(w.word).chain(w.forms.iter().copied());
@@ -95,13 +102,21 @@ impl Set {
             }
         }
         for own in chosen.own(self) {
-            // A name in Latin letters takes the Ukrainian cases.
-            if self.lang == "uk" {
-                out.extend(learn::forms(own));
-            }
+            out.extend(self.cases(own));
             out.push(own.to_string());
         }
         out
+    }
+
+    /// The other cases of the user's own entry: a name in Latin letters takes the Ukrainian ones.
+    pub fn cases(&self, own: &str) -> Vec<String> {
+        if self.lang == "uk" { learn::forms(own) } else { Vec::new() }
+    }
+
+    /// A few of its words for the list of sets, the user's own first.
+    pub fn few(&self, chosen: &Chosen) -> String {
+        let own = chosen.own(self).rev().map(|e| e.rsplit('=').next().unwrap_or(e).trim());
+        own.chain(self.words().iter().map(|w| w.word)).take(6).collect::<Vec<_>>().join(", ") + "…"
     }
 }
 
@@ -142,9 +157,9 @@ fn flip(list: &mut Vec<String>, id: &str, on: bool) {
     }
 }
 
-/// What an entry listens for.
+/// What an entry listens for, with single spaces, as it's kept.
 fn heard(entry: &str) -> String {
-    entry.split('=').next().unwrap_or("").trim().to_lowercase()
+    one_line(entry.split('=').next().unwrap_or("")).to_lowercase()
 }
 
 impl Chosen {

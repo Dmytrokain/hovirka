@@ -18,6 +18,13 @@ pub(super) fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Mixes a color into a finished pixel, which may be see-through.
+pub(super) fn mix(p: &mut [u8], c: Rgb, a: f32) {
+    for (p, v) in p.iter_mut().zip([c[2], c[1], c[0], 255.0]) {
+        *p = (*p as f32 + (v - *p as f32) * a + 0.5) as u8;
+    }
+}
+
 /// A cloud that rises from the edge of the screen: half an ellipse standing on that edge, solid in the middle and
 /// dissolving towards its rim, so that it looks round rather than like a blurred box. It can be wider than an ellipse:
 /// it stays as it is in the middle for `flat` to the sides, or, in a corner, for `flat` from the side of the screen,

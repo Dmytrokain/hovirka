@@ -145,3 +145,13 @@ fn the_choice_survives_saving() {
     assert_eq!(again.save(), c.save());
     assert!(!again.read("word", "x"));
 }
+
+/// Spaces don't make another entry of the same one.
+#[test]
+fn an_entry_is_added_once() {
+    let it = set("uk-it");
+    let mut c = Chosen::NONE;
+    assert!(c.add(it, " мій  проєкт = MyProject"));
+    assert!(!c.add(it, "Мій проєкт=MyProject") && !c.add(it, "мій  проєкт = Other") && !c.add(it, "пул-реквест"));
+    assert!(c.own(it).eq(["мій проєкт = MyProject"]));
+}

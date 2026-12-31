@@ -2,10 +2,14 @@
 
 /// A correction is of a word or a short phrase. More is rewriting.
 const LONGEST: usize = 3;
+/// Longer texts aren't compared: it takes a number for each pair of their words. Ten minutes of speech are still fine.
+const MOST_PAIRS: usize = 6_000_000;
 
 struct Word<'a> {
     /// Without the marks around it.
     text: &'a str,
+    /// For comparing: the case doesn't matter.
+    lower: String,
     /// The first of a sentence, which has a capital anyway.
     starts: bool,
     /// Marks before or after it, which a phrase can't reach across.
@@ -31,7 +35,7 @@ fn words(text: &str) -> Vec<Word<'_>> {
                 starts |= ends;
                 continue;
             }
-            out.push(Word { text, starts, opened: rest.len() < token.len(), closed: text.len() < rest.len() });
+            out.push(Word { text, lower: text.to_lowercase(), starts, opened: rest.len() < token.len(), closed: text.len() < rest.len() });
             starts = ends;
         }
         starts = true;
@@ -40,7 +44,7 @@ fn words(text: &str) -> Vec<Word<'_>> {
 }
 
 fn same(a: &Word, b: &Word) -> bool {
-    a.text.to_lowercase() == b.text.to_lowercase()
+    a.lower == b.lower
 }
 
 /// The words both texts have, in order, as their places in each (the longest common subsequence).
@@ -82,6 +86,9 @@ fn phrase(words: &[Word]) -> Option<String> {
 /// Entries for the words that were corrected.
 pub fn suggest(typed: &str, corrected: &str) -> Vec<String> {
     let (a, b) = (words(typed), words(corrected));
+    if a.len() * b.len() > MOST_PAIRS {
+        return Vec::new();
+    }
     let mut kept = kept(&a, &b);
     let unchanged = kept.len();
     // Mostly other words: a new text, not a corrected one.
@@ -142,6 +149,17 @@ pub fn forms(entry: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// It runs with every key pressed in the box for corrections, where anything can be pasted.
+    #[test]
+    fn long_texts_take_no_time_or_memory() {
+        let long = "слово ".repeat(20_000);
+        let started = std::time::Instant::now();
+        assert!(suggest(&long, &format!("{long} ще")).is_empty());
+        assert!(started.elapsed().as_secs() < 2);
+        let said = "одне слово ".repeat(700);
+        assert_eq!(suggest(&format!("{said}гітхаб"), &format!("{said}GitHub")), ["гітхаб = GitHub"]);
+    }
 
     #[test]
     fn a_phrase_stays_within_marks_and_capitals_of_a_sentence_are_dropped() {

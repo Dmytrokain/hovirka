@@ -78,9 +78,7 @@ impl Window {
         left.spacing_mut().item_spacing.y = 1.0;
         left.add_space(9.0);
         left.label(RichText::new(set.name).family(bold()));
-        let own = self.s.slang.own(set).rev().map(|e| e.rsplit('=').next().unwrap_or(e).trim());
-        let few: Vec<&str> = own.chain(set.words().iter().map(|w| w.word)).take(6).collect();
-        left.add(Label::new(RichText::new(few.join(", ") + "…").size(12.5).color(c.quiet)).truncate());
+        left.add(Label::new(RichText::new(set.few(&self.s.slang)).size(12.5).color(c.quiet)).truncate());
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}: see its words", set.name)));
         if r.clicked() {
             (self.slang.open, self.slang.typed) = (Some(set), String::new());
@@ -190,7 +188,7 @@ fn words_of(ui: &mut Ui, set: &Set, slang: &mut crate::slang::Chosen, find: &str
         if cross(&mut right).on_hover_text("Remove").clicked() {
             slang.remove(set, &entry);
         }
-        let cases = set.lang == "uk" && !learn::forms(&entry).is_empty();
+        let cases = !set.cases(&entry).is_empty();
         texts(ui, rect.with_max_x(rect.right() - 36.0), &entry, if cases { "Yours, with its cases" } else { "Yours" }, c.text);
     }
     let latin = slang.in_latin(set);
@@ -207,7 +205,7 @@ fn words_of(ui: &mut Ui, set: &Set, slang: &mut crate::slang::Chosen, find: &str
         if r.has_focus() {
             ui.painter().rect_stroke(tick.expand(2.0), 5.0, Stroke::new(2.0, accent(ui)), StrokeKind::Outside);
         }
-        let shown = if latin && !w.latin.is_empty() { w.latin } else { w.word };
+        let shown = w.shown(latin);
         texts(ui, rect, shown, w.meaning, if on { c.text } else { c.quiet });
         r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, shown));
         if r.clicked() {

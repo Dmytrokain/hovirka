@@ -505,12 +505,7 @@ impl Label {
             self.back = ([w, h], pixels);
         }
         let mut px = self.back.1.clone();
-        let mut blend = |x: usize, y: usize, rgb: Rgb, a: f32| {
-            let p = &mut px[(y * w + x) * 4..][..4];
-            for (p, v) in p.iter_mut().zip([rgb[2], rgb[1], rgb[0], 255.0]) {
-                *p = (*p as f32 + (v - *p as f32) * a + 0.5) as u8;
-            }
-        };
+        let mut blend = |x: usize, y: usize, rgb: Rgb, a: f32| mix(&mut px[(y * w + x) * 4..][..4], rgb, a);
 
         // The wave, between the language and the key: in the middle, or at the side the words are at.
         let gap = 12.0 * s;

@@ -5,7 +5,7 @@ use std::ffi::c_char;
 use super::{arg, change, give, js};
 use crate::settings::{self, Settings};
 use crate::slang::{Chosen, SETS, Set};
-use crate::{langs, learn};
+use crate::langs;
 
 /// The sets of the user's languages, in the order of those.
 pub(super) fn state(s: &Settings) -> String {
@@ -17,15 +17,13 @@ pub(super) fn state(s: &Settings) -> String {
         }
         seen.push(&b.lang);
         for set in SETS.iter().filter(|set| set.lang == b.lang) {
-            let own = s.slang.own(set).rev().map(|e| e.rsplit('=').next().unwrap_or(e).trim());
-            let few: Vec<&str> = own.chain(set.words().iter().map(|w| w.word)).take(6).collect();
             sets.push(format!(
                 "{{\"id\":{},\"name\":{},\"langName\":{},\"on\":{},\"few\":{},\"own\":{},\"missing\":{}}}",
                 js(set.id),
                 js(set.name),
                 js(langs::name(set.lang).unwrap_or("?")),
                 s.slang.is_on(set),
-                js(&(few.join(", ") + "…")),
+                js(&set.few(&s.slang)),
                 s.slang.own(set).count(),
                 s.slang.missing(set)
             ));
@@ -51,13 +49,13 @@ pub extern "C" fn tad_slang_set(id: *const c_char) -> *mut c_char {
     let own: Vec<String> = chosen
         .own(set)
         .rev()
-        .map(|e| format!("{{\"entry\":{},\"cases\":{}}}", js(e), set.lang == "uk" && !learn::forms(e).is_empty()))
+        .map(|e| format!("{{\"entry\":{},\"cases\":{}}}", js(e), !set.cases(e).is_empty()))
         .collect();
     let words: Vec<String> = set
         .words()
         .iter()
         .map(|w| {
-            let shown = if latin && !w.latin.is_empty() { w.latin } else { w.word };
+            let shown = w.shown(latin);
             let other = if shown == w.word { w.latin } else { w.word };
             format!("{{\"word\":{},\"shown\":{},\"other\":{},\"meaning\":{},\"on\":{}}}", js(w.word), js(shown), js(other), js(w.meaning), !chosen.left_out(set, w.word))
         })
