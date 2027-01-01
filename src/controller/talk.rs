@@ -204,13 +204,7 @@ fn carry_out(desk: &mut Desk, order: Order, told: &mut Told) {
 /// Starts recording as the settings say.
 fn record(events: Sender<Event>) -> Result<Box<dyn Control>, String> {
     let s = settings::get();
-    let mut langs: Vec<String> = s.talk_lang.map_or_else(|| s.binds.into_iter().map(|b| b.lang).collect(), |l| vec![l]);
-    // Two keys may be for one language.
-    let mut seen = Vec::new();
-    langs.retain(|l| !seen.contains(l) && {
-        seen.push(l.clone());
-        true
-    });
+    let langs = s.talk_lang.as_ref().map_or_else(|| s.langs(), |l| vec![l.clone()]);
     if langs.is_empty() {
         return Err(tr("No languages chosen").to_string());
     }

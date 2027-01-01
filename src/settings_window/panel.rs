@@ -208,7 +208,7 @@ impl Window {
 
     /// The key of each language, and the microphone. Only its choice: the panel never opens it.
     fn keys_card(&mut self, ui: &mut Ui) {
-        let wanted = self.wanted();
+        let wanted = self.s.models();
         // Lower while a conversation's card takes its share of the screen.
         let high = if self.talk.recording { 36.0 } else { 44.0 };
         card(ui, |ui| {
@@ -375,7 +375,6 @@ impl Window {
 
     pub(super) fn add_words(&mut self, entries: Vec<String>) {
         self.s.words.extend(entries);
-        self.words = self.s.words.join("\n");
     }
 
     /// The panel sits above the tray, at the bottom right, and goes away when it loses focus.

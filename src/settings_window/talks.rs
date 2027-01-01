@@ -71,11 +71,9 @@ impl Window {
         ComboBox::from_id_salt("talk language").width(220.0).truncate().selected_text(chosen).show_ui(ui, |ui| {
             compact(ui);
             ui.selectable_value(&mut self.s.talk_lang, None, auto);
-            // Two keys may be for one language.
-            for (i, b) in self.s.binds.iter().enumerate() {
-                if !self.s.binds[..i].iter().any(|a| a.lang == b.lang) {
-                    ui.selectable_value(&mut self.s.talk_lang, Some(b.lang.clone()), name(&b.lang));
-                }
+            for code in self.s.langs() {
+                let shown = name(&code);
+                ui.selectable_value(&mut self.s.talk_lang, Some(code), shown);
             }
         });
     }

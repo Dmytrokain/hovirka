@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::SystemTime;
 
 use crate::cloud::Service;
 use crate::keys::{Bind, Hotkey};
@@ -120,6 +121,22 @@ pub enum Slot {
 }
 
 impl Settings {
+    /// The model for each of the chosen languages, in their order: see `langs::models_for`.
+    pub fn models(&self) -> Vec<Option<&'static langs::Model>> {
+        langs::models_for(&self.binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>())
+    }
+
+    /// The codes of the chosen languages, each once: two keys may be for one.
+    pub fn langs(&self) -> Vec<String> {
+        let mut all: Vec<String> = Vec::new();
+        for b in &self.binds {
+            if !all.contains(&b.lang) {
+                all.push(b.lang.clone());
+            }
+        }
+        all
+    }
+
     /// The first of the usual keys that nothing uses yet.
     pub fn free_key(&self) -> Option<Hotkey> {
         Hotkey::firsts().find(|k| self.undo_key != Some(*k) && self.binds.iter().all(|b| b.key != *k))
@@ -205,6 +222,22 @@ pub fn load() -> bool {
     let found = text.is_ok();
     use_for_now(text.map_or_else(|_| first(), |t| parse(&t)));
     found
+}
+
+/// For a window, a process of its own: reads what another one saved since `seen`, when the file it knows was written.
+/// Whether there was anything new.
+pub fn reload(seen: &mut Option<SystemTime>) -> bool {
+    let at = std::fs::metadata(path()).and_then(|m| m.modified()).ok();
+    if at.is_none() || at == *seen {
+        return false;
+    }
+    let was = get();
+    if !load() {
+        use_for_now(was); // it couldn't be read just now
+        return false;
+    }
+    *seen = at;
+    true
 }
 
 /// Uses the settings without saving them.

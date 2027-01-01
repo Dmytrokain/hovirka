@@ -306,7 +306,7 @@ impl Window {
 
     /// The chosen languages in which the app can be asked for something, once their model is here.
     pub(super) fn askable(&self) -> Vec<String> {
-        let binds = self.s.binds.iter().zip(self.wanted());
+        let binds = self.s.binds.iter().zip(self.s.models());
         binds.filter(|(b, m)| !ask::names(&b.lang).is_empty() && m.is_some_and(|m| models::find(m).is_some())).map(|(b, _)| b.lang.clone()).collect()
     }
 

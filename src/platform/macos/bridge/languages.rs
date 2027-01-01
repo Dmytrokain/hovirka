@@ -90,7 +90,7 @@ pub extern "C" fn tad_retry(index: i32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_delete_unused() {
     let s = settings::get();
-    let wanted = langs::models_for(&s.binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>());
+    let wanted = s.models();
     let used: Vec<&Model> = wanted.iter().flatten().copied().collect();
     for m in models::unused(&used) {
         if let Err(e) = models::delete(m) {

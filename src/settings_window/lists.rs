@@ -1,59 +1,25 @@
-//! The sections of the user's own text: their words, a chip for each; the slang; and the snippets and rules for programs,
-//! each entry a row with its buttons.
+//! The sections of the user's own text: their words, a chip for each; the slang; the snippets, each a row with its
+//! buttons; and the rules for programs, in `apps`.
 
-use std::sync::{Arc, Mutex};
+mod apps;
 
-use eframe::egui::{self, Align, Color32, Event, FontId, Key, KeyboardShortcut, Layout, Modifiers, Popup, PopupCloseBehavior, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, pos2, text::LayoutJob, vec2};
+use std::sync::Arc;
+
+use eframe::egui::{self, Align, Color32, Event, FontId, Key, KeyboardShortcut, Layout, Modifiers, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, pos2, text::LayoutJob, vec2};
 
 use super::*;
-use crate::text::{rules, snippets};
-use crate::settings::one_line;
+use crate::text::snippets;
 use crate::tr::{fill, tr};
-use crate::{platform, words};
+use crate::words;
+pub use crate::words::{add_word, word_parts};
 
-/// The boxes for a new word, snippet and program.
+/// The boxes for a new word and snippet.
 const WORD: &str = "new word";
 const SOUNDS: &str = "new word sounds";
 const SAY: &str = "snippet phrase";
 const TEXT: &str = "snippet text";
-const APP: &str = "program name";
-/// What the sections of words and programs keep while they're shown.
+/// What the section of words keeps while it's shown.
 const TYPING: &str = "typing a word";
-const CHOOSING: &str = "choosing a program";
-/// Programs go by another name on each system.
-// not translated:
-const PROGRAM: &str = if cfg!(windows) {
-    "telegram"
-} else if cfg!(target_os = "macos") {
-    "Telegram"
-} else {
-    "TelegramDesktop"
-};
-
-/// A word as its entry, with how it sounds if that is given. None if nothing is left, or "=" would make another of it.
-fn word_entry(word: &str, sounds: &str) -> Option<String> {
-    let (word, sounds) = (one_line(word), one_line(sounds));
-    if word.is_empty() || word.contains('=') || sounds.contains('=') {
-        return None;
-    }
-    Some(if sounds.is_empty() { word } else { format!("{sounds} = {word}") })
-}
-
-/// Adds a word, and how it sounds if that is given. False if there is nothing to add, or it is there already.
-pub fn add_word(words: &mut Vec<String>, word: &str, sounds: &str) -> bool {
-    let Some(entry) = word_entry(word, sounds).filter(|e| !words.contains(e)) else { return false };
-    words.push(entry);
-    true
-}
-
-/// The word of an entry, and how it sounds.
-pub fn word_parts(entry: &str) -> (String, Option<String>) {
-    match entry.split_once('=').map(|(sounds, word)| (word.trim(), sounds.trim())) {
-        Some((word, sounds)) if !word.is_empty() && !sounds.is_empty() => (word.into(), Some(sounds.into())),
-        // One with a side missing is shown as it is, to be removed.
-        _ => (entry.trim().into(), None),
-    }
-}
 
 /// The new word as typed, and those removed, each with its place, to be brought back.
 #[derive(Clone, Default)]
@@ -61,14 +27,6 @@ struct Typing {
     word: String,
     sounds: String,
     gone: Vec<(usize, String)>,
-}
-
-/// The programs to choose from, once they're known, what is typed to find one, and whether its name is typed instead.
-#[derive(Clone, Default)]
-struct Programs {
-    open: Arc<Mutex<Option<Vec<String>>>>,
-    search: String,
-    by_name: bool,
 }
 
 /// What a section keeps while it's shown. It's forgotten once a frame is drawn without it.
@@ -244,140 +202,6 @@ impl Window {
             ui.memory_mut(|m| m.request_focus(say_id));
         }
     }
-
-    pub(super) fn rule_rows(&mut self, ui: &mut Ui) {
-        section(ui, tr("App rules"));
-        let mut programs: Programs = kept(ui, CHOOSING);
-        card(ui, |ui| {
-            for (name, on) in rules::list(&self.s.rules) {
-                self.rule_row(ui, &name, on);
-                line(ui);
-            }
-            if programs.by_name {
-                self.new_app_row(ui);
-            } else {
-                self.choose_app_row(ui, &mut programs);
-            }
-        });
-        keep(ui, CHOOSING, programs);
-        caption(ui, tr("For a chosen program the text can go without a full stop, without a capital, or in one line."));
-        caption(ui, tr("Choose from the programs that are open: there’s no need to know a file’s name."));
-    }
-
-    /// The link that opens the list of the open programs.
-    fn choose_app_row(&mut self, ui: &mut Ui, programs: &mut Programs) {
-        row(ui, |ui| {
-            let button = link(ui, tr("+  Choose a program…"));
-            if button.clicked() {
-                programs.search.clear();
-                programs.open = Default::default();
-                if self.real {
-                    // Asking the system may take a while.
-                    let (open, ctx) = (programs.open.clone(), ui.ctx().clone());
-                    std::thread::spawn(move || {
-                        let all = platform::open_apps();
-                        *open.lock().unwrap() = Some(all);
-                        ctx.request_repaint();
-                    });
-                }
-            }
-            Popup::menu(&button).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-                ui.set_width(260.0);
-                self.app_list(ui, programs);
-            });
-        });
-    }
-
-    /// The open programs that have no rules yet, with a box to find one, and a way to type a name instead.
-    fn app_list(&mut self, ui: &mut Ui, programs: &mut Programs) {
-        compact(ui);
-        ui.add(egui::TextEdit::singleline(&mut programs.search).desired_width(f32::INFINITY).hint_text(tr("Search"))).request_focus();
-        let open = programs.open.lock().unwrap().clone();
-        let Some(open) = open else {
-            quiet(ui, tr("Looking…"));
-            return;
-        };
-        let search = programs.search.to_lowercase();
-        ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-            for name in open.iter().filter(|a| a.to_lowercase().contains(&search)) {
-                let mut after = self.s.rules.clone();
-                if rules::add(&mut after, name) && ui.selectable_label(false, name).clicked() {
-                    // Something to begin with, as most who add one want this.
-                    rules::switch(&mut after, name, 0, true);
-                    self.s.rules = after;
-                    ui.close();
-                }
-            }
-        });
-        line(ui);
-        if link(ui, tr("Not in the list: type its name")).clicked() {
-            programs.by_name = true;
-            ui.memory_mut(|m| m.request_focus(egui::Id::unique(APP)));
-            ui.close();
-        }
-    }
-
-    /// A program with a button for each rule, and one to forget it.
-    fn rule_row(&mut self, ui: &mut Ui, name: &str, on: [bool; 3]) {
-        let c = colors(ui);
-        let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::hover());
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, name));
-        let labels = [tr("No full stop"), tr("No capital"), tr("In one line")];
-        let texts: Vec<Arc<egui::Galley>> = (labels.iter().zip(on))
-            .map(|(label, on)| {
-                let font = if on { FontId::new(12.5, bold()) } else { FontId::proportional(12.5) };
-                ui.painter().layout_no_wrap(label.to_string(), font, if on { Color32::WHITE } else { c.quiet })
-            })
-            .collect();
-        let pills: f32 = texts.iter().map(|t| t.size().x + 22.0 + 6.0).sum();
-        let mut left = rect.right() - 28.0 - pills;
-        let title = galley(ui, name, FontId::new(14.0, bold()), c.text, left - rect.left() - 8.0, 1);
-        ui.painter().galley(pos2(rect.left(), rect.center().y - title.size().y / 2.0), title, c.text);
-        for (i, text) in texts.into_iter().enumerate() {
-            let pill = egui::Rect::from_min_size(pos2(left, rect.center().y - 14.0), vec2(text.size().x + 22.0, 28.0));
-            left = pill.right() + 6.0;
-            let r = ui.interact(pill, egui::Id::unique(("rule", name, i)), Sense::click());
-            let fill = if on[i] { accent(ui) } else if r.hovered() { c.hover } else { Color32::TRANSPARENT };
-            ui.painter().rect(pill, 14.0, fill, Stroke::new(1.0, if on[i] { accent(ui) } else { c.line }), StrokeKind::Inside);
-            ui.painter().galley(pill.center() - text.size() / 2.0, text, c.text);
-            if r.has_focus() {
-                ui.painter().rect_stroke(pill.expand(2.0), 16.0, Stroke::new(2.0, accent(ui)), StrokeKind::Outside);
-            }
-            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on[i], format!("{name}: {}", labels[i])));
-            if r.clicked() {
-                rules::switch(&mut self.s.rules, name, i, !on[i]);
-            }
-        }
-        if remove_button(ui, rect) {
-            rules::remove(&mut self.s.rules, name);
-        }
-    }
-
-    fn new_app_row(&mut self, ui: &mut Ui) {
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 10.0;
-            let button = button_width(ui, tr("Add"));
-            let width = ui.available_width() - button - 10.0;
-            let hint = fill("Program, such as {name}", &[("name", PROGRAM)]);
-            let r = ui.add(field(&mut self.new_app, &hint, width).id(egui::Id::unique(APP)));
-            let entered = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            // Whether it would be taken: a name can't have "=", and each program is listed once.
-            let mut after = self.s.rules.clone();
-            let can = rules::add(&mut after, &self.new_app);
-            if can {
-                // Something to begin with, as most who add one want this.
-                rules::switch(&mut after, &self.new_app, 0, true);
-            }
-            let clicked = ui.add_enabled(can, egui::Button::new(tr("Add")).min_size(vec2(button, 32.0))).clicked();
-            if can && (clicked || entered) {
-                self.s.rules = after;
-                self.new_app.clear();
-                r.request_focus();
-            }
-        });
-        ui.add_space(6.0);
-    }
 }
 
 /// As wide as a button with this on it.
@@ -454,6 +278,7 @@ fn snippet_row(ui: &mut Ui, say: &str, text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::apps::{APP, CHOOSING, Programs};
     use super::*;
     use crate::tr::{self, Ui as Speaks};
 

@@ -11,14 +11,9 @@ use crate::tr::tr;
 
 /// The sets of the user's languages, in the order of those.
 pub(super) fn state(s: &Settings) -> String {
-    let mut seen: Vec<&str> = Vec::new();
     let mut sets = Vec::new();
-    for b in &s.binds {
-        if seen.contains(&b.lang.as_str()) {
-            continue;
-        }
-        seen.push(&b.lang);
-        for set in SETS.iter().filter(|set| set.lang == b.lang) {
+    for lang in s.langs() {
+        for set in SETS.iter().filter(|set| set.lang == lang) {
             sets.push(format!(
                 "{{\"id\":{},\"name\":{},\"lang\":{},\"demo\":{},\"langName\":{},\"on\":{},\"few\":{},\"own\":{},\"missing\":{}}}",
                 js(set.id),

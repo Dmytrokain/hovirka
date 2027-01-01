@@ -20,8 +20,6 @@ use std::collections::VecDeque;
 
 use tinyasr::{DEFAULT_BEAM, Transcription};
 
-#[allow(unused_imports)] // until the streams are there
-pub use clock::Track;
 use echo::Echo;
 use phrases::{Cutter, Phrase};
 use tongue::Tongue;
@@ -87,7 +85,7 @@ impl Listener {
         Ok(Listener { models, langs: known, tongue: Tongue::new()?, echo: echo.then(Echo::new), sides: [side(Who::Me)?, side(Who::Others)?], ready: VecDeque::new() })
     }
 
-    /// The next sound of both sides, the same stretch of time and so the same length: see `Track`.
+    /// The next sound of both sides, the same stretch of time and so the same length: see `clock::Track`.
     pub fn push(&mut self, me: &[f32], others: &[f32]) {
         let clean;
         let me = match &mut self.echo {
@@ -140,13 +138,13 @@ fn write(models: &Loaded, lang: &str, sound: &[f32]) -> Result<String, String> {
     let hints: Vec<&str> = words::hints(&s.words).into_iter().chain(own.iter().map(String::as_str)).chain(slang::hints(&s, lang)).collect();
     t.set_context_phrases(&hints, recog::HINT_STRENGTH);
     // The same silence around it as around a dictation: without it, the first and the last word can be lost.
-    t.push(&[0.0; 4800]);
+    t.push(&[0.0; recog::LEAD]);
     t.push(sound);
     t.push(&[0.0; 8000]);
     t.finish();
     let mut text = String::new();
     // What begins in the silence after the phrase, nobody said.
-    recog::add(&mut text, recog::said(t.flatten().collect(), (4800 + sound.len()) as f32 / RATE as f32));
+    recog::add(&mut text, recog::said(t.flatten().collect(), (recog::LEAD + sound.len()) as f32 / RATE as f32));
     if text.is_empty() {
         text = recog::again(m, lang, sound)?;
     }

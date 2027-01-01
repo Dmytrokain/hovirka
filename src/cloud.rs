@@ -6,7 +6,7 @@ use std::net::{IpAddr, Ipv6Addr};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
+use serde_json::{Deserializer, Value, json};
 
 use crate::{api_key, platform};
 use crate::settings::Settings;
@@ -305,6 +305,12 @@ pub fn harmless(text: &str) -> String {
     let text = text.replace("\r\n", "\n").replace(['\r', '\u{2028}', '\u{2029}'], "\n").replace('\t', " ");
     // Nor should it read otherwise than it is: the marks that turn the order of letters around go too.
     text.replace(|c: char| c.is_control() && c != '\n' || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'), "")
+}
+
+/// The first JSON object in a service's answer that `fits`. It may be in a fence or among other words, so it is looked
+/// for from each brace.
+pub fn object(answer: &str, fits: impl Fn(&Value) -> bool) -> Option<Value> {
+    answer.match_indices('{').filter_map(|(i, _)| Deserializer::from_str(&answer[i..]).into_iter::<Value>().next()?.ok()).find(fits)
 }
 
 /// Everything, or None if it's more than `most` bytes.
