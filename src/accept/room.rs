@@ -1,0 +1,204 @@
+use std::path::PathBuf;
+
+use super::screen::Screen;
+use crate::cloud::Service;
+use crate::settings::{self, Settings};
+use crate::talk::store::{Change, Store};
+use crate::talk::sum::{Point, Summary, Task};
+use crate::talk::wire::{self, Now, Order};
+use crate::talk::{Line, Who};
+use crate::talk_window::TalkWindow;
+
+struct Room {
+    folder: PathBuf,
+    store: Store,
+    window: TalkWindow,
+    screen: Screen,
+}
+
+impl Drop for Room {
+    fn drop(&mut self) {
+        _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+fn said(who: Who, from: f32, text: &str) -> Change {
+    Change::Said(Line { who, from, to: from + 2.0, lang: "en".into(), text: text.into() })
+}
+
+impl Room {
+    /// With two conversations: a full one with no summary, and an older one without a name.
+    fn new(name: &str, s: Settings) -> (Room, String) {
+        let folder = std::env::temp_dir().join(format!("hovirka-room-{}-{name}", std::process::id()));
+        _ = std::fs::remove_dir_all(&folder);
+        let store = Store { folder: folder.clone() };
+        let old = store.begin("2026-12-28 10:00").unwrap();
+        store.add(&old, &said(Who::Me, 1.0, "An old one.")).unwrap();
+        store.add(&old, &Change::Ended(720.0)).unwrap();
+        let id = store.begin("2027-01-01 11:02").unwrap();
+        for c in [Change::Title("Mockups".into()), said(Who::Me, 4.0, "Are we on time?"), said(Who::Others, 9.0, "The main screen is ready."), Change::Ended(1440.0)] {
+            store.add(&id, &c).unwrap();
+        }
+        let window = TalkWindow::new(folder.clone(), s);
+        let mut r = Room { folder, store, window, screen: Screen::new(900.0, 620.0) };
+        r.rest();
+        (r, id)
+    }
+
+    fn rest(&mut self) {
+        self.screen.rest(&mut |ui| self.window.draw(ui));
+    }
+
+    fn click(&mut self, text: &str) {
+        self.screen.click(text, &mut |ui| self.window.draw(ui));
+    }
+
+    fn write(&mut self, text: &str) {
+        self.screen.write(text, &mut |ui| self.window.draw(ui));
+    }
+
+    fn shows(&self, all: &[&str]) {
+        for t in all {
+            assert!(self.screen.has(t), "{t:?} isn't among {:?}", self.screen.texts.iter().map(|t| &t.0).collect::<Vec<_>>());
+        }
+    }
+}
+
+fn plain() -> Settings {
+    settings::parse("hold=Right Alt|en\nservice=claude\ncloud=1")
+}
+
+#[test]
+#[ignore = "1.3"]
+fn shows_what_was_said() {
+    let (mut r, _) = Room::new("shows", plain());
+    r.shows(&["New conversation", "Mockups", "24 min", "12 min", "The texts stay on this computer only. No sound is kept."]);
+    r.click("Mockups");
+    r.shows(&["00:04", "Are we on time?", "00:09", "The main screen is ready.", "Me", "Others"]);
+    assert!(!r.screen.has("An old one."));
+    r.click("Copy");
+    assert_eq!(r.screen.copied.as_deref(), r.store.read(&r.store.all()[0].id).map(|t| t.text()).as_deref());
+}
+
+#[test]
+#[ignore = "1.3"]
+fn words_and_names_can_be_corrected() {
+    let (mut r, id) = Room::new("corrects", plain());
+    r.click("Mockups");
+    r.click("The main screen is ready.");
+    // One said earlier is recognized only now: the correction still goes to the right line.
+    r.store.add(&id, &said(Who::Me, 1.0, "Hello!")).unwrap();
+    r.write("The main screen is red.");
+    let t = r.store.read(&id).unwrap();
+    assert_eq!(t.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["Hello!", "Are we on time?", "The main screen is red."]);
+    r.click("Change a name");
+    r.write("Olena");
+    let t = r.store.read(&id).unwrap();
+    assert!(t.others == "Olena" && t.me.is_empty(), "{t:?}"); // the others' box has the focus
+    r.shows(&["Olena"]);
+    // The heading, not the list's row, which is further down.
+    let heading = r.screen.texts.iter().filter(|t| t.0 == "Mockups").map(|t| t.1.center()).max_by(|a, b| a.x.total_cmp(&b.x)).unwrap();
+    r.screen.click_at(heading, &mut |ui| r.window.draw(ui));
+    r.write("Screens");
+    assert_eq!(r.store.read(&id).unwrap().title, "Screens");
+}
+
+#[test]
+#[ignore = "1.3"]
+fn nothing_is_deleted_with_one_click() {
+    let (mut r, id) = Room::new("deletes", plain());
+    r.click("Mockups");
+    r.click("Delete");
+    assert!(r.store.read(&id).is_some());
+    r.shows(&["Delete this conversation for good?"]);
+    r.click("Keep it");
+    r.click("Delete");
+    r.click("Delete it");
+    assert!(r.store.read(&id).is_none() && r.store.all().len() == 1);
+    assert!(!r.screen.has("Mockups"));
+}
+
+#[test]
+#[ignore = "1.3"]
+fn asks_the_app_to_record() {
+    let (mut r, _) = Room::new("asks", plain());
+    r.click("New conversation");
+    r.shows(&["Conversation language", "Tell the others that you record", "Me: microphone", "Others: computer sound"]);
+    r.click("Copy a message");
+    assert!(r.screen.copied.as_ref().is_some_and(|t| t.len() > 20));
+    r.click("Start recording");
+    assert_eq!(wire::take(&r.folder), Some(Order::Start));
+    // The app has begun.
+    let id = r.store.begin("2027-01-02 09:00").unwrap();
+    let mut now = Now { id: id.clone(), recording: true, secs: 72.0, levels: [0.6, 0.0], ..Now::default() };
+    wire::tell(&r.folder, &now).unwrap();
+    r.store.add(&id, &said(Who::Me, 4.0, "Good morning!")).unwrap();
+    r.rest();
+    r.shows(&["01:12", "Recording", "Good morning!"]);
+    assert!(!r.screen.has("The others weren't heard for a minute"));
+    r.click("Pause");
+    assert_eq!(wire::take(&r.folder), Some(Order::Pause));
+    (now.paused, now.others_quiet) = (true, true);
+    now.problem = "Microphone: gone".into();
+    wire::tell(&r.folder, &now).unwrap();
+    r.rest();
+    r.shows(&["Paused", "The others weren't heard for a minute", "Microphone: gone"]);
+    r.click("Resume");
+    assert_eq!(wire::take(&r.folder), Some(Order::Resume));
+    r.click("Finish");
+    assert_eq!(wire::take(&r.folder), Some(Order::Finish));
+    // Once it's over, it's there to read.
+    r.store.add(&id, &Change::Ended(75.0)).unwrap();
+    wire::tell(&r.folder, &Now { id, ..Now::default() }).unwrap();
+    r.rest();
+    r.shows(&["Good morning!", "Delete"]);
+    assert!(!r.screen.has("Finish"));
+}
+
+#[test]
+#[ignore = "1.3"]
+fn reminds_only_if_wanted() {
+    let (mut r, _) = Room::new("reminds", Settings { talk_remind: false, ..plain() });
+    r.click("New conversation");
+    assert!(r.screen.has("Start recording") && !r.screen.has("Tell the others that you record"));
+}
+
+/// Anyone who sees or gets the summary must see that a machine wrote it, and nobody's words may go out unasked.
+#[test]
+#[ignore = "1.3"]
+fn the_summary_says_it_is_by_ai() {
+    let (mut r, id) = Room::new("sums", plain());
+    r.click("Mockups");
+    r.shows(&["AI"]); // on the tab already
+    r.click("Summary");
+    r.shows(&["Make a summary", "Claude"]);
+    let s = Summary {
+        short: "The mockups are nearly ready.".into(),
+        agreed: vec![Point { text: "Show them on Friday".into(), at: Some(9.0) }],
+        todo: vec![Task { who: "Others".into(), what: Point { text: "Send the mockups".into(), at: Some(4.0) } }],
+        by: "Claude".into(),
+        made: "2027-01-01 11:27".into(),
+    };
+    r.store.add(&id, &Change::Summary(s)).unwrap();
+    r.rest();
+    r.shows(&["Made by AI", "The mockups are nearly ready.", "Agreed", "Show them on Friday", "To do", "Send the mockups", "Claude"]);
+    r.click("Copy");
+    assert!(r.screen.copied.as_ref().unwrap().contains("Made by AI"));
+    // What is done stays done.
+    r.click("Send the mockups");
+    assert_eq!(r.store.read(&id).unwrap().done, [0]);
+    // A time leads to the words.
+    r.click("00:09");
+    r.shows(&["The main screen is ready."]);
+}
+
+/// With rewriting off or no service chosen nothing could be sent, so the window says what to do instead.
+#[test]
+#[ignore = "1.3"]
+fn without_ai_it_says_what_to_do() {
+    let (mut r, _) = Room::new("noai", Settings { service: Service::Server, server: String::new(), ..plain() });
+    r.click("Mockups");
+    r.click("Summary");
+    assert!(!r.screen.has("Make a summary"));
+    r.shows(&["Open the AI settings"]);
+}

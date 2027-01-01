@@ -5,6 +5,7 @@
 mod ask;
 mod cloud;
 mod commands;
+mod corner;
 mod demo;
 mod desk;
 mod features;
@@ -23,7 +24,9 @@ mod presence;
 mod recent;
 mod rewritten;
 mod rows;
+mod room;
 mod rules;
+mod screen;
 mod search;
 mod secret;
 mod service;

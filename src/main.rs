@@ -30,6 +30,9 @@ mod slang;
 mod sounds;
 #[allow(dead_code)] // until its window is there
 mod talk;
+#[cfg(not(target_os = "macos"))]
+#[allow(dead_code)] // until it is drawn
+mod talk_window;
 mod text;
 mod tour_window;
 mod tr;

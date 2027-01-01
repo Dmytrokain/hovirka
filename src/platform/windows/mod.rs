@@ -24,7 +24,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows_sys::Win32::UI::Input::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-use super::{APP, NEWS_TITLE, SETTINGS_TITLE, TOUR_TITLE};
+use super::{APP, NEWS_TITLE, SETTINGS_TITLE, TALKS_TITLE, TOUR_TITLE};
 use crate::controller;
 use crate::tr::{self, tr};
 use tray::Choice;
@@ -174,7 +174,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             // The system shuts down or the user signs out: the process ends as this returns.
             WM_ENDSESSION if wp != 0 => controller::quit_talk(),
             WM_DESTROY => {
-                for hwnd in [SETTINGS_TITLE, TOUR_TITLE, NEWS_TITLE].map(window) {
+                for hwnd in [SETTINGS_TITLE, TOUR_TITLE, NEWS_TITLE, TALKS_TITLE].map(window) {
                     if !hwnd.is_null() {
                         PostMessageW(hwnd, WM_CLOSE, 0, 0);
                     }
@@ -255,7 +255,7 @@ pub fn hotkeys_changed() {}
 
 pub fn quit_running() {
     // Any of them would keep the program's file in use, which an update replaces.
-    for title in [SETTINGS_TITLE, TOUR_TITLE, NEWS_TITLE] {
+    for title in [SETTINGS_TITLE, TOUR_TITLE, NEWS_TITLE, TALKS_TITLE] {
         close(window(title));
     }
     close(running());

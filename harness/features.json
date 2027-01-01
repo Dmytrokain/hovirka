@@ -199,15 +199,46 @@
    "files": [
     "src/talk_window.rs",
     "src/talk_window/*",
+    "src/platform/mod.rs",
+    "src/platform/windows/*",
+    "src/platform/linux/*",
+    "src/platform/single.rs",
+    "src/controller/talk.rs",
+    "Cargo.toml",
+    "Cargo.lock",
     "res/ui/uk/talk.tsv"
    ],
    "criteria": [
     {
-     "text": "Виглядає як у дизайні",
-     "manual": true
+     "text": "Показує, що сказано",
+     "test": "accept::room::shows_what_was_said"
+    },
+    {
+     "text": "Слова й імена можна виправити",
+     "test": "accept::room::words_and_names_can_be_corrected"
+    },
+    {
+     "text": "Одним кліком нічого не видалити",
+     "test": "accept::room::nothing_is_deleted_with_one_click"
+    },
+    {
+     "text": "Просить програму записувати",
+     "test": "accept::room::asks_the_app_to_record"
+    },
+    {
+     "text": "Нагадує, лише якщо треба",
+     "test": "accept::room::reminds_only_if_wanted"
     },
     {
      "text": "Підсумок має позначку ШІ",
+     "test": "accept::room::the_summary_says_it_is_by_ai"
+    },
+    {
+     "text": "Без ШІ каже, що робити",
+     "test": "accept::room::without_ai_it_says_what_to_do"
+    },
+    {
+     "text": "Виглядає як у дизайні",
      "manual": true
     }
    ]
@@ -220,16 +251,23 @@
    "files": [
     "src/settings_window.rs",
     "src/settings_window/*",
-    "src/features.rs",
     "res/ui/uk/sides.tsv"
    ],
    "criteria": [
     {
-     "text": "Почати й закінчити з панелі",
-     "manual": true
+     "text": "З панелі можна почати й закінчити",
+     "test": "accept::corner::the_panel_records_and_ends_it"
     },
     {
-     "text": "Сторінка «Розмови» в налаштуваннях",
+     "text": "Розмови мають налаштування",
+     "test": "accept::corner::conversations_have_their_settings"
+    },
+    {
+     "text": "Їх можна знайти пошуком",
+     "test": "accept::corner::they_can_be_found"
+    },
+    {
+     "text": "Виглядає як у дизайні",
      "manual": true
     }
    ]

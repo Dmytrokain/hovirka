@@ -44,6 +44,8 @@ pub enum Change {
     /// What a line should say, by its place.
     Fix(usize, String),
     Summary(Summary),
+    /// Whether something to do, by its place in the summary, is done.
+    Done(usize, bool),
     /// Recording is over, after this many seconds.
     Ended(f32),
 }
@@ -62,6 +64,8 @@ pub struct Talk {
     /// In the order they were said, whatever order they were written in.
     pub lines: Vec<Line>,
     pub summary: Option<Summary>,
+    /// The places of what is done of its things to do.
+    pub done: Vec<usize>,
     /// None while it's being recorded, or if the app ended meanwhile.
     pub ended: Option<f32>,
 }
@@ -156,6 +160,7 @@ pub fn format(change: &Change) -> String {
             f.extend(s.todo.iter().flat_map(|t| [t.who.clone(), t.what.text.clone(), at(&t.what)]));
             ("summary", f)
         }
+        Change::Done(n, yes) => ("done", vec![n.to_string(), u8::from(*yes).to_string()]),
         Change::Ended(s) => ("ended", vec![s.to_string()]),
     };
     let mut line = tag.to_string();
@@ -200,6 +205,7 @@ fn apply(talk: &mut Talk, line: &[String]) -> Option<()> {
             if todo.len() % 3 != 0 {
                 return None;
             }
+            talk.done.clear(); // those of another summary
             talk.summary = Some(Summary {
                 short: short.clone(),
                 agreed: agreed.chunks_exact(2).map(|p| point(&p[0], &p[1])).collect(),
@@ -207,6 +213,13 @@ fn apply(talk: &mut Talk, line: &[String]) -> Option<()> {
                 by: by.clone(),
                 made: made.clone(),
             });
+        }
+        ("done", [n, yes, ..]) => {
+            let n = n.parse().ok().filter(|&n| talk.summary.as_ref().is_some_and(|s| n < s.todo.len()))?;
+            talk.done.retain(|&d| d != n);
+            if yes == "1" {
+                talk.done.push(n);
+            }
         }
         ("ended", [secs, ..]) => talk.ended = Some(seconds(secs)?),
         // Perhaps from a newer version.

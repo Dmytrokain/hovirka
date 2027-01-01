@@ -246,6 +246,8 @@ pub(crate) struct Window {
     tip: Option<Option<(Feature, &'static str)>>,
     /// The language the window's title is in.
     titled: tr::Ui,
+    /// Where the conversations are, and what the app and its windows tell each other of them.
+    pub(crate) talks: std::path::PathBuf,
 }
 
 impl Window {
@@ -304,11 +306,12 @@ impl Window {
             guide: Guide::default(),
             tip: None,
             titled: tr::now(),
+            talks: crate::controller::talks_folder(),
         }
     }
 
     /// Where the command line asked to start: a tab, and on it a set of slang; or the end of the tour.
-    fn go_to(&mut self, at: &str) {
+    pub(crate) fn go_to(&mut self, at: &str) {
         let (tab, set) = at.split_once(':').unwrap_or((at, ""));
         self.slang.open = SETS.iter().find(|s| s.id == set);
         // Or a row of the section, by its anchor for the search.
@@ -391,7 +394,7 @@ impl Window {
 
 impl Window {
     /// Everything in the window, for one frame.
-    fn draw(&mut self, ui: &mut Ui) {
+    pub(crate) fn draw(&mut self, ui: &mut Ui) {
         // Both before anything is drawn.
         self.follow_keys(ui.ctx());
         self.follow_mic();

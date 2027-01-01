@@ -9,7 +9,7 @@ mod echo;
 pub mod mix;
 mod phrases;
 pub mod record;
-mod sound;
+pub mod sound;
 pub mod store;
 pub mod sum;
 mod tongue;
