@@ -375,7 +375,6 @@ impl Window {
 
     pub(super) fn add_words(&mut self, entries: Vec<String>) {
         self.s.words.extend(entries);
-        self.words = self.s.words.join("\n");
     }
 
     /// The panel sits above the tray, at the bottom right, and goes away when it loses focus.

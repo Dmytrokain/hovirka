@@ -51,7 +51,7 @@ use crate::talk::store::Keep;
 use crate::talk::wire;
 use crate::tour_window::Show;
 use crate::tr::{self, fill, tr};
-use crate::{api_key, audio, platform, recent, words};
+use crate::{api_key, audio, platform, recent};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -201,8 +201,6 @@ pub(crate) struct Window {
     query: String,
     /// The row found by it, to be shown.
     found: Option<tabs::Found>,
-    /// The user's own words as typed, one in each line.
-    words: String,
     /// A snippet's phrase and text, and a program's name, as typed, until they're added.
     new_snippet: (String, String),
     new_app: String,
@@ -275,7 +273,6 @@ impl Window {
             trial: None,
             listening: None,
             unheard: None,
-            words: s.words.join("\n"),
             new_snippet: Default::default(),
             new_app: String::new(),
             s,
@@ -354,11 +351,7 @@ impl Window {
     }
 
     pub(crate) fn take(&mut self, s: Settings) {
-        // A box keeps what is typed, with its empty lines, unless the list really changed.
-        if words::lines(&self.words) != s.words {
-            self.words = s.words.join("\n");
-        }
-        // The same for a line being typed.
+        // A box keeps what is typed, unless the setting really changed.
         for (text, was, new) in [(&mut self.address, &self.s.server, &s.server), (&mut self.model, &self.s.model, &s.model)] {
             if was != new {
                 text.clone_from(new);
@@ -809,19 +802,6 @@ mod tests {
         assert_eq!(last_texts(&recent::pack(&two)), two);
         assert_eq!(last_texts("[a note]"), ["[a note]"]);
         assert!(last_texts("").is_empty() && last_texts(&recent::pack(&[])).is_empty());
-    }
-
-    #[test]
-    fn a_word_added_elsewhere_stays() {
-        let mut w = Window::new(Mode::Panel);
-        w.words = "Hovirka\n".into();
-        let mut s = w.s.clone();
-        s.words = vec!["Hovirka".into()];
-        w.take(s.clone());
-        assert_eq!(w.words, "Hovirka\n"); // the line being started is kept
-        s.words.push("GitHub".into());
-        w.take(s);
-        assert_eq!(w.words, "Hovirka\nGitHub");
     }
 
     #[test]
