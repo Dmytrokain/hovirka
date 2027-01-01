@@ -17,6 +17,8 @@
 //!   elsewhere the keys don't reach the running app, and this is below).
 //! - `show_state`: the picture of the tray or menu bar icon for what is going on (`icon::State`). Any thread may call
 //!   it, often and again; it only passes the state on, and never waits.
+//! - `show_recording`: whether a conversation's microphone is open, for the red dot on the icon. Called on each
+//!   change, also of whether there is a conversation, which the menu shows. Never waits.
 //! - `label`: the `label::Screen` that puts the label on screen. Called on the label's thread.
 //! - `message`: a message box. `show_settings_window`: brings the settings window to the front.
 //! - `autostart`, `set_autostart`: starting when the user signs in.
@@ -45,6 +47,10 @@ pub use linux::*;
 #[cfg_attr(target_os = "linux", path = "linux/secret.rs")]
 mod secrets;
 pub use secrets::{secret, set_secret};
+
+/// The Mac's menu bar is drawn in Swift, which doesn't know of conversations yet.
+#[cfg(target_os = "macos")]
+pub fn show_recording(_: bool) {}
 
 #[cfg(unix)]
 mod single;

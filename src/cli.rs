@@ -18,6 +18,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "--panel" => settings_window::run(settings_window::Mode::Panel),
         "--tour" => settings_window::run_tour(args.get(1).map_or("", |a| a.as_str())),
         "--news" => settings_window::run(settings_window::Mode::News),
+        // The window comes with its own task.
+        "--talks" => Err("the conversations' window isn't there yet".into()),
         "--languages" => {
             langs::all().iter().for_each(|(code, name)| println!("{code}\t{name}"));
             Ok(())

@@ -28,7 +28,7 @@ use super::{APP, NEWS_TITLE, SETTINGS_TITLE, TOUR_TITLE};
 use crate::controller;
 use crate::tr::{self, tr};
 use tray::Choice;
-pub use tray::{show_state, still};
+pub use tray::{show_recording, show_state, still};
 pub use typing::{backspace, mask_alt as hotkey_pressed, type_text};
 use win::w;
 pub use record::record;
@@ -94,8 +94,10 @@ pub fn run(first_run: bool) -> Result<(), String> {
             DispatchMessageW(&msg);
         }
         UnhookWindowsHookEx(hook);
-        update::stop();
         tray::remove(hwnd);
+        // Only now, as it may wait for a conversation's last lines, and the hook mustn't wait.
+        controller::quit_talk();
+        update::stop();
     }
     Ok(())
 }
@@ -163,10 +165,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                     Some(Choice::Settings) => controller::open_settings(),
                     Some(Choice::Update) => update::check(),
                     Some(Choice::Copy) => typing::copy(hwnd, &last),
+                    Some(Choice::Talks) => controller::open_talks(),
+                    Some(Choice::FinishTalk) => controller::finish_talk(),
                     Some(Choice::Quit) => _ = DestroyWindow(hwnd),
                     None => {}
                 }
             }
+            // The system shuts down or the user signs out: the process ends as this returns.
+            WM_ENDSESSION if wp != 0 => controller::quit_talk(),
             WM_DESTROY => {
                 for hwnd in [SETTINGS_TITLE, TOUR_TITLE, NEWS_TITLE].map(window) {
                     if !hwnd.is_null() {

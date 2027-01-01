@@ -8,6 +8,8 @@ mod counts;
 mod flow;
 mod relay;
 mod shown;
+#[cfg_attr(target_os = "macos", allow(dead_code))] // until its menu and its quitting are there
+mod talk;
 mod typing;
 mod windows;
 
@@ -18,6 +20,8 @@ use std::time::{Duration, Instant};
 
 use flow::{Card, Effect, Flow, Rank};
 pub use shown::{key_tag, tag};
+#[allow(unused_imports)] // the conversations' window and the Mac's menu come with their own tasks
+pub use talk::{finish_talk, open_talks, quit_talk, recording_talk, talks_folder};
 #[cfg(windows)]
 pub use typing::last_text;
 #[cfg(target_os = "linux")]
@@ -123,6 +127,7 @@ pub fn start(first_run: bool) {
     });
     std::thread::spawn(move || run(rx, audio_tx, tally));
     std::thread::spawn(move || watch_settings(job_tx));
+    talk::start();
 }
 
 fn use_key_settings() {

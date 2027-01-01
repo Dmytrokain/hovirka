@@ -21,12 +21,16 @@ use crate::tr::tr;
 
 pub enum Choice {
     Settings,
+    Talks,
+    FinishTalk,
     Update,
     Copy,
     Quit,
 }
 
 static PAUSED: AtomicBool = AtomicBool::new(false);
+/// Whether a conversation's microphone is open.
+static RECORDING: AtomicBool = AtomicBool::new(false);
 /// What is going on, and since when.
 static STATE: Mutex<(State, Option<Instant>)> = Mutex::new((State::Idle, None));
 /// The window of the icon; null in a process without one.
@@ -54,6 +58,16 @@ pub fn show_state(state: State) {
     }
     *now = (state, Some(Instant::now()));
     drop(now);
+    redraw();
+}
+
+/// May be called from any thread too.
+pub fn show_recording(on: bool) {
+    RECORDING.store(on, Relaxed);
+    redraw();
+}
+
+fn redraw() {
     let hwnd = WINDOW.load(Relaxed);
     if !hwnd.is_null() {
         unsafe { PostMessageW(hwnd, WM_STATE, 0, 0) };
@@ -96,6 +110,9 @@ fn icon(hwnd: HWND) -> HICON {
         // Windows' icons are square.
         let size = GetSystemMetrics(SM_CXSMICON).max(1);
         let mut pixels = icon::draw(size as usize, state, time, ink);
+        if RECORDING.load(Relaxed) {
+            icon::dot(&mut pixels, size as usize);
+        }
         pixels.chunks_exact_mut(4).for_each(|p| p.swap(0, 2)); // blue first
         // The alpha says what shows, so the mask of one bit a pixel, in rows of whole words, is empty.
         let mask = vec![0u8; (size as usize).div_ceil(16) * 2 * size as usize];
@@ -105,8 +122,15 @@ fn icon(hwnd: HWND) -> HICON {
 
 /// Puts the current picture on the icon, or adds the icon with it.
 fn notify(hwnd: HWND, message: u32, mut n: NOTIFYICONDATAW) {
-    n.uFlags |= NIF_ICON;
+    n.uFlags |= NIF_ICON | NIF_TIP;
     n.hIcon = icon(hwnd);
+    let tip = if RECORDING.load(Relaxed) { tr("Hovirka is recording a conversation") } else { APP };
+    // One short of the field, which stays ended by a zero.
+    let last = n.szTip.len() - 1;
+    n.szTip.fill(0);
+    for (d, s) in n.szTip[..last].iter_mut().zip(w(tip)) {
+        *d = s;
+    }
     unsafe {
         Shell_NotifyIconW(message, &n);
         // The taskbar keeps a copy of its own.
@@ -133,11 +157,8 @@ pub fn pause(hwnd: HWND, paused: bool) {
 pub fn add(hwnd: HWND) {
     WINDOW.store(hwnd, Relaxed);
     let mut n = data(hwnd);
-    n.uFlags = NIF_MESSAGE | NIF_TIP;
+    n.uFlags = NIF_MESSAGE;
     n.uCallbackMessage = WM_TRAY;
-    for (d, s) in n.szTip.iter_mut().zip(w(APP)) {
-        *d = s;
-    }
     notify(hwnd, NIM_ADD, n);
 }
 
@@ -163,6 +184,10 @@ pub fn menu(hwnd: HWND, can_copy: bool, can_update: bool) -> Option<Choice> {
         AppendMenuW(m, MF_SEPARATOR, 0, null());
         AppendMenuW(m, MF_STRING, 1, w(tr("Settings…")).as_ptr());
         AppendMenuW(m, if can_copy { MF_STRING } else { MF_GRAYED }, 2, w(tr("Copy last text")).as_ptr());
+        AppendMenuW(m, MF_STRING, 5, w(tr("Conversations…")).as_ptr());
+        if controller::recording_talk() {
+            AppendMenuW(m, MF_STRING, 6, w(tr("Finish recording the conversation")).as_ptr());
+        }
         if can_update {
             AppendMenuW(m, MF_STRING, 4, w(tr("Check for updates…")).as_ptr());
         }
@@ -177,6 +202,8 @@ pub fn menu(hwnd: HWND, can_copy: bool, can_update: bool) -> Option<Choice> {
             2 => Some(Choice::Copy),
             3 => Some(Choice::Quit),
             4 => Some(Choice::Update),
+            5 => Some(Choice::Talks),
+            6 => Some(Choice::FinishTalk),
             _ => None,
         }
     }
