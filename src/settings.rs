@@ -9,6 +9,7 @@ use crate::cloud::Service;
 use crate::keys::{Bind, Hotkey};
 use crate::look::Look;
 use crate::slang::Chosen;
+use crate::talk::store::Keep;
 use crate::sounds;
 use crate::tr::{self, Ui};
 use crate::{langs, platform, words};
@@ -24,6 +25,10 @@ const DEFAULT: Settings = Settings {
     greet: true,
     sounds: sounds::Set::Drops,
     moving: true,
+    talk_lang: None,
+    talk_remind: true,
+    talk_echo: true,
+    talk_keep: Keep::Always,
     milestones: true,
     fillers: false,
     commands: false,
@@ -97,6 +102,14 @@ pub struct Settings {
     pub ui: Option<Ui>,
     /// The tips the user has closed: see `features`.
     pub tips: Vec<String>,
+    /// The only language of conversations; None to recognize it phrase by phrase.
+    pub talk_lang: Option<String>,
+    /// Remind, as a recording begins, to tell the others about it.
+    pub talk_remind: bool,
+    /// Take the computer's sound out of the microphone.
+    pub talk_echo: bool,
+    /// How long conversations are kept.
+    pub talk_keep: Keep,
 }
 
 /// What a hotkey is for: a language, by its place in `binds`, or taking back the last text.
@@ -235,7 +248,7 @@ pub fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn format(s: &Settings) -> String {
+pub fn format(s: &Settings) -> String {
     let mut out = String::new();
     for b in &s.binds {
         out += &format!("hold={}|{}\n", b.key.name(), b.lang);
@@ -244,6 +257,7 @@ fn format(s: &Settings) -> String {
     out += &format!("hands_free={}\nfillers={}\ncommands={}\ncloud={}\n", s.hands_free as u8, s.fillers as u8, s.commands as u8, s.cloud as u8);
     out += &format!("service={}\nserver={}\nmodel={}\nname={}\nseen={}\n", s.service.id(), one_line(&s.server), one_line(&s.model), one_line(&s.name), s.seen);
     out += &format!("greet={}\nsounds={}\nmoving_icon={}\nmilestones={}\n", s.greet as u8, s.sounds.id(), s.moving as u8, s.milestones as u8);
+    out += &format!("talk_lang={}\ntalk_remind={}\ntalk_echo={}\ntalk_keep={}\n", s.talk_lang.as_deref().unwrap_or(""), s.talk_remind as u8, s.talk_echo as u8, s.talk_keep.id());
     if let Some(k) = s.undo_key {
         out += &format!("undo_key={}\n", k.name());
     }
@@ -261,7 +275,7 @@ fn format(s: &Settings) -> String {
 }
 
 /// Leaves out what it doesn't know.
-fn parse(text: &str) -> Settings {
+pub fn parse(text: &str) -> Settings {
     let mut s = DEFAULT;
     for (name, value) in text.lines().filter_map(|l| l.split_once('=')) {
         let (name, value) = (name.trim(), value.trim());
@@ -281,6 +295,10 @@ fn parse(text: &str) -> Settings {
             "model" => s.model = value.into(),
             "name" => s.name = value.into(),
             "seen" => s.seen = value.into(),
+            "talk_lang" => s.talk_lang = langs::name(value).map(|_| value.to_string()),
+            "talk_remind" => s.talk_remind = value != "0",
+            "talk_echo" => s.talk_echo = value != "0",
+            "talk_keep" => s.talk_keep = Keep::ALL.into_iter().find(|v| v.id() == value).unwrap_or_default(),
             "undo_key" => s.undo_key = Hotkey::named(value),
             "word" => s.words.extend(words::lines(value)),
             "snippet" => s.snippets.extend(words::lines(value)),

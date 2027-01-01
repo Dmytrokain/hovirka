@@ -21,6 +21,19 @@ pub enum Keep {
     Session,
 }
 
+impl Keep {
+    pub const ALL: [Keep; 3] = [Keep::Always, Keep::Month, Keep::Session];
+
+    /// Its name in the settings file.
+    pub fn id(self) -> &'static str {
+        match self {
+            Keep::Always => "always",
+            Keep::Month => "month",
+            Keep::Session => "session",
+        }
+    }
+}
+
 /// Something added to a conversation's file.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {

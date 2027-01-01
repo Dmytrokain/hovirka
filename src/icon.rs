@@ -34,6 +34,12 @@ impl State {
     }
 }
 
+/// Puts a red dot in the upper right of a picture from `draw`: a conversation is being recorded.
+#[allow(dead_code)]
+pub fn dot(_pixels: &mut [u8], _size: usize) {
+    todo!()
+}
+
 /// `size` by `size` pixels: red, green, blue and alpha, the colors not multiplied by alpha. `ink` is for the brackets,
 /// white on a dark bar and black on a light one. `time` in seconds.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
