@@ -51,13 +51,13 @@ impl Show {
                 }
             });
             line(ui);
-            item(ui, tr("AI summary"), tr("Agreements and tasks. Only when you ask."), |ui| {
+            item(ui, tr("AI summary"), tr("Key points, agreements and tasks."), |ui| {
                 if ui.button(tr("Connect AI…")).clicked() {
                     tab = Some("ai");
                 }
             });
             line(ui);
-            item(ui, tr("Safer in a terminal"), tr("AI’s answer goes in as one line."), |_| ());
+            item(ui, tr("Tidy up the text"), tr("AI joins broken sentences. The original stays."), |_| ());
         });
         if talks && w.real() {
             w.problem = open("--talks").err();

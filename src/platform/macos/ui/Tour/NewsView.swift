@@ -26,9 +26,9 @@ struct NewsView: View {
                     Divider().padding(.leading, 12)
                     row(tr("The texts stay with you"), tr("Only on this Mac. The sound isn’t kept."), tr("Set it up…")) { Windows.openSettings(tab: .talks) }
                     Divider().padding(.leading, 12)
-                    row(tr("AI summary"), tr("Agreements and tasks. Only when you ask."), tr("Connect AI…")) { Windows.openSettings(tab: .ai) }
+                    row(tr("AI summary"), tr("Key points, agreements and tasks."), tr("Connect AI…")) { Windows.openSettings(tab: .ai) }
                     Divider().padding(.leading, 12)
-                    row(tr("Safer in a terminal"), tr("AI’s answer goes in as one line."))
+                    row(tr("Tidy up the text"), tr("AI joins broken sentences. The original stays."))
                 }
                 HStack(spacing: 14) {
                     Button(tr("All changes")) { browse("https://github.com/Dmytrokain/hovirka/releases") }.buttonStyle(.link)
