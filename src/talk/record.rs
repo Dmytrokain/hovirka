@@ -69,6 +69,7 @@ impl Recording {
         Ok(Recording { to })
     }
 
+    /// A pause closes the microphone too, so that the system doesn't show it as open.
     pub fn pause(&self, on: bool) {
         _ = self.to.send(Msg::Pause(on, Instant::now()));
     }
@@ -185,6 +186,7 @@ fn capture(
         return;
     }
     let (mut next_look, mut next_tell) = (Instant::now() + LOOK, Instant::now());
+    let mut paused = false;
     'recording: loop {
         let mut msg = msgs.recv_timeout(next_tell.saturating_duration_since(Instant::now())).ok();
         // Everything that waits comes before the clock is looked at.
@@ -193,11 +195,17 @@ fn capture(
                 Msg::Sound(who, x, rate, t) => mix.add(who, &x, rate, at(t)),
                 Msg::Pause(true, t) => {
                     mix.pause(at(t));
+                    inputs = Default::default();
+                    paused = true;
                     let (me, others) = mix.rest(at(t));
                     _ = out.send(Piece::Sound(me, others));
                     _ = out.send(Piece::Pause);
                 }
-                Msg::Pause(false, t) => mix.resume(at(t)),
+                Msg::Pause(false, t) => {
+                    mix.resume(at(t));
+                    paused = false;
+                    next_look = Instant::now();
+                }
                 Msg::Finish => break 'recording,
             }
             msg = msgs.try_recv().ok();
@@ -208,7 +216,7 @@ fn capture(
         if !me.is_empty() && out.send(Piece::Sound(me, others)).is_err() {
             return;
         }
-        if Instant::now() >= next_look {
+        if !paused && Instant::now() >= next_look {
             _ = look(&mut inputs, &mut computer, mic.as_deref(), &to, &events);
             next_look = Instant::now() + LOOK;
         }
