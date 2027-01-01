@@ -6,6 +6,11 @@ use eframe::egui::{self, Align, Color32, FontId, Frame, Layout, Margin, Pos2, Ri
 use super::*;
 use crate::features::{self, Feature};
 use crate::platform::{self, Access};
+use crate::talk::wire;
+#[cfg(not(target_os = "macos"))]
+use crate::talk::{self, Who};
+#[cfg(not(target_os = "macos"))]
+use crate::talk_window::parts;
 use crate::tr::{fill, tr};
 use crate::{langs, learn, models};
 
@@ -15,6 +20,9 @@ const LAST: &str = "last text";
 const FIXING: &str = "fixing";
 const COPIED: &str = "copied";
 pub(super) const PANEL_WIDTH: f32 = 340.0;
+/// How often what the app tells of a conversation is read: while one is recorded, and while none is.
+const RECORDING_EVERY: Duration = Duration::from_millis(200);
+const IDLE_EVERY: Duration = Duration::from_secs(1);
 
 impl Window {
     // ---- The panel ----
@@ -50,11 +58,20 @@ impl Window {
             platform::tell_running(platform::Tell::Setup);
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
+        self.hear_talk(ui.ctx());
+        let recording = self.talk.recording;
+        // First while it goes on; the offer to begin one waits below the keys.
+        if recording {
+            self.recording_card(ui);
+        }
         self.keys_card(ui);
+        if !recording {
+            self.start_card(ui);
+        }
         self.texts_card(ui);
         // With several texts a tip would push the top of the panel off a low screen: 1080 pixels at 150% are 720 points.
         let low = ui.input(|i| i.viewport().monitor_size).is_some_and(|m| m.y < 900.0);
-        if ready && !(low && self.recent.len() > 1) {
+        if ready && !recording && !(low && self.recent.len() > 1) {
             self.tip_card(ui);
         }
         if let Some(p) = &self.problem {
@@ -64,6 +81,9 @@ impl Window {
         line(ui);
         ui.add_space(2.0);
         ui.spacing_mut().item_spacing.y = 0.0;
+        if menu_row(ui, tr("Conversations…")) {
+            self.show_talks(ui.ctx());
+        }
         for (title, tell) in [
             ("Settings…", Some(platform::Tell::Settings)),
             ("Check for updates…", Some(platform::Tell::Update)),
@@ -82,13 +102,117 @@ impl Window {
         }
     }
 
+    /// Takes in what the app is doing about a conversation, not too often.
+    fn hear_talk(&mut self, ctx: &egui::Context) {
+        let every = if self.talk.recording { RECORDING_EVERY } else { IDLE_EVERY };
+        // A test draws no faster than it changes the file.
+        let since = self.talk_read.filter(|_| self.real).map(|t| t.elapsed()).filter(|t| *t < every);
+        if since.is_none() {
+            self.talk = wire::now(&self.talks);
+            self.talk_read = Some(Instant::now());
+        }
+        // A little late, as egui wakes up a frame early.
+        ctx.request_repaint_after(every - since.unwrap_or_default() + Duration::from_millis(20));
+    }
+
+    /// The conversation being recorded: how long, how loud each side is, and its buttons.
+    #[cfg(not(target_os = "macos"))]
+    fn recording_card(&mut self, ui: &mut Ui) {
+        let c = colors(ui);
+        let now = self.talk.clone();
+        let (mut order, mut open) = (None, false);
+        card(ui, |ui| {
+            row_of(ui, 36.0, |ui| {
+                if now.paused {
+                    let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+                    ui.painter().circle_filled(r.center(), 5.0, c.quiet);
+                } else {
+                    parts::recording(ui);
+                }
+                ui.label(RichText::new(talk::time(now.secs)).family(bold()));
+                ui.label(RichText::new(tr(if now.paused { "Paused" } else { "Recording a conversation" })).color(c.quiet));
+            });
+            egui::Grid::new("levels").min_row_height(18.0).spacing(vec2(12.0, 4.0)).show(ui, |ui| {
+                for (who, name, level) in [(Who::Me, "Me", now.levels[0]), (Who::Others, "Others", now.levels[1])] {
+                    let color = parts::side(ui, who);
+                    ui.label(RichText::new(tr(name)).family(bold()).color(color));
+                    parts::bars(ui, level);
+                    ui.end_row();
+                }
+            });
+            // One line, whatever there is to say; the whole of it on hover.
+            let said = if !now.problem.is_empty() {
+                Some((now.problem.as_str(), c.bad))
+            } else {
+                now.others_quiet.then(|| (tr("The others weren't heard for a minute"), c.bad))
+            };
+            if let Some((text, color)) = said {
+                ui.add_space(6.0);
+                ui.add(egui::Label::new(RichText::new(text).size(12.5).color(color)).truncate()).on_hover_text(text);
+            }
+            row_of(ui, 40.0, |ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                if accent_button(ui, tr("Finish"), true).clicked() {
+                    order = Some(wire::Order::Finish);
+                }
+                if ui.button(tr(if now.paused { "Resume" } else { "Pause" })).clicked() {
+                    order = Some(if now.paused { wire::Order::Resume } else { wire::Order::Pause });
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| open = link(ui, tr("Open")).clicked());
+            });
+        });
+        if let Some(order) = order {
+            self.problem = wire::ask(&self.talks, &order).err();
+        }
+        if open {
+            self.show_talks(ui.ctx());
+        }
+    }
+
+    /// The Mac's panel is native: this one is never shown there.
+    #[cfg(target_os = "macos")]
+    fn recording_card(&mut self, _ui: &mut Ui) {}
+
+    /// The offer to record one: it begins in the conversations' window.
+    fn start_card(&mut self, ui: &mut Ui) {
+        let mut start = false;
+        card(ui, |ui| {
+            row(ui, |ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                icon(ui.painter(), r.center(), Icon::Talk, colors(ui).quiet);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    start = ui.button(tr("Start…")).clicked();
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        ui.add(egui::Label::new(tr("Record a conversation")).truncate());
+                    });
+                });
+            });
+        });
+        if start {
+            self.show_talks(ui.ctx());
+        }
+    }
+
+    /// Opens the conversations' window, in place of the panel.
+    fn show_talks(&mut self, ctx: &egui::Context) {
+        if !self.real {
+            return;
+        }
+        match open("--talks") {
+            Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Err(e) => self.problem = Some(e),
+        }
+    }
+
     /// The key of each language, and the microphone. Only its choice: the panel never opens it.
     fn keys_card(&mut self, ui: &mut Ui) {
         let wanted = self.wanted();
+        // Lower while a conversation's card takes its share of the screen.
+        let high = if self.talk.recording { 36.0 } else { 44.0 };
         card(ui, |ui| {
             let any = !wanted.is_empty();
             for (i, m) in wanted.into_iter().enumerate() {
-                row(ui, |ui| {
+                row_of(ui, high, |ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         keycap(ui, &self.s.binds[i].key.shown());
                         // Only what stands in the way is said.
@@ -104,7 +228,7 @@ impl Window {
             if any {
                 line(ui);
             }
-            row(ui, |ui| {
+            row_of(ui, high, |ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
                 icon(ui.painter(), r.center(), Icon::Microphone, colors(ui).quiet);
                 let closed = &mut ui.visuals_mut().widgets.inactive;
@@ -134,7 +258,8 @@ impl Window {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(RichText::new(tr("Copied")).size(12.0).color(c.good)));
                 }
             });
-            for i in 0..self.recent.len() {
+            // While a conversation is recorded there is room for the newest only.
+            for i in 0..if self.talk.recording { 1 } else { self.recent.len() } {
                 if i > 0 {
                     line(ui);
                 }
@@ -154,7 +279,7 @@ impl Window {
                             }
                         } else {
                             let (text, color) = if i == 0 { (&self.corrected, c.text) } else { (&self.recent[i], c.quiet) };
-                            short(ui, text, if i == 0 { 2 } else { 1 }, color);
+                            short(ui, text, if i == 0 && !self.talk.recording { 2 } else { 1 }, color);
                         }
                     });
                 });
@@ -181,7 +306,9 @@ impl Window {
                 d.remove::<usize>(copied_id);
             }
         });
-        caption(ui, tr("The texts are gone when you quit Hovirka. They are never saved to disk."));
+        if !self.talk.recording {
+            caption(ui, tr("The texts are gone when you quit Hovirka. They are never saved to disk."));
+        }
     }
 
     /// A tip about something this user hasn't tried: one at a time.
@@ -365,6 +492,36 @@ mod tests {
             })
         });
         assert_eq!(copied, Some(long));
+    }
+
+    /// With a conversation recorded, all of the panel is still on a screen 720 points high.
+    #[test]
+    fn a_recording_panel_fits_a_low_screen() {
+        let folder = std::env::temp_dir().join(format!("hovirka-panel-{}", std::process::id()));
+        let now = wire::Now { id: "x".into(), recording: true, others_quiet: true, problem: "Не вдалося записати рядок розмови".repeat(4), ..Default::default() };
+        crate::tr::set(crate::tr::Ui::Ukrainian);
+        let ctx = egui::Context::default();
+        style(&ctx);
+        let mut w = Window::new(Mode::Panel);
+        w.take(settings::parse("hold=Right Alt|en\nhold=Right Ctrl|uk"));
+        (w.talks, w.updates, w.problem) = (folder.clone(), true, None);
+        w.recent = vec!["Довгий текст, який не вміститься у два рядки. ".repeat(20); 5];
+        (w.last, w.corrected) = (w.recent[0].clone(), w.recent[0].clone());
+        // Told only now, as making the window may take longer than the news lasts.
+        wire::tell(&folder, &now).unwrap();
+        let mut height = 0.0;
+        for _ in 0..3 {
+            let screen = egui::Rect::from_min_size(Pos2::ZERO, vec2(PANEL_WIDTH, 1000.0));
+            _ = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+                let top = ui.cursor().top();
+                w.draw(ui);
+                height = ui.cursor().top() - top;
+                assert!(ui.min_rect().right() <= PANEL_WIDTH + 0.5, "too wide: {}", ui.min_rect().right());
+            });
+        }
+        // As `place_panel` puts it: 60 points above the bottom.
+        _ = std::fs::remove_dir_all(&folder);
+        assert!(w.talk.recording && height <= 660.0, "{height}");
     }
 
     /// One tip, until it's closed; the next only when the panel is opened again. None before the setup is done.
