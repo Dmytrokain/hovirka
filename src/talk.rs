@@ -12,6 +12,7 @@ pub mod record;
 pub mod sound;
 pub mod store;
 pub mod sum;
+pub mod tidy;
 mod tongue;
 pub mod wire;
 

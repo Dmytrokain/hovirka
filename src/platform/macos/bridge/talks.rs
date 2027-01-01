@@ -12,8 +12,9 @@ use crate::cloud::{Service, Target};
 use crate::settings::{self, one_line};
 use crate::talk::store::{Change, Keep, Listing, Store, Talk, stamp, when};
 use crate::talk::sum::{self, Point};
+use crate::talk::tidy;
 use crate::talk::wire::{self, Order};
-use crate::talk::{Who, time};
+use crate::talk::{Line, Who, time};
 use crate::tr::{self, fill, tr};
 use crate::{clock, controller};
 
@@ -27,6 +28,14 @@ struct Summaries {
     /// The one whose summary couldn't be made, and why.
     failed: Option<(String, String)>,
 }
+
+/// The same for tidying up, with the part being made and how many there are.
+struct Tidying {
+    making: Option<(String, usize, usize)>,
+    failed: Option<(String, String)>,
+}
+
+static TIDYING: Mutex<Tidying> = Mutex::new(Tidying { making: None, failed: None });
 
 static SUMMARIES: Mutex<Summaries> = Mutex::new(Summaries { making: None, failed: None });
 
@@ -52,6 +61,9 @@ pub extern "C" fn tad_talk_now() -> *mut c_char {
     let able = to.url().is_ok() && (to.service == Service::Server || KEY.lock().unwrap()[to.service as usize].saved != Some(false));
     let summaries = SUMMARIES.lock().unwrap();
     let (failed_id, failed) = summaries.failed.clone().unwrap_or_default();
+    let tidying = TIDYING.lock().unwrap();
+    let (untidied_id, untidied) = tidying.failed.clone().unwrap_or_default();
+    let (tidying_id, n, parts) = tidying.making.clone().unwrap_or_default();
     let all = json!({
         "id": now.id,
         "recording": now.recording,
@@ -68,6 +80,10 @@ pub extern "C" fn tad_talk_now() -> *mut c_char {
         "making": summaries.making.clone().unwrap_or_default(),
         "failedId": failed_id,
         "failed": failed,
+        "tidying": tidying_id,
+        "tidyPart": fill("Tidying up, part {n} of {all}…", &[("n", &n.to_string()), ("all", &parts.to_string())]),
+        "untidiedId": untidied_id,
+        "untidied": untidied,
     });
     give(all.to_string())
 }
@@ -98,7 +114,11 @@ pub extern "C" fn tad_talk(id: *const c_char, have: *const c_char) -> *mut c_cha
 /// A conversation as the window shows it.
 fn shown(talk: &Talk, version: String) -> Value {
     let side = |w: Who| i32::from(w == Who::Others);
-    let lines: Vec<Value> = talk.lines.iter().map(|l| json!({"side": side(l.who), "from": l.from, "time": time(l.from), "text": l.text})).collect();
+    let lines = |all: &[Line]| -> Vec<Value> { all.iter().map(|l| json!({"side": side(l.who), "from": l.from, "time": time(l.from), "text": l.text})).collect() };
+    let tidy = talk.tidy.as_ref().map(|t| json!({
+        "note": fill("Tidied up by AI: {who}, {when}", &[("who", &t.by), ("when", &when(&t.made))]),
+        "lines": lines(&t.lines),
+    }));
     let point = |p: &Point| json!({"text": p.text, "at": p.at, "time": p.at.map(time).unwrap_or_default()});
     let summary = talk.summary.as_ref().map(|s| {
         let todo: Vec<Value> = s.todo.iter().enumerate().map(|(i, t)| {
@@ -126,7 +146,8 @@ fn shown(talk: &Talk, version: String) -> Value {
         "meName": talk.name(Who::Me),
         "othersName": talk.name(Who::Others),
         "file": talk.file_name(),
-        "lines": lines,
+        "lines": lines(&talk.lines),
+        "tidy": tidy,
         "summary": summary,
     })
 }
@@ -155,9 +176,9 @@ pub extern "C" fn tad_talk_start() {
     });
 }
 
-/// Writes a corrected line, if it changed. `side`, `from` and `was`: what it was when the typing began.
+/// Writes a corrected line, if it changed. `tidied`: whether it's one of the tidied lines. `side`, `from` and `was`: what it was when the typing began.
 #[unsafe(no_mangle)]
-pub extern "C" fn tad_talk_fix(id: *const c_char, side: i32, from: f32, was: *const c_char, text: *const c_char) -> *mut c_char {
+pub extern "C" fn tad_talk_fix(id: *const c_char, tidied: bool, side: i32, from: f32, was: *const c_char, text: *const c_char) -> *mut c_char {
     let (id, was, text) = (arg(id), arg(was), arg(text));
     let typed = one_line(&text);
     if typed.is_empty() || text == was {
@@ -165,8 +186,8 @@ pub extern "C" fn tad_talk_fix(id: *const c_char, side: i32, from: f32, was: *co
     }
     // Read again, as the app may have added to it.
     let store = store();
-    let place = store.read(&id).and_then(|t| t.place(who(side), from, &was));
-    outcome(place.map_or(Ok(()), |n| store.add(&id, &Change::Fix(n, typed))))
+    let place = store.read(&id).and_then(|t| t.place(tidied, who(side), from, &was));
+    outcome(place.map_or(Ok(()), |n| store.add(&id, &if tidied { Change::FixTidied(n, typed) } else { Change::Fix(n, typed) })))
 }
 
 #[unsafe(no_mangle)]
@@ -195,10 +216,10 @@ pub extern "C" fn tad_talk_delete(id: *const c_char) -> *mut c_char {
     outcome(if now.recording && now.id == id { Ok(()) } else { store().delete(&id) })
 }
 
-/// Everything as text, to copy or save; empty if there is no such conversation.
+/// Everything as text, to copy or save; empty if there is no such conversation. `original`: not the tidied words.
 #[unsafe(no_mangle)]
-pub extern "C" fn tad_talk_text(id: *const c_char) -> *mut c_char {
-    give(store().read(&arg(id)).map_or_else(String::new, |t| t.text()))
+pub extern "C" fn tad_talk_text(id: *const c_char, original: bool) -> *mut c_char {
+    give(store().read(&arg(id)).map_or_else(String::new, |t| if original { t.text() } else { t.tidied_text() }))
 }
 
 /// Makes the summary of this conversation on a thread of its own, and writes it there. One at a time.
@@ -219,6 +240,27 @@ pub extern "C" fn tad_sum_make(id: *const c_char) {
         let made = store.read(&id).map_or(Ok(()), |talk| sum::make(&to, &talk, &clock::stamp()).and_then(|m| store.add(&id, &Change::Summary(m))));
         let mut s = SUMMARIES.lock().unwrap();
         (s.making, s.failed) = (None, made.err().map(|e| (id, e)));
+    });
+}
+
+/// Tidies up the words of this conversation on a thread of its own, and writes them there. One at a time.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_tidy_make(id: *const c_char) {
+    let id = arg(id);
+    {
+        let mut t = TIDYING.lock().unwrap();
+        if t.making.is_some() {
+            return;
+        }
+        (t.making, t.failed) = (Some((id.clone(), 1, 1)), None);
+    }
+    let to = Target::of(&settings::get());
+    std::thread::spawn(move || {
+        let store = store();
+        let part = |n, all| TIDYING.lock().unwrap().making = Some((id.clone(), n, all));
+        let made = store.read(&id).map_or(Ok(()), |talk| tidy::make(&to, &talk, &clock::stamp(), part).and_then(|t| store.add(&id, &Change::Tidied(t))));
+        let mut t = TIDYING.lock().unwrap();
+        (t.making, t.failed) = (None, made.err().map(|e| (id, e)));
     });
 }
 

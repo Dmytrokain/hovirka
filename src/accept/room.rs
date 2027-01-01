@@ -5,6 +5,7 @@ use crate::cloud::Service;
 use crate::settings::{self, Settings};
 use crate::talk::store::{Change, Store};
 use crate::talk::sum::{Point, Summary, Task};
+use crate::talk::tidy::Tidy;
 use crate::talk::wire::{self, Now, Order};
 use crate::talk::{Line, Who};
 use crate::talk_window::TalkWindow;
@@ -161,6 +162,27 @@ fn reminds_only_if_wanted() {
     let (mut r, _) = Room::new("reminds", Settings { talk_remind: false, ..plain() });
     r.click("New conversation");
     assert!(r.screen.has("Start recording") && !r.screen.has("Tell the others that you record"));
+}
+
+/// The tidied words are shown, copied and corrected apart from those that were said.
+#[test]
+fn both_texts_can_be_read() {
+    let (mut r, id) = Room::new("tidies", plain());
+    r.click("Mockups");
+    r.shows(&["Tidy up the text", "goes to Claude"]);
+    let lines = vec![Line { who: Who::Others, from: 4.0, to: 11.0, lang: "en".into(), text: "On time, and the screen is ready.".into() }];
+    r.store.add(&id, &Change::Tidied(Tidy { lines, by: "Claude".into(), made: "2027-01-01 11:27".into() })).unwrap();
+    r.rest();
+    r.shows(&["Tidied up by AI: Claude", "On time, and the screen is ready."]);
+    assert!(!r.screen.has("Are we on time?"));
+    r.click("On time, and the screen is ready.");
+    r.write("All is ready.");
+    r.click("Copy");
+    assert!(r.screen.copied.as_ref().is_some_and(|t| t.contains("All is ready.") && t.contains("by AI") && !t.contains("Are we on time?")));
+    r.click("Original");
+    r.shows(&["Are we on time?", "The main screen is ready."]);
+    r.click("Copy");
+    assert!(r.screen.copied.as_ref().is_some_and(|t| t.contains("Are we on time?") && !t.contains("AI")));
 }
 
 /// Anyone who sees or gets the summary must see that a machine wrote it, and nobody's words may go out unasked.

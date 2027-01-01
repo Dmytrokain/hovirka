@@ -119,13 +119,14 @@ void tad_talk_start(void);
 // 1 pause, 2 resume, 3 finish. This and the changes return what went wrong, empty if nothing did.
 char *tad_talk_order(int32_t order);
 // A side is 0 for me, 1 for the others.
-char *tad_talk_fix(const char *id, int32_t side, float from, const char *was, const char *text);
+char *tad_talk_fix(const char *id, bool tidied, int32_t side, float from, const char *was, const char *text);
 char *tad_talk_title(const char *id, const char *title);
 char *tad_talk_name(const char *id, int32_t side, const char *name);
 char *tad_talk_done(const char *id, int32_t index, bool done);
 char *tad_talk_delete(const char *id);
-char *tad_talk_text(const char *id);
+char *tad_talk_text(const char *id, bool original);
 void tad_sum_make(const char *id);
+void tad_tidy_make(const char *id);
 // Reads every conversation: not on the main thread.
 int32_t tad_talks_doomed(void);
 void tad_set_talk_lang(const char *code);

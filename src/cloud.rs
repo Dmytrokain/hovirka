@@ -203,6 +203,8 @@ const MOST_SUMMED: usize = 60_000;
 enum Job {
     Rewrite,
     Summary,
+    /// The words of a conversation put in order, a part at a time.
+    Tidy,
 }
 
 fn timeout(job: Job, service: Service) -> Duration {
@@ -210,8 +212,8 @@ fn timeout(job: Job, service: Service) -> Duration {
         (Job::Rewrite, Service::Server) => SERVER_TIMEOUT,
         (Job::Rewrite, _) => TIMEOUT,
         // Hours of talk take long to read, and the user's own computer longer.
-        (Job::Summary, Service::Server) => Duration::from_secs(600),
-        (Job::Summary, _) => Duration::from_secs(180),
+        (_, Service::Server) => Duration::from_secs(600),
+        _ => Duration::from_secs(180),
     }
 }
 
@@ -279,16 +281,16 @@ fn answer_to(job: Job, service: Service, status: u16, json: &str) -> Result<Stri
         let long = status == 413
             || v["error"]["code"] == "context_length_exceeded"
             || ["too long", "context length", "context window", "context size", "request too large"].iter().any(|m| message.contains(m));
-        return Err(if job == Job::Summary && long { too_long(service) } else { failure(service, status, &v) });
+        return Err(if job != Job::Rewrite && long { too_long(service) } else { failure(service, status, &v) });
     }
     let text = match service {
         Service::Claude => claude_text(job, &v)?,
         _ => chat_text(job, service, &v)?,
     };
-    // A summary is JSON still, and each of its texts is cleaned once read.
+    // These are JSON still, and each of its texts is cleaned once read.
     let (text, most) = match job {
         Job::Rewrite => (harmless(&text), MOST_TYPED),
-        Job::Summary => (text, MOST_SUMMED),
+        Job::Summary | Job::Tidy => (text, MOST_SUMMED),
     };
     match text.trim() {
         "" => Err(fill("{who}'s answer is empty", &[("who", tr(service.who()))])),
@@ -316,8 +318,9 @@ fn claude_text(job: Job, v: &Value) -> Result<String, String> {
     match v["stop_reason"].as_str() {
         Some("end_turn") => {}
         Some("refusal") if job == Job::Summary => return Err(tr("Claude declined to summarize this").into()),
+        Some("refusal") if job == Job::Tidy => return Err(tr("Claude declined to tidy this up").into()),
         Some("refusal") => return Err(tr("Claude declined to rewrite this").into()),
-        Some("model_context_window_exceeded") if job == Job::Summary => return Err(too_long(Service::Claude)),
+        Some("model_context_window_exceeded") if job != Job::Rewrite => return Err(too_long(Service::Claude)),
         Some("max_tokens") => return Err(tr("Claude's answer was cut off").into()),
         _ => return Err(tr("Claude's answer can't be read").into()),
     }
@@ -333,6 +336,7 @@ fn chat_text(job: Job, service: Service, v: &Value) -> Result<String, String> {
     let declined = match job {
         Job::Rewrite => "{who} declined to rewrite this",
         Job::Summary => "{who} declined to summarize this",
+        Job::Tidy => "{who} declined to tidy this up",
     };
     let choice = &v["choices"][0];
     let message = &choice["message"];
@@ -463,7 +467,12 @@ pub fn summarize(to: &Target, instructions: &str, material: &str) -> Result<Stri
     call(Job::Summary, to, key_of(to)?.as_deref(), &body_of(to, instructions, material))
 }
 
-fn key_of(to: &Target) -> Result<Option<String>, String> {
+/// The service's text about a part of a conversation. `key`: from `key_of`, asked once for all parts.
+pub fn tidy(to: &Target, key: Option<&str>, instructions: &str, material: &str) -> Result<String, String> {
+    call(Job::Tidy, to, key, &body_of(to, instructions, material))
+}
+
+pub fn key_of(to: &Target) -> Result<Option<String>, String> {
     let key = api_key::read(to);
     // `call` would refuse too, but without saying which key it means.
     if key.as_deref().is_none_or(str::is_empty) && to.service != Service::Server {
@@ -537,7 +546,7 @@ fn call(job: Job, to: &Target, key: Option<&str>, body: &str) -> Result<String, 
     // Some servers, Ollama among them, drop the start of what is too long for the model and say nothing. Their count of
     // what they read gives it away: no text has anywhere near 8 characters to a token.
     let read = || serde_json::from_str::<Value>(json).unwrap_or_default()["usage"]["prompt_tokens"].as_u64();
-    if job == Job::Summary && service == Service::Server && read().is_some_and(|n| n > 0 && n < body.chars().count() as u64 / 8) {
+    if job != Job::Rewrite && service == Service::Server && read().is_some_and(|n| n > 0 && n < body.chars().count() as u64 / 8) {
         return Err(too_long(service));
     }
     Ok(text)

@@ -91,12 +91,15 @@ struct TalkLines: View {
     // While recording, it follows the newest words, unless the user has scrolled up to read.
     let live: Bool
 
+    private var tidied: Bool { talk.tidy != nil && !talks.original }
+    private var lines: [TalkLine] { tidied ? talk.tidy?.lines ?? [] : talk.lines }
+
     var body: some View {
         ScrollViewReader { proxy in
             GeometryReader { area in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 4) {
-                        ForEach(talk.lines) { l in row(l).id(l.id) }
+                        ForEach(lines) { l in row(l).id(l.id) }
                     }
                     // A few lines begin at the top, though the view holds to the bottom.
                     .frame(maxWidth: .infinity, minHeight: area.size.height, alignment: .topLeading)
@@ -108,9 +111,9 @@ struct TalkLines: View {
         }
     }
 
-    /// To the words at the asked time, or else the nearest.
+    /// To the words at the asked time: a tidied line may have begun earlier.
     private func go(_ proxy: ScrollViewProxy) {
-        guard let at = talks.jump, let line = talk.lines.min(by: { abs($0.from - at) < abs($1.from - at) }) else { return }
+        guard let at = talks.jump, let line = lines.last(where: { $0.from <= at }) ?? lines.first else { return }
         // Not before the rows are there.
         DispatchQueue.main.async {
             talks.jump = nil
@@ -120,7 +123,7 @@ struct TalkLines: View {
     }
 
     private func row(_ l: TalkLine) -> some View {
-        let kind = TalkEdit.Kind.line(side: l.side, from: l.from)
+        let kind = TalkEdit.Kind.line(side: l.side, from: l.from, tidied: tidied)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(verbatim: l.time).font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
             Text(verbatim: l.side == 0 ? talk.meName : talk.othersName)
@@ -219,6 +222,7 @@ struct SavedTalk: View {
             SummaryPage(talk: talk)
         } else {
             whoSpoke
+            TidyRow(talk: talk)
             TalkLines(talk: talk, live: false)
             Text(verbatim: tr("A word was heard wrong? Click it to correct it.")).font(.caption).foregroundStyle(.secondary)
         }
@@ -315,6 +319,59 @@ struct SavedTalk: View {
                 .buttonStyle(.link)
             }
         }
+    }
+}
+
+/// The choice between the tidied words and those that were said, or the button that tidies them up.
+private struct TidyRow: View {
+    @ObservedObject private var talks = Talks.shared
+    let talk: Talk
+
+    var body: some View {
+        if let now = talks.now {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    if talk.tidy != nil {
+                        Picker("", selection: Binding(get: { talks.original }, set: { new in
+                            talks.commit()
+                            talks.original = new
+                        })) {
+                            Text(verbatim: tr("Tidied up")).tag(false)
+                            Text(verbatim: tr("Original")).tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    if now.tidying == talk.id {
+                        ProgressView().controlSize(.small)
+                        Text(verbatim: now.tidyPart).font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        Button(talk.tidy == nil ? tr("Tidy up the text") : tr("Make it again")) { talks.tidyUp(talk.id) }
+                            .disabled(!now.able || !now.tidying.isEmpty || talk.lines.isEmpty)
+                            .help(why(now))
+                        if talk.tidy == nil { AIChip(text: tr("AI"), ink: Color.others) }
+                    }
+                }
+                if let t = talk.tidy {
+                    if !talks.original { note(t.note) }
+                } else {
+                    if now.able { note(tr("AI joins broken sentences and mends the punctuation. What was written down stays too.")) }
+                    note(why(now))
+                }
+                if now.untidiedId == talk.id && !now.untidied.isEmpty {
+                    Text(verbatim: sentence(now.untidied)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(verbatim: text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func why(_ now: TalkNow) -> String {
+        now.able ? now.goesTo : tr("This needs Claude, GPT or a server of your own, chosen in the AI settings.")
     }
 }
 

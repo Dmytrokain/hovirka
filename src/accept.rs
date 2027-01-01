@@ -38,6 +38,7 @@ mod sounds;
 mod styles;
 mod summary;
 mod talks;
+mod tidy;
 mod tour;
 mod tr;
 mod undo;

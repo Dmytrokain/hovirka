@@ -20,7 +20,7 @@ struct SummaryPage: View {
                         } else if now.able {
                             Button(tr("Make it again")) { talks.sumUp(talk.id) }
                                 .disabled(!now.making.isEmpty || talk.lines.isEmpty)
-                                .help(goesTo(now))
+                                .help(now.goesTo)
                                 .padding(.top, 6)
                         }
                     }
@@ -50,7 +50,7 @@ struct SummaryPage: View {
                 Text(verbatim: "Hovirka + " + now.who).fontWeight(.semibold) // not translated
                 Text(verbatim: tr("Make a summary?")).font(.title3.weight(.semibold))
                 said(tr("What it was about, the key points, what was agreed, and who has to do what."))
-                said(goesTo(now))
+                said(now.goesTo)
                 failure(now)
                 if now.making == talk.id {
                     waiting
@@ -79,12 +79,6 @@ struct SummaryPage: View {
             ProgressView().controlSize(.small)
             said(tr("Making the summary, which may take some minutes…"))
         }
-    }
-
-    /// What leaves the computer for a summary, and where to.
-    private func goesTo(_ now: TalkNow) -> String {
-        if now.server { return tr("For this the text of the conversation goes to your own server. No sound is sent.") }
-        return tr("For this the text of the conversation goes to {who}, with your key. No sound is sent.", ["who": now.who])
     }
 
     @ViewBuilder private func read(_ s: TalkSummary) -> some View {

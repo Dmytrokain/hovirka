@@ -24,6 +24,19 @@ struct TalkNow: Decodable, Equatable {
     let making: String
     let failedId: String
     let failed: String
+    // The same for tidying up, with how far it is.
+    let tidying: String
+    let tidyPart: String
+    let untidiedId: String
+    let untidied: String
+}
+
+extension TalkNow {
+    /// What leaves the computer for a summary or for tidying up, and where to.
+    var goesTo: String {
+        if server { return tr("For this the text of the conversation goes to your own server. No sound is sent.") }
+        return tr("For this the text of the conversation goes to {who}, with your key. No sound is sent.", ["who": who])
+    }
 }
 
 struct TalkEntry: Decodable, Equatable, Identifiable {
@@ -68,6 +81,12 @@ struct TalkSummary: Decodable, Equatable {
     let todo: [TalkTask]
 }
 
+/// The words put in order by AI.
+struct TalkTidy: Decodable, Equatable {
+    let note: String
+    let lines: [TalkLine]
+}
+
 struct Talk: Decodable, Equatable {
     let id: String
     let version: String
@@ -80,6 +99,7 @@ struct Talk: Decodable, Equatable {
     // The name for its file.
     let file: String
     let lines: [TalkLine]
+    let tidy: TalkTidy?
     let summary: TalkSummary?
 }
 
@@ -102,7 +122,7 @@ struct HearState: Decodable, Equatable {
 /// What is being typed over.
 struct TalkEdit: Equatable {
     enum Kind: Equatable {
-        case line(side: Int32, from: Double)
+        case line(side: Int32, from: Double, tidied: Bool)
         case title
         case names
     }
@@ -139,6 +159,8 @@ final class Talks: ObservableObject {
     @Published private(set) var chosen: String?
     @Published private(set) var talk: Talk?
     @Published var summaryTab = false
+    // The words as they were said are on screen, though there are tidied ones.
+    @Published var original = false
     @Published var edit: TalkEdit?
     // Asked whether the one on screen is to be deleted.
     @Published var deleting = false
@@ -294,6 +316,7 @@ final class Talks: ObservableObject {
             chosen = to
             talk = nil
             summaryTab = false
+            original = false
             jump = nil
             marked = nil
             saved = nil
@@ -371,10 +394,10 @@ final class Talks: ObservableObject {
         edit = nil
         e.id.withCString { id in
             switch e.kind {
-            case .line(let side, let from):
+            case .line(let side, let from, let tidied):
                 // The app finds the line again in the file as it is now.
                 e.was.withCString { was in
-                    e.text.withCString { text in problem = owned(tad_talk_fix(id, side, Float(from), was, text)) }
+                    e.text.withCString { text in problem = owned(tad_talk_fix(id, tidied, side, Float(from), was, text)) }
                 }
             case .title:
                 if e.text != e.was {
@@ -412,6 +435,14 @@ final class Talks: ObservableObject {
         readNow()
     }
 
+    func tidyUp(_ id: String) {
+        // With what was just typed.
+        commit()
+        original = false
+        id.withCString { tad_tidy_make($0) }
+        readNow()
+    }
+
     /// The time of a point leads to the words said then.
     func lead(_ at: Double) {
         summaryTab = false
@@ -421,7 +452,7 @@ final class Talks: ObservableObject {
     func copy(_ id: String) {
         // With what was just typed.
         commit()
-        let text = id.withCString { owned(tad_talk_text($0)) }
+        let text = id.withCString { owned(tad_talk_text($0, original)) }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }
@@ -433,10 +464,11 @@ final class Talks: ObservableObject {
         panel.nameFieldStringValue = talk.file
         panel.canCreateDirectories = true
         let id = talk.id
+        let original = self.original
         panel.beginSheetModal(for: window) { response in
             MainActor.assumeIsolated {
                 guard response == .OK, let url = panel.url else { return }
-                let text = id.withCString { owned(tad_talk_text($0)) }
+                let text = id.withCString { owned(tad_talk_text($0, original)) }
                 do {
                     try text.write(to: url, atomically: true, encoding: .utf8)
                     Talks.shared.saved = SaveNote(text: tr("Saved: {path}", ["path": url.path]), bad: false)

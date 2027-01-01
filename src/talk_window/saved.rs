@@ -14,8 +14,9 @@ use crate::tr::tr;
 
 /// What is being typed over.
 enum What {
-    /// A line, found again by its side and time: an earlier one may be written meanwhile, which moves it.
-    Line(Who, f32),
+    /// A line, found again by its side and time: an earlier one may be written meanwhile, which moves it. And whether
+    /// it's a tidied one.
+    Line(Who, f32, bool),
     Title,
     /// Both sides' names: me, the others.
     Names,
@@ -62,10 +63,10 @@ impl TalkWindow {
         let Some(talk) = self.store.read(&e.id) else { return };
         let typed = |n: usize| one_line(&e.text[n]);
         match e.what {
-            What::Line(who, from) => {
-                let place = talk.place(who, from, &e.was[0]);
+            What::Line(who, from, tidied) => {
+                let place = talk.place(tidied, who, from, &e.was[0]);
                 if let Some(n) = place.filter(|_| !typed(0).is_empty() && e.text[0] != e.was[0]) {
-                    self.add(&e.id, &Change::Fix(n, typed(0)));
+                    self.add(&e.id, &if tidied { Change::FixTidied(n, typed(0)) } else { Change::Fix(n, typed(0)) });
                 }
             }
             What::Title => {
@@ -121,6 +122,7 @@ impl TalkWindow {
             return self.summary(ui, talk);
         }
         self.who_spoke(ui, talk);
+        self.tidy_row(ui, talk);
         footed(ui, tr("A word was heard wrong? Click it to correct it."), |ui| {
             ScrollArea::vertical().id_salt(("text", &talk.id)).auto_shrink(false).show(ui, |ui| self.lines(ui, talk));
         });
@@ -139,7 +141,9 @@ impl TalkWindow {
             if ui.button(tr("Copy")).clicked() {
                 self.commit();
                 // With what was just typed.
-                let text = self.store.read(&talk.id).map_or_else(|| talk.text(), |t| t.text());
+                let now = self.store.read(&talk.id);
+                let now = now.as_ref().unwrap_or(talk);
+                let text = if self.original { now.text() } else { now.tidied_text() };
                 ui.ctx().copy_text(text);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| self.title(ui, talk));
@@ -273,17 +277,22 @@ impl TalkWindow {
     pub(super) fn lines(&mut self, ui: &mut Ui, talk: &Talk) {
         ui.spacing_mut().item_spacing.y = 10.0;
         let jump = self.jump.take();
-        // The words at the asked time, or else the nearest.
-        let at = jump.and_then(|at| talk.lines.iter().map(|l| l.from).min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs())));
+        // While it's being recorded, nothing is tidied yet.
+        let (lines, tidied) = match &talk.tidy {
+            Some(t) if !self.original => (&t.lines, true),
+            _ => (&talk.lines, false),
+        };
+        // The words at the asked time: a tidied line may have begun earlier.
+        let at = jump.and_then(|at| lines.iter().map(|l| l.from).filter(|&from| from <= at).max_by(f32::total_cmp).or(lines.first().map(|l| l.from)));
         if at.is_some() {
             self.marked = at;
         }
         let typed = match &self.edit {
-            Some(Edit { id, what: What::Line(who, from), .. }) if *id == talk.id => Some((*who, *from)),
+            Some(Edit { id, what: What::Line(who, from, of), .. }) if *id == talk.id && *of == tidied => Some((*who, *from)),
             _ => None,
         };
         let mut boxed = false;
-        for l in &talk.lines {
+        for l in lines {
             let background = ui.painter().add(egui::Shape::Noop);
             let row = ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
@@ -306,7 +315,7 @@ impl TalkWindow {
                             self.typing(ui, &[r], 0);
                         }
                     } else if clickable(ui, RichText::new(&l.text)) {
-                        self.type_over(Edit::new(&talk.id, What::Line(l.who, l.from), [l.text.clone(), String::new()]));
+                        self.type_over(Edit::new(&talk.id, What::Line(l.who, l.from, tidied), [l.text.clone(), String::new()]));
                     }
                 });
             });

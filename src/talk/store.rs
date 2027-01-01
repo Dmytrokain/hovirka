@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::sum::{Point, Summary, Task};
+use super::tidy::Tidy;
 use super::{Line, Who, time};
 use crate::clock;
 use crate::settings::one_line;
@@ -45,6 +46,10 @@ pub enum Change {
     Name(Who, String),
     /// What a line should say, by its place.
     Fix(usize, String),
+    /// The words put in order by AI, beside those that were said.
+    Tidied(Tidy),
+    /// What a line of these should say, by its place.
+    FixTidied(usize, String),
     Summary(Summary),
     /// Whether something to do, by its place in the summary, is done.
     Done(usize, bool),
@@ -65,6 +70,8 @@ pub struct Talk {
     pub others: String,
     /// In the order they were said, whatever order they were written in.
     pub lines: Vec<Line>,
+    /// The same words put in order, if the user asked for it.
+    pub tidy: Option<Tidy>,
     pub summary: Option<Summary>,
     /// The places of what is done of its things to do.
     pub done: Vec<usize>,
@@ -75,6 +82,17 @@ pub struct Talk {
 impl Talk {
     /// Everything as text, to copy or save: a line for each, with its time and who said it.
     pub fn text(&self) -> String {
+        self.text_of(&self.lines, "")
+    }
+
+    /// The same with the tidied words, if there are any, and a line that says AI tidied them up.
+    pub fn tidied_text(&self) -> String {
+        let Some(t) = &self.tidy else { return self.text() };
+        let note = fill("Tidied up by AI: {who}, {when}", &[("who", &t.by), ("when", &t.made)]);
+        self.text_of(&t.lines, &(note + "\n"))
+    }
+
+    fn text_of(&self, lines: &[Line], note: &str) -> String {
         let mut t = String::new();
         if !self.title.is_empty() {
             t += &format!("{}\n", self.title);
@@ -85,7 +103,8 @@ impl Talk {
         if !t.is_empty() {
             t.push('\n');
         }
-        for l in &self.lines {
+        t += note;
+        for l in lines {
             t += &format!("[{}] {}: {}\n", time(l.from), self.name(l.who), l.text);
         }
         t
@@ -101,10 +120,11 @@ impl Talk {
     }
 
     /// Where a line that was being corrected is now: found again by its side and time, as an earlier one may have been
-    /// written meanwhile. `was`: what it said then.
-    pub fn place(&self, who: Who, from: f32, was: &str) -> Option<usize> {
+    /// written meanwhile. `was`: what it said then. `tidied`: whether it's one of the tidied lines.
+    pub fn place(&self, tidied: bool, who: Who, from: f32, was: &str) -> Option<usize> {
+        let lines = if tidied { &self.tidy.as_ref()?.lines } else { &self.lines };
         let same = |l: &Line| l.who == who && l.from == from;
-        self.lines.iter().position(|l| same(l) && l.text == was).or_else(|| self.lines.iter().position(same))
+        lines.iter().position(|l| same(l) && l.text == was).or_else(|| lines.iter().position(same))
     }
 
     /// A name for a file with its text, from the conversation's own name and date, with nothing that a system refuses.
@@ -171,14 +191,30 @@ fn who(side: &str) -> Option<Who> {
     }
 }
 
+fn said(l: &Line) -> [String; 5] {
+    [side(l.who).into(), l.from.to_string(), l.to.to_string(), l.lang.clone(), l.text.clone()]
+}
+
+fn line_of(fields: &[String]) -> Option<Line> {
+    let [side, from, to, lang, text, ..] = fields else { return None };
+    Some(Line { who: who(side)?, from: seconds(from)?, to: seconds(to)?, lang: lang.clone(), text: text.clone() })
+}
+
 /// One line of the file, with its line break.
 pub fn format(change: &Change) -> String {
     let at = |p: &Point| p.at.map_or_else(String::new, |s| s.to_string());
     let (tag, fields): (&str, Vec<String>) = match change {
-        Change::Said(l) => ("said", vec![side(l.who).into(), l.from.to_string(), l.to.to_string(), l.lang.clone(), l.text.clone()]),
+        Change::Said(l) => ("said", said(l).into()),
         Change::Title(t) => ("title", vec![t.clone()]),
         Change::Name(w, n) => ("name", vec![side(*w).into(), n.clone()]),
         Change::Fix(n, text) => ("fix", vec![n.to_string(), text.clone()]),
+        // Five fields for each line.
+        Change::Tidied(t) => {
+            let mut f = vec![t.by.clone(), t.made.clone()];
+            f.extend(t.lines.iter().flat_map(said));
+            ("tidy", f)
+        }
+        Change::FixTidied(n, text) => ("fixtidy", vec![n.to_string(), text.clone()]),
         // Two fields for each key point and each point agreed, after their numbers, and three for each thing to do.
         Change::Summary(s) => {
             let mut f = vec![s.short.clone(), s.by.clone(), s.made.clone(), s.points.len().to_string(), s.agreed.len().to_string()];
@@ -213,8 +249,8 @@ fn apply(talk: &mut Talk, line: &[String]) -> Option<()> {
     let (tag, rest) = line.split_first()?;
     match (tag.as_str(), rest) {
         ("began", [began, ..]) => talk.began = one_line(began),
-        ("said", [side, from, to, lang, text, ..]) => {
-            let l = Line { who: who(side)?, from: seconds(from)?, to: seconds(to)?, lang: lang.clone(), text: text.clone() };
+        ("said", fields) => {
+            let l = line_of(fields)?;
             let place = talk.lines.partition_point(|x| x.from <= l.from);
             talk.lines.insert(place, l);
         }
@@ -225,6 +261,11 @@ fn apply(talk: &mut Talk, line: &[String]) -> Option<()> {
         },
         // The place is among the lines there were when this was written.
         ("fix", [n, text, ..]) => talk.lines.get_mut(n.parse::<usize>().ok()?)?.text = text.clone(),
+        ("tidy", [by, made, lines @ ..]) if lines.len() % 5 == 0 => {
+            let lines = lines.chunks_exact(5).map(line_of).collect::<Option<Vec<Line>>>()?;
+            talk.tidy = Some(Tidy { lines, by: by.clone(), made: made.clone() });
+        }
+        ("fixtidy", [n, text, ..]) => talk.tidy.as_mut()?.lines.get_mut(n.parse::<usize>().ok()?)?.text = text.clone(),
         // "summary" is from before there were key points.
         ("sum", [short, by, made, points, agreed, all @ ..]) => summarize(talk, [short, by, made], points.parse().ok()?, agreed.parse().ok()?, all)?,
         ("summary", [short, by, made, agreed, all @ ..]) => summarize(talk, [short, by, made], 0, agreed.parse().ok()?, all)?,

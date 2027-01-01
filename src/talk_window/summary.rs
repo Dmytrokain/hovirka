@@ -60,7 +60,7 @@ impl TalkWindow {
 
     /// Whether there is a service to send the text to. The key is looked up on the side, once, and again as the window
     /// comes back to the front, where it may have been added meanwhile.
-    fn can_sum_up(&mut self, ctx: &egui::Context, to: &Target) -> bool {
+    pub(super) fn can_ask(&mut self, ctx: &egui::Context, to: &Target) -> bool {
         if to.url().is_err() {
             return false;
         }
@@ -100,7 +100,7 @@ impl TalkWindow {
 
     pub(super) fn summary(&mut self, ui: &mut Ui, talk: &Rc<Talk>) {
         let to = Target::of(&self.s);
-        let able = self.can_sum_up(ui.ctx(), &to);
+        let able = self.can_ask(ui.ctx(), &to);
         let failed = self.summaries.failed.as_ref().filter(|f| f.0 == talk.id).map(|f| f.1.clone());
         let making = self.summaries.making.as_deref() == Some(talk.id.as_str());
         match &talk.summary {
@@ -226,8 +226,8 @@ impl TalkWindow {
     }
 }
 
-/// What leaves the computer for a summary, and where to.
-fn goes_to(service: Service) -> String {
+/// What leaves the computer for a summary or for tidying up, and where to.
+pub(super) fn goes_to(service: Service) -> String {
     match service {
         Service::Server => tr("For this the text of the conversation goes to your own server. No sound is sent.").into(),
         _ => fill("For this the text of the conversation goes to {who}, with your key. No sound is sent.", &[("who", tr(service.who()))]),

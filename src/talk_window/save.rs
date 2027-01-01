@@ -20,8 +20,8 @@ pub(super) struct Saving {
 }
 
 /// The text as the system's editors expect it.
-fn contents(talk: &Talk) -> String {
-    let text = talk.text();
+fn contents(talk: &Talk, original: bool) -> String {
+    let text = if original { talk.text() } else { talk.tidied_text() };
     if cfg!(windows) { text.replace('\n', "\r\n") } else { text }
 }
 
@@ -32,7 +32,7 @@ impl TalkWindow {
         }
         self.commit();
         let talk = self.store.read(&talk.id).unwrap_or_else(|| talk.clone());
-        let (name, text) = (talk.file_name(), contents(&talk));
+        let (name, text) = (talk.file_name(), contents(&talk, self.original));
         let owner = owner();
         let (tx, rx) = channel();
         let ctx = ctx.clone();

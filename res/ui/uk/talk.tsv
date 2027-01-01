@@ -90,3 +90,10 @@ Hovirka Conversations	Розмови Hovirka
 {day} October	{day} жовтня
 {day} November	{day} листопада
 {day} December	{day} грудня
+Tidy up the text	Впорядкувати текст
+Tidied up	Впорядкований
+Original	Оригінал
+Tidied up by AI: {who}, {when}	Впорядковано ШІ: {who}, {when}
+Tidying up, part {n} of {all}…	Впорядковую, частина {n} з {all}…
+AI joins broken sentences and mends the punctuation. What was written down stays too.	ШІ з’єднає розірвані речення й виправить розділові знаки. Записаний текст теж залишиться.
+This needs Claude, GPT or a server of your own, chosen in the AI settings.	Для цього потрібен Claude, GPT або власний сервер, вибраний у налаштуваннях ШІ.

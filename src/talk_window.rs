@@ -10,6 +10,7 @@ mod saved;
 mod side;
 mod start;
 mod summary;
+mod tidy;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -22,6 +23,7 @@ use self::saved::Edit;
 use self::side::Entries;
 use self::start::Start;
 use self::summary::Summaries;
+use self::tidy::Tidying;
 use crate::platform::TALKS_TITLE;
 use crate::settings::{self, Settings};
 use crate::settings_window::{apply_look, bold, colors, style};
@@ -67,6 +69,8 @@ pub(crate) struct TalkWindow {
     now: Now,
     view: View,
     tab: Tab,
+    /// The words as they were said are on screen, though there are tidied ones.
+    original: bool,
     open: Option<Open>,
     entries: Entries,
     edit: Option<Edit>,
@@ -83,6 +87,7 @@ pub(crate) struct TalkWindow {
     hear: Option<Hear>,
     closing: Vec<Hear>,
     summaries: Summaries,
+    tidying: Tidying,
     saving: save::Saving,
     problem: Option<String>,
     /// The theme and the language the window is in.
@@ -102,6 +107,7 @@ impl TalkWindow {
             now: Now::default(),
             view: View::New,
             tab: Tab::Text,
+            original: false,
             open: None,
             entries: Entries::default(),
             edit: None,
@@ -113,6 +119,7 @@ impl TalkWindow {
             hear: None,
             closing: Vec::new(),
             summaries: Summaries::default(),
+            tidying: Tidying::default(),
             saving: save::Saving::default(),
             problem: None,
             colored: None,
@@ -126,6 +133,7 @@ impl TalkWindow {
         if self.view != view {
             (self.view, self.tab, self.open) = (view, Tab::Text, None);
             (self.jump, self.marked, self.problem) = (None, None, None);
+            self.original = false;
         }
         self.deleting = false;
     }
@@ -172,6 +180,7 @@ impl TalkWindow {
         }
         self.entries.follow(&self.store);
         self.take_summaries();
+        self.take_tidied();
         let busy = self.now.recording || self.start.is_some();
         ctx.request_repaint_after(if busy { BUSY } else { CALM });
     }
