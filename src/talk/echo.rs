@@ -11,22 +11,34 @@ use super::RATE;
 const BLOCK: usize = 64;
 /// It expects samples the size of 16-bit ones.
 const LOUD: f32 = 32768.0;
+/// It can only take out what it was told of before the microphone hears it. On a Mac the sound of the computer comes at
+/// the same time as its echo or even later, so the microphone waits this long for it.
+const LEAD: usize = RATE / 10;
 
 pub struct Echo {
     canceller: BlockProcessor,
     me: Vec<f32>,
     others: Vec<f32>,
+    /// How much of the others is still to be left out, so that they are `LEAD` ahead.
+    skip: usize,
 }
 
 impl Echo {
     pub fn new() -> Echo {
-        Echo { canceller: BlockProcessor::new(&EchoCanceller3Config::default(), RATE, 1, 1), me: Vec::new(), others: Vec::new() }
+        Echo { canceller: BlockProcessor::new(&EchoCanceller3Config::default(), RATE, 1, 1), me: Vec::new(), others: Vec::new(), skip: LEAD }
     }
 
-    /// The microphone without what the others said. Up to a block of it comes only with the next call.
+    /// The microphone without what the others said. The last `LEAD` of it, and up to a block, come only later.
     pub fn remove(&mut self, me: &[f32], others: &[f32]) -> Vec<f32> {
         self.me.extend_from_slice(me);
-        self.others.extend_from_slice(others);
+        let skip = self.skip.min(others.len());
+        self.skip -= skip;
+        self.others.extend_from_slice(&others[skip..]);
+        self.clean()
+    }
+
+    /// Works on the whole blocks that are known of both.
+    fn clean(&mut self) -> Vec<f32> {
         let whole = self.me.len().min(self.others.len()) / BLOCK * BLOCK;
         let mut clean = Vec::with_capacity(whole);
         for (m, o) in self.me[..whole].chunks_exact(BLOCK).zip(self.others[..whole].chunks_exact(BLOCK)) {
@@ -43,10 +55,14 @@ impl Echo {
         clean
     }
 
-    /// The last part of a block, as it is.
+    /// What is left of the microphone; the last part of a block as it is. More may come after a pause.
     pub fn finish(&mut self) -> Vec<f32> {
+        self.others.resize(self.me.len(), 0.0);
+        let mut rest = self.clean();
+        rest.append(&mut self.me);
         self.others.clear();
-        std::mem::take(&mut self.me)
+        self.skip = LEAD;
+        rest
     }
 }
 
@@ -73,11 +89,10 @@ mod tests {
         (x.iter().map(|s| s * s).sum::<f32>() / x.len() as f32).sqrt()
     }
 
-    #[test]
-    fn the_others_leave_the_microphone() {
+    /// The others from the speaker, quieter, and `late` samples later than the computer's sound; earlier if negative.
+    fn leave(late: isize) {
         let others = voice(RATE * 12, 1);
-        // From the speaker to the microphone: later, and quieter.
-        let heard: Vec<f32> = (0..others.len()).map(|i| if i < 1900 { 0.0 } else { others[i - 1900] * 0.3 }).collect();
+        let heard: Vec<f32> = (0..others.len()).map(|i| i.checked_add_signed(-late).and_then(|i| others.get(i)).map_or(0.0, |s| s * 0.3)).collect();
         let mut e = Echo::new();
         let mut clean = Vec::new();
         for (m, o) in heard.chunks(357).zip(others.chunks(357)) {
@@ -86,13 +101,37 @@ mod tests {
         clean.extend(e.finish());
         assert_eq!(clean.len(), heard.len());
         let end = RATE * 6..;
-        assert!(rms(&clean[end.clone()]) < rms(&heard[end.clone()]) / 10.0, "{} of {}", rms(&clean[end.clone()]), rms(&heard[end]));
+        assert!(rms(&clean[end.clone()]) < rms(&heard[end.clone()]) / 10.0, "{late}: {} of {}", rms(&clean[end.clone()]), rms(&heard[end]));
+    }
+
+    #[test]
+    fn the_others_leave_the_microphone() {
+        leave(1900);
+    }
+
+    /// As on a Mac.
+    #[test]
+    fn the_others_leave_also_when_the_computers_sound_comes_late() {
+        [0, -300, -800].into_iter().for_each(leave);
+    }
+
+    #[test]
+    fn nothing_is_lost_at_a_pause() {
+        let me = voice(RATE * 3 + 11, 7);
+        let mut e = Echo::new();
+        for _ in 0..2 {
+            let mut clean = e.remove(&me, &vec![0.0; me.len()]);
+            clean.extend(e.finish());
+            assert_eq!(clean.len(), me.len());
+        }
     }
 
     #[test]
     fn my_voice_stays_when_the_others_are_quiet() {
         let me = voice(RATE * 6, 7);
-        let clean = Echo::new().remove(&me, &vec![0.0; me.len()]);
+        let mut e = Echo::new();
+        let mut clean = e.remove(&me, &vec![0.0; me.len()]);
+        clean.extend(e.finish());
         assert!(rms(&clean) > rms(&me) * 0.7, "{} of {}", rms(&clean), rms(&me));
     }
 }
