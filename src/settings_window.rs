@@ -98,7 +98,7 @@ fn program(path: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
 }
 
 /// Waits for a started program on the side: on Linux it would otherwise stay as a zombie while this one runs.
-fn reap(mut child: std::process::Child) {
+pub(crate) fn reap(mut child: std::process::Child) {
     std::thread::spawn(move || child.wait());
 }
 

@@ -5,7 +5,7 @@ use eframe::egui::{self, Align, Layout, RichText, ScrollArea, Ui};
 use super::icons;
 use super::parts::{bars, recording, side};
 use super::{TalkWindow, footed, trouble};
-use crate::settings_window::{accent_button, bold, card, colors, dot, quiet, row};
+use crate::settings_window::{accent_button, bold, card, colors, dot, quiet, reap, row};
 use crate::talk::store::Talk;
 use crate::talk::wire::Order;
 use crate::talk::{Who, time};
@@ -87,8 +87,5 @@ impl TalkWindow {
 /// The system's own page for its sound.
 fn sound_settings() -> Result<(), String> {
     let (program, arg) = if cfg!(windows) { ("explorer", "ms-settings:sound") } else { ("gnome-control-center", "sound") };
-    let mut child = std::process::Command::new(program).arg(arg).spawn().map_err(|e| e.to_string())?;
-    // Waited for on the side: on Linux it would otherwise stay as a zombie.
-    std::thread::spawn(move || child.wait());
-    Ok(())
+    std::process::Command::new(program).arg(arg).spawn().map(reap).map_err(|e| e.to_string())
 }

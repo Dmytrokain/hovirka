@@ -36,7 +36,7 @@ pub static VAD: &[u8] = include_bytes!("../res/silero_vad.onnx");
 /// from 3 on the words turned up where nobody had said them.
 pub const HINT_STRENGTH: f32 = 2.0;
 /// People start speaking at once; without a lead-in the first word can be lost.
-const LEAD: usize = 4800;
+pub const LEAD: usize = 4800;
 
 /// The models of the chosen languages, all kept in memory so that no hotkey has to wait for one.
 #[derive(Default)]
