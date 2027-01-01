@@ -21,6 +21,8 @@ use flow::{Card, Effect, Flow, Rank};
 pub use shown::{key_tag, tag};
 #[cfg_attr(target_os = "macos", allow(unused_imports))] // the Mac's native panel opens its window and asks for itself
 pub use talk::{finish_talk, open_talks, recording_talk};
+#[cfg(target_os = "macos")]
+pub use talk::order_talk;
 pub use talk::{quit_talk, talks_folder};
 #[cfg(windows)]
 pub use typing::last_text;

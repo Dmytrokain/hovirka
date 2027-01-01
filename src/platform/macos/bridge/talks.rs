@@ -19,8 +19,6 @@ use crate::tr::{self, fill, tr};
 use crate::{clock, controller};
 
 static LISTING: LazyLock<Mutex<Listing>> = LazyLock::new(Default::default);
-/// Why the app couldn't be asked to record.
-static ASK_FAILED: Mutex<String> = Mutex::new(String::new());
 
 struct Summaries {
     /// The conversation whose summary is being made.
@@ -73,9 +71,9 @@ pub extern "C" fn tad_talk_now() -> *mut c_char {
         "others": now.levels[1],
         "quiet": now.others_quiet,
         "problem": now.problem,
-        "askFailed": *ASK_FAILED.lock().unwrap(),
         "able": able,
         "server": to.service == Service::Server,
+        "unencrypted": to.unencrypted(),
         "who": tr(to.service.who()),
         "making": summaries.making.clone().unwrap_or_default(),
         "failedId": failed_id,
@@ -160,19 +158,17 @@ pub extern "C" fn tad_talk_order(order: i32) -> *mut c_char {
         2 => Order::Resume,
         _ => Order::Finish,
     };
-    outcome(wire::ask(&controller::talks_folder(), &order))
+    controller::order_talk(order);
+    outcome(Ok(()))
 }
 
 /// Asks the app to record once the devices of the bars are closed, as it opens the same ones.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_talk_start() {
-    ASK_FAILED.lock().unwrap().clear();
     let closing = hear::close();
     std::thread::spawn(move || {
         closing.into_iter().for_each(|t| _ = t.join());
-        if let Err(e) = wire::ask(&controller::talks_folder(), &Order::Start) {
-            *ASK_FAILED.lock().unwrap() = e;
-        }
+        controller::order_talk(Order::Start);
     });
 }
 
@@ -257,7 +253,10 @@ pub extern "C" fn tad_tidy_make(id: *const c_char) {
     let to = Target::of(&settings::get());
     std::thread::spawn(move || {
         let store = store();
-        let part = |n, all| TIDYING.lock().unwrap().making = Some((id.clone(), n, all));
+        let part = |n, all| {
+            TIDYING.lock().unwrap().making = Some((id.clone(), n, all));
+            store.has(&id)
+        };
         let made = store.read(&id).map_or(Ok(()), |talk| tidy::make(&to, &talk, &clock::stamp(), part).and_then(|t| store.add(&id, &Change::Tidied(t))));
         let mut t = TIDYING.lock().unwrap();
         (t.making, t.failed) = (None, made.err().map(|e| (id, e)));

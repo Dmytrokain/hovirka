@@ -16,10 +16,10 @@ struct TalkNow: Decodable, Equatable {
     let others: Double
     let quiet: Bool
     let problem: String
-    let askFailed: String
     // Whether there is a service for a summary, and which.
     let able: Bool
     let server: Bool
+    let unencrypted: Bool
     let who: String
     let making: String
     let failedId: String
@@ -34,6 +34,7 @@ struct TalkNow: Decodable, Equatable {
 extension TalkNow {
     /// What leaves the computer for a summary or for tidying up, and where to.
     var goesTo: String {
+        if unencrypted { return tr("For this the text of the conversation goes to your own server, not encrypted: others in the same network could read it. No sound is sent.") }
         if server { return tr("For this the text of the conversation goes to your own server. No sound is sent.") }
         return tr("For this the text of the conversation goes to {who}, with your key. No sound is sent.", ["who": who])
     }
@@ -266,9 +267,7 @@ final class Talks: ObservableObject {
         var wait = false
         var why = ""
         if let asked, let now {
-            if !now.askFailed.isEmpty {
-                why = now.askFailed
-            } else if !now.problem.isEmpty && (now.problem != asked.before || Date().timeIntervalSince(asked.at) >= 3) {
+            if !now.problem.isEmpty && (now.problem != asked.before || Date().timeIntervalSince(asked.at) >= 3) {
                 why = now.problem
             } else {
                 wait = true

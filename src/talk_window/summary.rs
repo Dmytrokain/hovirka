@@ -114,7 +114,7 @@ impl TalkWindow {
                             waiting(ui);
                         } else if able {
                             let again = ui.add_enabled(self.summaries.making.is_none() && !talk.lines.is_empty(), egui::Button::new(tr("Make it again")));
-                            if again.on_hover_text(goes_to(to.service)).clicked() {
+                            if again.on_hover_text(goes_to(&to)).clicked() {
                                 self.make(ui.ctx(), talk, to.clone());
                             }
                         }
@@ -144,7 +144,7 @@ impl TalkWindow {
                 ui.label(RichText::new(format!("Hovirka + {}", tr(to.service.who()))).family(bold())); // not translated
                 ui.label(RichText::new(tr("Make a summary?")).size(16.0).family(bold()));
                 said(ui, tr("What it was about, the key points, what was agreed, and who has to do what."));
-                said(ui, &goes_to(to.service));
+                said(ui, &goes_to(&to));
                 trouble(ui, failed.as_deref().unwrap_or_default());
                 if making {
                     waiting(ui);
@@ -232,10 +232,11 @@ pub(super) fn chip(ui: &mut Ui, text: &str) {
 }
 
 /// What leaves the computer for a summary or for tidying up, and where to.
-pub(super) fn goes_to(service: Service) -> String {
-    match service {
+pub(super) fn goes_to(to: &Target) -> String {
+    match to.service {
+        Service::Server if to.unencrypted() => tr("For this the text of the conversation goes to your own server, not encrypted: others in the same network could read it. No sound is sent.").into(),
         Service::Server => tr("For this the text of the conversation goes to your own server. No sound is sent.").into(),
-        _ => fill("For this the text of the conversation goes to {who}, with your key. No sound is sent.", &[("who", tr(service.who()))]),
+        _ => fill("For this the text of the conversation goes to {who}, with your key. No sound is sent.", &[("who", tr(to.service.who()))]),
     }
 }
 

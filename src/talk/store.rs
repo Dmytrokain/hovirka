@@ -481,6 +481,11 @@ impl Store {
         append().map_err(|e| e.to_string())
     }
 
+    /// Whether it's still there.
+    pub fn has(&self, id: &str) -> bool {
+        self.path(id).is_ok_and(|p| p.exists())
+    }
+
     pub fn read(&self, id: &str) -> Option<Talk> {
         let file = fs::read(self.path(id).ok()?).ok()?;
         // The last letter may be cut in half, which mustn't lose the rest.
@@ -513,7 +518,8 @@ impl Store {
         all.retain(|t| {
             let old = match keep {
                 Keep::Always => false,
-                Keep::Month => day(&t.began).is_some_and(|d| today - d > 30),
+                // The id has the date too, if the file is damaged.
+                Keep::Month => day(&t.began).or_else(|| day(&t.id)).is_some_and(|d| today - d > 30),
                 Keep::Session => quitting,
             };
             old && now != Some(t.id.as_str())

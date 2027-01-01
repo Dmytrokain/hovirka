@@ -52,6 +52,7 @@ Make a summary?	Зробити підсумок?
 What it was about, the key points, what was agreed, and who has to do what.	Про що говорили, ключові пункти, про що домовилися і хто що має зробити.
 For this the text of the conversation goes to {who}, with your key. No sound is sent.	Для цього текст розмови піде до {who}, з вашим ключем. Звук не надсилається.
 For this the text of the conversation goes to your own server. No sound is sent.	Для цього текст розмови піде на ваш власний сервер. Звук не надсилається.
+For this the text of the conversation goes to your own server, not encrypted: others in the same network could read it. No sound is sent.	Для цього текст розмови піде на ваш власний сервер без шифрування: інші в цій мережі могли б його прочитати. Звук не надсилається.
 Make a summary	Зробити підсумок
 Make it again	Зробити ще раз
 Making the summary, which may take some minutes…	Роблю підсумок, це може тривати кілька хвилин…

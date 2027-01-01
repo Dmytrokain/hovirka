@@ -30,6 +30,10 @@ const LAST_LINES: Duration = Duration::from_secs(3);
 const QUIT: Duration = Duration::from_secs(4);
 
 enum Ask {
+    /// From the Mac's window, which is in this process. There no order is taken from a file: any program could write it,
+    /// and would get a recording made with this app's permissions.
+    #[cfg(target_os = "macos")]
+    Order(Order),
     Finish,
     /// The app quits: answer once all is written.
     Quit(Sender<()>),
@@ -47,6 +51,12 @@ pub fn talks_folder() -> PathBuf {
 #[cfg_attr(target_os = "macos", allow(dead_code))] // for the tray menu
 pub fn recording_talk() -> bool {
     RECORDING.load(Relaxed)
+}
+
+/// An order from the window.
+#[cfg(target_os = "macos")]
+pub fn order_talk(order: Order) {
+    _ = ASK.get().map(|a| a.send(Ask::Order(order)));
 }
 
 /// Finishes the conversation being recorded, if there is one. Doesn't wait.
@@ -149,10 +159,13 @@ fn run(asks: Receiver<Ask>) {
     let mut day = clock::now().days;
     loop {
         let ask = asks.recv_timeout(LOOK);
+        #[cfg(not(target_os = "macos"))]
         if let Some(order) = wire::take(&folder) {
             carry_out(&mut desk, order, &mut told);
         }
         match ask {
+            #[cfg(target_os = "macos")]
+            Ok(Ask::Order(order)) => carry_out(&mut desk, order, &mut told),
             Ok(Ask::Finish) => carry_out(&mut desk, Order::Finish, &mut told),
             Ok(Ask::Quit(done)) => {
                 carry_out(&mut desk, Order::Finish, &mut told);

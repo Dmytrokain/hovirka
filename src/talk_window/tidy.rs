@@ -64,12 +64,16 @@ impl TalkWindow {
         let id = talk.id.clone();
         // With what was just typed.
         let talk = self.store.read(&id).unwrap_or_else(|| talk.clone());
+        let store = self.store.clone();
         std::thread::spawn(move || {
             let tell = |said| {
                 _ = tx.send((id.clone(), said));
                 ctx.request_repaint();
             };
-            let done = tidy::make(&to, &talk, &clock::stamp(), |n, all| tell(Said::Part(n, all)));
+            let done = tidy::make(&to, &talk, &clock::stamp(), |n, all| {
+                tell(Said::Part(n, all));
+                store.has(&id)
+            });
             tell(Said::Done(done));
         });
     }
@@ -79,7 +83,7 @@ impl TalkWindow {
         let to = Target::of(&self.s);
         let able = self.can_ask(ui.ctx(), &to);
         let making = self.tidying.making.as_ref().filter(|m| m.0 == talk.id).map(|m| (m.1, m.2));
-        let why = if able { goes_to(to.service) } else { tr("This needs Claude, GPT or a server of your own, chosen in the AI settings.").into() };
+        let why = if able { goes_to(&to) } else { tr("This needs Claude, GPT or a server of your own, chosen in the AI settings.").into() };
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             if talk.tidy.is_some() {

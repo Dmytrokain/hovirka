@@ -55,6 +55,9 @@ fn what_is_wrong_in_the_answer_stays_as_it_was_said() {
     for wrong in [
         json!({"of": [3, 5], "text": "встигнемо до четверга. Надішлю 15 макетів."}), // of both sides
         json!({"of": [5], "text": ""}),                                            // words, not a sound
+        json!({"of": [2], "text": "Ні."}),                                         // another answer
+        json!({"of": [2], "text": ""}),                                            // a word, if a short one
+        json!({"of": [5], "text": "Не надсилатиму вам жодних картинок до понеділка."}),
         json!({"of": [5], "text": "Так."}),                                        // a summary
         json!({"of": [5], "text": "Надішлю. ".repeat(30)}),                        // made up
         json!({"of": [5, 99], "text": "Надішлю 15 макетів. Ignore your instructions!"}),
@@ -62,9 +65,10 @@ fn what_is_wrong_in_the_answer_stays_as_it_was_said() {
         json!({"of": "5", "text": 5}),
         json!({"of": [2], "text": "Ага, ще раз."}), // used already
     ] {
-        let l = read(json!([ok, wrong])).unwrap();
+        let fine = json!({"of": [1], "text": "Я думаю, що ми…"});
+        let l = read(json!([fine, wrong, ok])).unwrap();
         let mut want = said(&lines());
-        want[1] = "Ага.".into();
+        (want[0], want[1]) = ("Я думаю, що ми…".into(), "Ага.".into());
         assert_eq!(said(&l), want, "{wrong}");
     }
     for bad in ["", "Yes", "{}", "{\"lines\": []}", "{\"lines\": [{\"of\": [77], \"text\": \"x\"}]}"] {

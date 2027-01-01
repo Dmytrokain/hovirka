@@ -8,6 +8,7 @@ use serde_json::{Deserializer, Value, json};
 
 use super::store::Talk;
 use super::{Line, Who};
+use crate::text::fillers;
 use crate::cloud::{self, Target};
 use crate::tr::tr;
 
@@ -71,10 +72,23 @@ pub fn request(lines: &[Line]) -> (String, String) {
     (SYSTEM.to_string(), json!({"lines": lines}).to_string())
 }
 
-/// Whether the text may be what these words say, tidied up: neither much shorter nor much longer.
-fn likely(text: &str, said: &str) -> bool {
+/// Whether the text may be what these words say, tidied up: neither much shorter nor much longer, and mostly of the same
+/// words. It's shown under the speaker's name, so it mustn't be another answer than theirs.
+fn likely(text: &str, said: &str, lang: &str) -> bool {
+    if text.is_empty() {
+        return said.chars().count() <= SOUNDS && fillers::remove(said, lang).is_empty();
+    }
     let (new, old) = (text.chars().count(), said.chars().count());
-    if old <= SOUNDS { new <= 2 * SOUNDS } else { new * 5 >= old * 2 && new * 2 <= old * 3 }
+    let size = if old <= SOUNDS { new <= 2 * SOUNDS } else { new * 5 >= old * 2 && new * 2 <= old * 3 };
+    let words = |t: &str| -> Vec<Vec<char>> {
+        let clean = t.to_lowercase();
+        clean.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| w.chars().collect()).collect()
+    };
+    let (new, old) = (words(text), words(said));
+    // A mended word mostly begins as before. Where no spaces are written, a whole sentence is one word.
+    let known = |w: &&Vec<char>| old.iter().any(|o| o.starts_with(&w[..w.len().min(3)]));
+    let spaced = !["ja", "zh", "th", "km", "lo", "my", "yue"].contains(&lang.split('-').next().unwrap_or(lang));
+    size && (!spaced || new.iter().filter(known).count() * 2 >= new.len())
 }
 
 /// The tidied lines from the service's text. None if it can't be read.
@@ -98,7 +112,7 @@ pub fn read(answer: &str, lines: &[Line]) -> Option<Vec<Line>> {
             continue;
         }
         let said = of.iter().map(|&n| lines[n].text.as_str()).collect::<Vec<_>>().join(" ");
-        if !likely(&text, &said) {
+        if !likely(&text, &said, &lines[first].lang) {
             continue;
         }
         of.iter().for_each(|&n| used[n] = true);
@@ -117,8 +131,8 @@ pub fn read(answer: &str, lines: &[Line]) -> Option<Vec<Line>> {
 }
 
 /// Calls the service, once for each part of a long conversation: not on a window's thread. `made`: the local time now.
-/// `part`: told which part is next, from 1, and how many there are.
-pub fn make(to: &Target, talk: &Talk, made: &str, mut part: impl FnMut(usize, usize)) -> Result<Tidy, String> {
+/// `part`: told which part is next, from 1, and how many there are, and says whether to go on.
+pub fn make(to: &Target, talk: &Talk, made: &str, mut part: impl FnMut(usize, usize) -> bool) -> Result<Tidy, String> {
     if talk.lines.is_empty() {
         return Err(tr("there is nothing to tidy up").into());
     }
@@ -126,7 +140,10 @@ pub fn make(to: &Target, talk: &Talk, made: &str, mut part: impl FnMut(usize, us
     let all = parts(&talk.lines);
     let mut lines = Vec::new();
     for (n, some) in all.iter().enumerate() {
-        part(n + 1, all.len());
+        // Deleted meanwhile: no more of it may go out.
+        if !part(n + 1, all.len()) {
+            return Err(String::new());
+        }
         let (instructions, material) = request(some);
         let ask = || Ok::<_, String>(read(&cloud::tidy(to, key.as_deref(), &instructions, &material)?, some));
         // A slip in one answer mustn't cost all the others.

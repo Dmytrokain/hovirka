@@ -39,6 +39,7 @@ pub struct Now {
 }
 
 /// Asks the running app. A newer order replaces one that wasn't taken yet.
+#[cfg_attr(target_os = "macos", allow(dead_code))] // the window and the app are one there
 pub fn ask(folder: &Path, order: &Order) -> Result<(), String> {
     let word = match order {
         Order::Start => "start",
@@ -50,6 +51,7 @@ pub fn ask(folder: &Path, order: &Order) -> Result<(), String> {
 }
 
 /// The order, if there is a new one; it's gone then. One older than a few seconds is only removed: nobody waits for it now.
+#[cfg_attr(target_os = "macos", allow(dead_code))] // orders come from within there
 pub fn take(folder: &Path) -> Option<Order> {
     // Moved aside first, so that one asked meanwhile isn't removed unread.
     let taken = folder.join("ask.taken");
