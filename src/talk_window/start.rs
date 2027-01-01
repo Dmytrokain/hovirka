@@ -126,12 +126,7 @@ impl TalkWindow {
 
     /// The choice of the conversation's language among the user's own.
     fn language(&mut self, ui: &mut Ui) {
-        let mut codes: Vec<&str> = Vec::new();
-        for b in &self.s.binds {
-            if !codes.contains(&b.lang.as_str()) {
-                codes.push(&b.lang);
-            }
-        }
+        let codes = self.s.langs();
         let name = |code: &str| tr(langs::name(code).unwrap_or("?")).to_string();
         let auto = tr("Detect automatically");
         let mut chosen = self.s.talk_lang.clone();
@@ -143,7 +138,7 @@ impl TalkWindow {
                     compact(ui);
                     ui.selectable_value(&mut chosen, None, auto);
                     for code in &codes {
-                        ui.selectable_value(&mut chosen, Some(code.to_string()), name(code));
+                        ui.selectable_value(&mut chosen, Some(code.clone()), name(code));
                     }
                 });
             });

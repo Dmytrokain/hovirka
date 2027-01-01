@@ -125,6 +125,17 @@ impl Settings {
         langs::models_for(&self.binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>())
     }
 
+    /// The codes of the chosen languages, each once: two keys may be for one.
+    pub fn langs(&self) -> Vec<String> {
+        let mut all: Vec<String> = Vec::new();
+        for b in &self.binds {
+            if !all.contains(&b.lang) {
+                all.push(b.lang.clone());
+            }
+        }
+        all
+    }
+
     /// The first of the usual keys that nothing uses yet.
     pub fn free_key(&self) -> Option<Hotkey> {
         Hotkey::firsts().find(|k| self.undo_key != Some(*k) && self.binds.iter().all(|b| b.key != *k))
