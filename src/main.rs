@@ -28,6 +28,8 @@ mod settings;
 mod settings_window;
 mod slang;
 mod sounds;
+#[allow(dead_code)] // until its window is there
+mod talk;
 mod text;
 mod tour_window;
 mod tr;

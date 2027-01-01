@@ -34,11 +34,11 @@ pub static VAD: &[u8] = include_bytes!("../res/silero_vad.onnx");
 
 /// How strongly the user's own words are preferred. In tests with 64 words, the library's 1.3 corrected nothing, and
 /// from 3 on the words turned up where nobody had said them.
-const HINT_STRENGTH: f32 = 2.0;
+pub const HINT_STRENGTH: f32 = 2.0;
 
 /// The models of the chosen languages, all kept in memory so that no hotkey has to wait for one.
 #[derive(Default)]
-struct Loaded {
+pub struct Loaded {
     by_name: HashMap<&'static str, Models>,
     by_lang: HashMap<String, Result<&'static str, String>>,
     /// When each loaded model's file was last changed: a newer file means a newer model, to be loaded again.
@@ -48,8 +48,12 @@ struct Loaded {
 impl Loaded {
     fn update(&mut self) {
         let binds = settings::get().binds;
-        let codes: Vec<&str> = binds.iter().map(|b| b.lang.as_str()).collect();
-        let wanted = langs::models_for(&codes);
+        self.choose(&binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>());
+    }
+
+    /// Loads the models for these languages, and forgets the others.
+    pub fn choose(&mut self, codes: &[&str]) {
+        let wanted = langs::models_for(codes);
         let stamps = &self.stamps;
         self.by_name.retain(|n, _| wanted.iter().flatten().any(|m| m.name == *n && stamps.get(n).copied().flatten() == models::changed(m)));
         self.by_lang.clear();
@@ -71,13 +75,13 @@ impl Loaded {
         Ok(())
     }
 
-    fn get(&self, lang: &str) -> Result<&Models, String> {
+    pub fn get(&self, lang: &str) -> Result<&Models, String> {
         let name = self.by_lang.get(lang).ok_or_else(|| tr("Unknown language").to_string())?.clone()?;
         Ok(&self.by_name[name])
     }
 }
 
-fn add(text: &mut String, words: Vec<Word>) {
+pub fn add(text: &mut String, words: Vec<Word>) {
     for w in words {
         if !w.join && !text.is_empty() {
             text.push(' ');
@@ -126,7 +130,7 @@ impl<'m> Preview<'m> {
 }
 
 /// Japanese and Chinese sentences sometimes get a second, Latin full stop from the library.
-fn finish(text: &str) -> String {
+pub fn finish(text: &str) -> String {
     text.strip_suffix('.').filter(|t| t.ends_with(['。', '！', '？'])).unwrap_or(text).to_string()
 }
 

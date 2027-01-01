@@ -15,6 +15,7 @@ pub fn run(args: &[String]) -> Option<Result<(), String>> {
     Some(match (args[0].as_str(), args.len()) {
         ("--file", 3..) => files(&args[1], &args[2..]),
         ("--live", 3) => live(&args[1], &args[2]),
+        ("--talk", 4) => talk(&args[1], &args[2], &args[3]),
         ("--type", 2) => {
             println!("typing in 3 seconds");
             std::thread::sleep(Duration::from_secs(3));
@@ -115,6 +116,38 @@ fn live(lang: &str, path: &str) -> Result<(), String> {
         Outcome::Problem(e) => println!("problem: {e}"),
         Outcome::Cancelled => {}
     });
+    Ok(())
+}
+
+/// Writes down a conversation from two recordings of the same length: `--talk uk,en me.wav others.wav`.
+fn talk(langs: &str, me: &str, others: &str) -> Result<(), String> {
+    let read = |p: &str| -> Result<Vec<f32>, String> {
+        let (rate, x) = read_wav(&std::fs::read(p).map_err(|e| format!("{p}: {e}"))?).ok_or(format!("{p}: unsupported WAV"))?;
+        Ok(Resampler::new(rate).push(&x))
+    };
+    let (mut me, mut others) = (read(me)?, read(others)?);
+    let n = me.len().max(others.len());
+    me.resize(n, 0.0);
+    others.resize(n, 0.0);
+    let t0 = Instant::now();
+    let mut l = crate::talk::Listener::new(&langs.split(',').map(String::from).collect::<Vec<_>>(), true)?;
+    println!("ready in {:.2} s", t0.elapsed().as_secs_f32());
+    let show = |l: &mut crate::talk::Listener| {
+        while let Some(line) = l.next_line() {
+            match line {
+                Ok(x) => println!("[{:6.1} {:6.1}] {:?} {}: {}", x.from, x.to, x.who, x.lang, x.text),
+                Err(e) => println!("problem: {e}"),
+            }
+        }
+    };
+    let t0 = Instant::now();
+    for (m, o) in me.chunks(1600).zip(others.chunks(1600)) {
+        l.push(m, o);
+        show(&mut l);
+    }
+    l.finish();
+    show(&mut l);
+    println!("{:.1} s of talk in {:.2} s", n as f32 / 16000.0, t0.elapsed().as_secs_f32());
     Ok(())
 }
 
