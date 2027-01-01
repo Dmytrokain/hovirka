@@ -19,7 +19,6 @@ fn talk() -> Talk {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn the_request_has_who_said_what_and_when() {
     let (system, user) = sum::request(&talk());
     for part in ["00:27", "1:00:33", "Олена", "Надішлю все в четвер", "п’ятницю"] {
@@ -32,7 +31,6 @@ fn the_request_has_who_said_what_and_when() {
 
 /// However long the user talked, it's one call, and what is sent is the text alone.
 #[test]
-#[ignore = "1.3"]
 fn the_body_suits_each_service() {
     let (system, user) = sum::request(&talk());
     for service in Service::ALL {
@@ -55,7 +53,6 @@ fn answer() -> Value {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn reads_the_answer() {
     let plain = answer().to_string();
     for text in [plain.clone(), format!("```json\n{plain}\n```"), format!("Here it is:\n{plain}\n")] {
@@ -68,7 +65,6 @@ fn reads_the_answer() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn a_strange_answer_is_an_error_or_harmless() {
     for bad in ["", "Yes", "{", "[]", "{}", "{\"short\": 5}", "{\"short\": \"  \", \"agreed\": [], \"todo\": []}"] {
         assert!(sum::read(bad, &talk()).is_err(), "{bad}");
@@ -78,7 +74,6 @@ fn a_strange_answer_is_an_error_or_harmless() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn says_that_ai_made_it() {
     let mut s = sum::read(&answer().to_string(), &talk()).unwrap();
     (s.by, s.made) = ("Claude".into(), "2027-01-01 11:27".into());

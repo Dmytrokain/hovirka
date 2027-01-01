@@ -41,7 +41,6 @@ fn summary() -> Summary {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn everything_comes_back() {
     let d = Dir::new("back");
     let s = d.store();
@@ -69,7 +68,6 @@ fn everything_comes_back() {
 
 /// The last words of one side are recognized later than the first of the other.
 #[test]
-#[ignore = "1.3"]
 fn lines_are_in_the_order_they_were_said() {
     let d = Dir::new("order");
     let s = d.store();
@@ -88,7 +86,6 @@ fn lines_are_in_the_order_they_were_said() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn a_broken_file_gives_what_it_can() {
     let good = format(&Change::Said(line(Who::Me, 4.0, "Привіт!")));
     let half: String = format(&Change::Said(line(Who::Me, 8.0, "Бувай"))).chars().take(6).collect();
@@ -102,7 +99,6 @@ fn a_broken_file_gives_what_it_can() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn the_list_begins_with_the_newest() {
     let d = Dir::new("list");
     let s = d.store();
@@ -118,7 +114,6 @@ fn the_list_begins_with_the_newest() {
 
 /// An id comes from another process, so it must not lead out of the folder.
 #[test]
-#[ignore = "1.3"]
 fn an_id_is_only_a_name() {
     let d = Dir::new("id");
     let s = Store { folder: d.0.join("talks") };
@@ -132,7 +127,6 @@ fn an_id_is_only_a_name() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn old_ones_go_when_the_user_wants_it() {
     let d = Dir::new("keep");
     let s = d.store();
@@ -154,7 +148,6 @@ fn old_ones_go_when_the_user_wants_it() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn can_be_taken_elsewhere_as_text() {
     let mut t = Talk { title: "Макети".into(), others: "Олена".into(), lines: vec![line(Who::Me, 4.0, "Привіт!"), line(Who::Others, 3725.0, "Бувай")], ..Talk::default() };
     let x = t.text();
@@ -168,7 +161,6 @@ fn can_be_taken_elsewhere_as_text() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn the_window_and_the_app_hear_each_other() {
     let d = Dir::new("wire");
     std::fs::create_dir_all(&d.0).unwrap();
@@ -186,7 +178,6 @@ fn the_window_and_the_app_hear_each_other() {
 
 /// The app ended in the middle: the window mustn't show that it's recording, and it mustn't start when it comes back.
 #[test]
-#[ignore = "1.3"]
 fn old_words_between_them_mean_nothing() {
     let d = Dir::new("old");
     std::fs::create_dir_all(&d.0).unwrap();

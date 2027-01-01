@@ -35,7 +35,6 @@ impl Corner {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn the_panel_records_and_ends_it() {
     let mut c = Corner::new("panel", Mode::Panel, 340.0);
     c.rest();
@@ -56,7 +55,6 @@ fn the_panel_records_and_ends_it() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn conversations_have_their_settings() {
     let mut c = Corner::new("settings", Mode::Settings, 860.0);
     c.0.go_to("talks");
@@ -86,7 +84,6 @@ fn conversations_have_their_settings() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn they_can_be_found() {
     for word in ["echo", "відлуння", "conversation", "розмова", "call", "дзвінок"] {
         assert!(search::find(word).iter().any(|e| e.tab == "talks"), "{word}");

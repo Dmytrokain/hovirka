@@ -213,6 +213,20 @@ Then end a dictation with a request:
 - In a terminal the answer is typed as one line, as a line break would run it. The terminals inside editors such as VS Code can't be told apart.
 - The keys are kept by the system, a separate one for each service: in the Credential Manager, the Keychain, or on Linux the Secret Service, which needs `secret-tool` (the package `libsecret-tools` or `libsecret`). The key of your own server is only ever sent to the address you saved it for.
 
+### Conversations
+
+Hovirka can write down a whole conversation: an online call in any program. Open **Conversations** from the panel and press **Start recording**.
+
+- **Who said what.** What the microphone hears is you; what the computer plays is the others. Several people on the other side aren't told apart. Without headphones, the echo of the others is taken out of your microphone.
+- **The language** is detected for each phrase, among the languages you have keys for, or is the one you choose.
+- **On your computer.** The recognition works offline, and **the sound is never kept**, only the text. You choose how long: until you delete it, 30 days, or until Hovirka quits.
+- **Afterwards** you can correct the words, name the conversation and the others, copy it, or save it as a file.
+- **A summary**, only if you ask for one: what it was about, what was agreed and who has to do what. For this the text goes to the service chosen under **AI**, and the summary is always marked as made by AI.
+- **While it records** the icon has a red dot, and you can close the window, pause, and dictate as always. A pause closes the microphone.
+- **Tell the others** that you record: in many countries the law asks for it. The window has a message ready to copy.
+
+macOS asks once to allow recording the computer's sound. Linux needs PulseAudio, or PipeWire with its PulseAudio server, as most desktops have.
+
 ### Make it yours
 
 In the settings, under **Look**, with a preview of every change:
@@ -237,9 +251,9 @@ hold key ─► microphone ─► 16 kHz mono ─┬─► live pass ───�
 5. **Typing.** Once no Ctrl, Alt or Shift is down, the text is typed as if on the keyboard. The clipboard isn't touched. The model's own line breaks become spaces, and those you ask for are typed as Shift+Enter, so Enter can't send a half-finished message.
 
 <details>
-<summary><b>Languages, and why there is no automatic detection</b></summary>
+<summary><b>Languages, and why dictation has no automatic detection</b></summary>
 
-tinyasr recognizes one language at a time and never guesses it. It does come with a separate detector, *tinylid*, which this app doesn't use, on purpose:
+tinyasr recognizes one language at a time and never guesses it. It does come with a separate detector, *tinylid*, which this app uses only for [conversations](#conversations). For dictation it doesn't, on purpose:
 
 - **Speed.** Detection has to hear some speech before recognition can start, which delays both the live words and the final text.
 - **Accuracy.** A short phrase often isn't enough to tell similar languages apart, and a wrong guess ruins all of it.

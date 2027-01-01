@@ -69,7 +69,6 @@ fn plain() -> Settings {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn shows_what_was_said() {
     let (mut r, _) = Room::new("shows", plain());
     r.shows(&["New conversation", "Mockups", "24 min", "12 min", "The texts stay on this computer only. No sound is kept."]);
@@ -81,7 +80,6 @@ fn shows_what_was_said() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn words_and_names_can_be_corrected() {
     let (mut r, id) = Room::new("corrects", plain());
     r.click("Mockups");
@@ -104,7 +102,6 @@ fn words_and_names_can_be_corrected() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn nothing_is_deleted_with_one_click() {
     let (mut r, id) = Room::new("deletes", plain());
     r.click("Mockups");
@@ -119,7 +116,6 @@ fn nothing_is_deleted_with_one_click() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn asks_the_app_to_record() {
     let (mut r, _) = Room::new("asks", plain());
     r.click("New conversation");
@@ -156,7 +152,6 @@ fn asks_the_app_to_record() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn reminds_only_if_wanted() {
     let (mut r, _) = Room::new("reminds", Settings { talk_remind: false, ..plain() });
     r.click("New conversation");
@@ -165,7 +160,6 @@ fn reminds_only_if_wanted() {
 
 /// Anyone who sees or gets the summary must see that a machine wrote it, and nobody's words may go out unasked.
 #[test]
-#[ignore = "1.3"]
 fn the_summary_says_it_is_by_ai() {
     let (mut r, id) = Room::new("sums", plain());
     r.click("Mockups");
@@ -194,7 +188,6 @@ fn the_summary_says_it_is_by_ai() {
 
 /// With rewriting off or no service chosen nothing could be sent, so the window says what to do instead.
 #[test]
-#[ignore = "1.3"]
 fn without_ai_it_says_what_to_do() {
     let (mut r, _) = Room::new("noai", Settings { service: Service::Server, server: String::new(), ..plain() });
     r.click("Mockups");

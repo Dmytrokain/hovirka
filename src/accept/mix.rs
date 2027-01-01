@@ -16,7 +16,6 @@ fn last(x: &[f32]) -> f32 {
 
 /// The computer's sound comes only while something plays, and at another rate; still both are on one clock.
 #[test]
-#[ignore = "1.3"]
 fn both_sides_share_a_clock() {
     let mut m = Mix::new();
     let (mut me, mut others) = (Vec::new(), Vec::new());
@@ -41,7 +40,6 @@ fn both_sides_share_a_clock() {
 
 /// Two devices never run equally fast. An hour later they must still agree, or the echo isn't found anymore.
 #[test]
-#[ignore = "1.3"]
 fn an_hour_later_they_still_agree() {
     let mut m = Mix::new();
     let (mut n, mut heard) = (0usize, [Vec::new(), Vec::new()]);
@@ -65,7 +63,6 @@ fn an_hour_later_they_still_agree() {
 
 /// A headset that goes over to call quality in the middle has another rate from then on.
 #[test]
-#[ignore = "1.3"]
 fn a_new_rate_keeps_the_time() {
     let mut m = Mix::new();
     let mut others = Vec::new();
@@ -79,7 +76,6 @@ fn a_new_rate_keeps_the_time() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn a_pause_is_left_out() {
     let mut m = Mix::new();
     let mut me = Vec::new();
@@ -103,7 +99,6 @@ fn a_pause_is_left_out() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn tells_when_the_others_are_not_heard() {
     let mut m = Mix::new();
     for i in 1..=2000 {

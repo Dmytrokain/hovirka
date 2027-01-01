@@ -68,7 +68,6 @@ fn said(from: f32, text: &str) -> Event {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn writes_down_what_is_said_at_once() {
     let mut r = Room::new("write");
     assert!(!r.desk.listening() && !r.desk.now().recording);
@@ -93,7 +92,6 @@ fn writes_down_what_is_said_at_once() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn orders_in_a_strange_order_do_no_harm() {
     let mut r = Room::new("orders");
     for o in [Order::Pause, Order::Resume, Order::Finish] {
@@ -120,7 +118,6 @@ fn orders_in_a_strange_order_do_no_harm() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn problems_are_told_and_lose_nothing() {
     let mut r = Room::new("problems");
     r.desk.order(Order::Start, "2027-01-01 11:02", |_| Err("Немає мікрофона".into()));
@@ -141,7 +138,6 @@ fn problems_are_told_and_lose_nothing() {
 }
 
 #[test]
-#[ignore = "1.3"]
 fn the_settings_are_kept() {
     let s = settings::parse("");
     assert_eq!((s.talk_lang, s.talk_remind, s.talk_echo, s.talk_keep), (None, true, true, Keep::Always));
@@ -156,7 +152,6 @@ fn the_settings_are_kept() {
 
 /// Nobody may forget that it's recording, whatever else the icon shows.
 #[test]
-#[ignore = "1.3"]
 fn a_red_dot_on_the_icon() {
     for size in [16, 22, 32, 44] {
         for state in [State::Idle, State::Listening, State::Thinking, State::Ai, State::Paused] {

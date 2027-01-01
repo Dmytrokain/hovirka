@@ -28,7 +28,6 @@ mod settings;
 mod settings_window;
 mod slang;
 mod sounds;
-#[allow(dead_code)] // until its window is there
 mod talk;
 #[cfg(not(target_os = "macos"))]
 mod talk_window;

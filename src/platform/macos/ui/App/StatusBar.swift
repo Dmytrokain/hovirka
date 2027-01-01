@@ -73,6 +73,7 @@ final class StatusBar: NSObject {
     // Runs only while the picture moves.
     private var timer: Timer?
     private var appearance: NSKeyValueObservation?
+    private var wasDark = false
     var panelShown: Bool { popover.isShown }
 
     func setup() {
@@ -87,18 +88,28 @@ final class StatusBar: NSObject {
         // With the red dot the picture isn't a template, so it's drawn again as the menu bar turns light or dark.
         appearance = item.button?.observe(\.effectiveAppearance) { _, _ in
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { StatusBar.shared.update() }
+                MainActor.assumeIsolated { StatusBar.shared.turned() }
             }
         }
         update()
+    }
+
+    /// A new picture may be told as a new appearance too, so only a real change draws again.
+    private func turned() {
+        if let button = item?.button, darkBar(button) != wasDark { update() }
+    }
+
+    /// The menu bar is light or dark by the desktop picture, whatever the windows are.
+    private func darkBar(_ button: NSView) -> Bool {
+        button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
     }
 
     /// Called on every change, and by the timer while the picture moves.
     func update() {
         guard let button = item?.button, let s = Core.shared.state else { return }
         let pixels = Int(Icon.side * (button.window?.backingScaleFactor ?? 2).rounded(.up))
-        // The menu bar is light or dark by the desktop picture, whatever the windows are.
-        let dark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let dark = darkBar(button)
+        wasDark = dark
         var rgba = [UInt8](repeating: 0, count: pixels * pixels * 4)
         let kind = rgba.withUnsafeMutableBufferPointer { tad_icon($0.baseAddress, Int32(pixels), dark) }
         if kind >= 2 {
