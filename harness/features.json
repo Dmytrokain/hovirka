@@ -3,28 +3,232 @@
  "base": "next-1.3",
  "tasks": [
   {
-   "id": "calls",
-   "title": "Дослідження: як записати розмову",
+   "id": "store",
+   "title": "Збереження розмов",
    "wave": 1,
-   "agent": "researcher",
-   "files": ["harness/reports/calls.md"],
-   "criteria": [{"text": "Звіт із порадою для кожної системи", "file": "harness/reports/calls.md"}]
+   "agent": "builder",
+   "files": [
+    "src/talk/store.rs",
+    "src/talk/wire.rs",
+    "res/ui/uk/talk.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Усе записане читається назад",
+     "test": "accept::talks::everything_comes_back"
+    },
+    {
+     "text": "Репліки в тому порядку, як їх сказано",
+     "test": "accept::talks::lines_are_in_the_order_they_were_said"
+    },
+    {
+     "text": "Зіпсований файл віддає, що може",
+     "test": "accept::talks::a_broken_file_gives_what_it_can"
+    },
+    {
+     "text": "Найновіша розмова перша",
+     "test": "accept::talks::the_list_begins_with_the_newest"
+    },
+    {
+     "text": "Чужих файлів не зачепить",
+     "test": "accept::talks::an_id_is_only_a_name"
+    },
+    {
+     "text": "Старі зникають, якщо так вибрано",
+     "test": "accept::talks::old_ones_go_when_the_user_wants_it"
+    },
+    {
+     "text": "Розмову можна забрати як текст",
+     "test": "accept::talks::can_be_taken_elsewhere_as_text"
+    },
+    {
+     "text": "Вікно й програма чують одне одного",
+     "test": "accept::talks::the_window_and_the_app_hear_each_other"
+    },
+    {
+     "text": "Після збою не показує, що пише",
+     "test": "accept::talks::old_words_between_them_mean_nothing"
+    }
+   ]
   },
   {
-   "id": "guard",
-   "title": "Пошук проблем безпеки",
+   "id": "record",
+   "title": "Запис мікрофона й звуку комп’ютера",
    "wave": 1,
-   "agent": "researcher",
-   "files": ["harness/state/guard.md"],
-   "criteria": [{"text": "Звіт: знайдене, з доказами", "file": "harness/state/guard.md"}]
+   "agent": "builder",
+   "files": [
+    "src/talk/mix.rs",
+    "src/talk/sound.rs",
+    "src/talk/sound/*",
+    "src/talk/record.rs",
+    "src/talk/clock.rs",
+    "src/audio.rs",
+    "src/cli/checks.rs",
+    "Cargo.toml",
+    "Cargo.lock",
+    "packaging/macos/Info.plist",
+    "res/ui/uk/sound.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Обидві сторони за одним годинником",
+     "test": "accept::mix::both_sides_share_a_clock"
+    },
+    {
+     "text": "За годину не розходяться",
+     "test": "accept::mix::an_hour_later_they_still_agree"
+    },
+    {
+     "text": "Зміна гарнітури не збиває час",
+     "test": "accept::mix::a_new_rate_keeps_the_time"
+    },
+    {
+     "text": "Пауза не потрапляє в текст",
+     "test": "accept::mix::a_pause_is_left_out"
+    },
+    {
+     "text": "Каже, коли інших не чути",
+     "test": "accept::mix::tells_when_the_others_are_not_heard"
+    },
+    {
+     "text": "Справжній дзвінок у Bluetooth-навушниках",
+     "manual": true
+    },
+    {
+     "text": "Mac: дозвіл на звук комп’ютера",
+     "manual": true
+    }
+   ]
   },
   {
-   "id": "tidy",
-   "title": "Пошук місць для рефакторингу",
+   "id": "sum",
+   "title": "Підсумок від ШІ",
    "wave": 1,
-   "agent": "researcher",
-   "files": ["harness/state/tidy.md"],
-   "criteria": [{"text": "Звіт: що спростити і чому", "file": "harness/state/tidy.md"}]
+   "agent": "builder",
+   "files": [
+    "src/talk/sum.rs",
+    "src/cloud.rs",
+    "res/ui/uk/sum.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "У запиті видно, хто, що й коли",
+     "test": "accept::summary::the_request_has_who_said_what_and_when"
+    },
+    {
+     "text": "Claude, GPT і власний сервер",
+     "test": "accept::summary::the_body_suits_each_service"
+    },
+    {
+     "text": "Читає відповідь",
+     "test": "accept::summary::reads_the_answer"
+    },
+    {
+     "text": "Дивна відповідь не шкодить",
+     "test": "accept::summary::a_strange_answer_is_an_error_or_harmless"
+    },
+    {
+     "text": "Завжди каже, що це зробив ШІ",
+     "test": "accept::summary::says_that_ai_made_it"
+    },
+    {
+     "text": "Справжній підсумок довгої розмови",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "desk",
+   "title": "Розмова в самій програмі: старт, пауза, значок",
+   "wave": 2,
+   "agent": "builder",
+   "files": [
+    "src/controller.rs",
+    "src/controller/*",
+    "src/settings.rs",
+    "src/icon.rs",
+    "src/cli.rs",
+    "src/platform/mod.rs",
+    "src/platform/windows/*",
+    "src/platform/linux/*"
+   ],
+   "criteria": [
+    {
+     "text": "Запис триває, коли вікно закрито",
+     "manual": true
+    },
+    {
+     "text": "Червона крапка, поки йде запис",
+     "manual": true
+    },
+    {
+     "text": "Диктування під час розмови працює",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "room",
+   "title": "Вікно «Розмови»",
+   "wave": 3,
+   "agent": "builder",
+   "files": [
+    "src/talk_window.rs",
+    "src/talk_window/*",
+    "res/ui/uk/talk.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Виглядає як у дизайні",
+     "manual": true
+    },
+    {
+     "text": "Підсумок має позначку ШІ",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "corner",
+   "title": "Панель, меню й налаштування",
+   "wave": 3,
+   "agent": "builder",
+   "files": [
+    "src/settings_window.rs",
+    "src/settings_window/*",
+    "src/features.rs",
+    "res/ui/uk/sides.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Почати й закінчити з панелі",
+     "manual": true
+    },
+    {
+     "text": "Сторінка «Розмови» в налаштуваннях",
+     "manual": true
+    }
+   ]
+  },
+  {
+   "id": "roommac",
+   "title": "macOS: вікно, панель, налаштування",
+   "wave": 4,
+   "agent": "builder",
+   "files": [
+    "src/platform/macos/*",
+    "res/ui/uk/mac.tsv"
+   ],
+   "criteria": [
+    {
+     "text": "Виглядає як у дизайні",
+     "manual": true
+    },
+    {
+     "text": "Працює на справжньому Mac",
+     "manual": true
+    }
+   ]
   }
  ]
 }

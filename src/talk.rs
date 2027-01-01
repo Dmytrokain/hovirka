@@ -5,8 +5,14 @@
 
 mod clock;
 mod echo;
+pub mod mix;
 mod phrases;
+pub mod record;
+mod sound;
+pub mod store;
+pub mod sum;
 mod tongue;
+pub mod wire;
 
 use std::collections::VecDeque;
 
@@ -39,6 +45,12 @@ pub struct Line {
     pub to: f32,
     pub lang: String,
     pub text: String,
+}
+
+/// A time in a conversation as people read it: "00:04", "1:02:05".
+pub fn time(secs: f32) -> String {
+    let s = secs.max(0.0) as u32;
+    if s < 3600 { format!("{:02}:{:02}", s / 60, s % 60) } else { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) }
 }
 
 struct Side {

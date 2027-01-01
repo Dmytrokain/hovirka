@@ -4,7 +4,7 @@ use crate::presence::Now;
 
 /// The number of a date's day, counted from 1970-01-01. Counted from the date, not from the seconds: the clock of a
 /// place jumps twice a year.
-fn days(year: i64, month: u32, day: u32) -> i64 {
+pub fn days(year: i64, month: u32, day: u32) -> i64 {
     // Years that begin in March have the leap day at their end.
     let year = if month <= 2 { year - 1 } else { year };
     let month = i64::from((month + 9) % 12);

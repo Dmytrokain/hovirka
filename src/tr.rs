@@ -31,7 +31,7 @@ impl Ui {
 }
 
 /// One table for each part of the app, so that they can be written apart.
-const TABLES: [&str; 9] = [
+const TABLES: [&str; 12] = [
     include_str!("../res/ui/uk/core.tsv"),
     include_str!("../res/ui/uk/guide.tsv"),
     include_str!("../res/ui/uk/windows.tsv"),
@@ -41,6 +41,9 @@ const TABLES: [&str; 9] = [
     include_str!("../res/ui/uk/names.tsv"),
     include_str!("../res/ui/uk/pages.tsv"),
     include_str!("../res/ui/uk/sides.tsv"),
+    include_str!("../res/ui/uk/talk.tsv"),
+    include_str!("../res/ui/uk/sound.tsv"),
+    include_str!("../res/ui/uk/sum.tsv"),
 ];
 
 /// Each English text and its translation.
