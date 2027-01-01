@@ -12,6 +12,7 @@ pub(super) enum Tab {
     #[default]
     Languages,
     Dictation,
+    Talks,
     Words,
     Slang,
     Snippets,
@@ -23,9 +24,10 @@ pub(super) enum Tab {
 
 impl Tab {
     /// Each with its title, and its name on the command line.
-    pub(super) const ALL: [(Tab, &str, &str); 9] = [
+    pub(super) const ALL: [(Tab, &str, &str); 10] = [
         (Tab::Languages, "Languages", "languages"),
         (Tab::Dictation, "Dictation", "dictation"),
+        (Tab::Talks, "Conversations", "talks"),
         (Tab::Words, "Words", "words"),
         (Tab::Slang, "Slang", "slang"),
         (Tab::Snippets, "Snippets", "snippets"),
@@ -105,6 +107,7 @@ impl Window {
                 match self.tab {
                     Tab::Languages => self.languages_tab(ui),
                     Tab::Dictation => self.dictation_tab(ui),
+                    Tab::Talks => self.talks_tab(ui),
                     Tab::Words => self.words_tab(ui),
                     Tab::Slang => self.slang_tab(ui),
                     Tab::Snippets => self.snippet_rows(ui),
@@ -334,6 +337,10 @@ impl Window {
                 }
             }
             "Microphone" => self.mic_choice(ui),
+            "Conversation language" => self.talk_lang_choice(ui),
+            "Remind me to tell the others" => _ = switch(ui, &mut self.s.talk_remind, name),
+            "Remove the echo" => _ = switch(ui, &mut self.s.talk_echo, name),
+            "Keep the texts" => self.talk_keep_choice(ui),
             "Languages you no longer use" => return self.delete_button(ui),
             "Rewrite with AI" => _ = switch(ui, &mut self.s.cloud, name),
             "Wave that moves with your voice" => _ = switch(ui, &mut self.s.look.wave, name),
@@ -408,6 +415,7 @@ fn tab_icon(tab: Tab) -> Icon {
     match tab {
         Tab::Languages => Icon::Globe,
         Tab::Dictation => Icon::Microphone,
+        Tab::Talks => Icon::Talk,
         Tab::Words => Icon::Letter,
         Tab::Slang => Icon::Speech,
         Tab::Snippets => Icon::Lines,
@@ -506,6 +514,17 @@ mod tests {
             check("a taken key", texts(&mut w, &ctx, Window::languages_tab), &[]);
         }
         check("dictation", texts(&mut w, &ctx, Window::dictation_tab), &[]);
+        // With an old conversation, which is said to be deleted; and with a language that was removed since.
+        let talks = std::env::temp_dir().join(format!("hovirka-tabs-{}", std::process::id()));
+        let store = crate::talk::store::Store { folder: talks.clone() };
+        store.begin("2000-01-01 10:00").unwrap();
+        w.talks = talks.clone();
+        for (keep, lang) in [(Keep::Always, None), (Keep::Month, Some("uk")), (Keep::Session, Some("ar-MR"))] {
+            (w.s.talk_keep, w.s.talk_lang, w.doomed) = (keep, lang.map(String::from), None);
+            check("conversations", texts(&mut w, &ctx, Window::talks_tab), &[]);
+            assert_eq!(w.doomed.map(|d| d.2), (keep != Keep::Always).then_some(1));
+        }
+        _ = std::fs::remove_dir_all(&talks);
         check("words", texts(&mut w, &ctx, Window::words_tab), &[]);
         check("snippets", texts(&mut w, &ctx, Window::snippet_rows), &[]);
         check("apps", texts(&mut w, &ctx, Window::rule_rows), &["telegram", "TelegramDesktop", "Telegram"]);
