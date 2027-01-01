@@ -24,6 +24,7 @@ mod presence;
 mod recent;
 mod rewritten;
 mod rows;
+#[cfg(not(target_os = "macos"))] // the Mac has its own windows
 mod room;
 mod rules;
 mod screen;

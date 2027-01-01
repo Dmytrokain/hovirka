@@ -279,9 +279,20 @@
    "agent": "builder",
    "files": [
     "src/platform/macos/*",
+    "src/platform/mod.rs",
+    "src/controller.rs",
+    "src/controller/talk.rs",
+    "src/talk.rs",
+    "src/talk/store.rs",
+    "src/talk_window/*",
+    "src/settings_window/talks.rs",
     "res/ui/uk/mac.tsv"
    ],
    "criteria": [
+    {
+     "text": "Усі написи Mac мають переклад",
+     "test": "accept::tr::the_windows_of_macos"
+    },
     {
      "text": "Виглядає як у дизайні",
      "manual": true
