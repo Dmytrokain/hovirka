@@ -67,7 +67,8 @@
     "Cargo.toml",
     "Cargo.lock",
     "packaging/macos/Info.plist",
-    "res/ui/uk/sound.tsv"
+    "res/ui/uk/sound.tsv",
+    "src/sounds.rs"
    ],
    "criteria": [
     {
