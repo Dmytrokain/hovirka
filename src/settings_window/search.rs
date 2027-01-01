@@ -61,7 +61,7 @@ pub const ITEMS: &[Item] = &[
     item("slang", "Slang", "", "slang sets it games youth internet military сленг набори іт ігри молодь інтернет військовий"),
     item("snippets", "Snippets", "", "snippets template phrase signature шаблони шаблон фраза підпис адреса"),
     item("apps", "App rules", "", "apps program full stop capital line програми програма правила крапка велика літера рядок"),
-    item("ai", "Rewrite with AI", "Rewriting", "ai rewriting rewrite translate claude gpt ші переписування переписати переклад").at("Rewriting"),
+    item("ai", "Rewrite with AI", "Rewriting", "ai rewriting rewrite translate claude gpt summary tidy ші переписування переписати переклад підсумок впорядкувати").at("Rewriting"),
     item("ai", "API key", "Rewriting", "api key service server claude gpt openai anthropic ollama ключ сервіс сервер переписування"),
     item("ai", "Its name", "Rewriting", "name call wake hovirka jarvis ім'я назва звати переписування"),
     item("ai", "Your styles", "", "style styles ai rewriting стиль стилі переписування"),
@@ -78,7 +78,7 @@ pub const ITEMS: &[Item] = &[
     item("look", "Back to the original look", "", "look reset default вигляд скинути початковий"),
     item("help", "What Hovirka can do", "", "help features everything довідка допомога можливості"),
     item("help", "See it played, step by step", "Help", "help tour tutorial guide довідка тур навчання"),
-    item("help", "What’s new in 1.2", "Help", "help news version update довідка новини версія оновлення"),
+    item("help", "What’s new", "Help", "help news version update довідка новини версія оновлення"),
     item("help", "Write to us: @jstginger on Telegram", "Help", "help contact support bug feedback telegram довідка зв'язок підтримка помилка відгук"),
 ];
 

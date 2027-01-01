@@ -72,6 +72,8 @@ pub struct Talk {
     pub lines: Vec<Line>,
     /// The same words put in order, if the user asked for it.
     pub tidy: Option<Tidy>,
+    /// Whether the user has corrected those.
+    pub mended: bool,
     pub summary: Option<Summary>,
     /// The places of what is done of its things to do.
     pub done: Vec<usize>,
@@ -90,6 +92,12 @@ impl Talk {
         let Some(t) = &self.tidy else { return self.text() };
         let note = fill("Tidied up by AI: {who}, {when}", &[("who", &t.by), ("when", &t.made)]);
         self.text_of(&t.lines, &(note + "\n"))
+    }
+
+    /// Only the summary, with the conversation's name.
+    pub fn summary_text(&self) -> String {
+        let title = if self.title.is_empty() { String::new() } else { format!("{}\n", self.title) };
+        title + &self.summary.as_ref().map_or_else(String::new, Summary::text)
     }
 
     fn text_of(&self, lines: &[Line], note: &str) -> String {
@@ -264,8 +272,12 @@ fn apply(talk: &mut Talk, line: &[String]) -> Option<()> {
         ("tidy", [by, made, lines @ ..]) if lines.len() % 5 == 0 => {
             let lines = lines.chunks_exact(5).map(line_of).collect::<Option<Vec<Line>>>()?;
             talk.tidy = Some(Tidy { lines, by: by.clone(), made: made.clone() });
+            talk.mended = false;
         }
-        ("fixtidy", [n, text, ..]) => talk.tidy.as_mut()?.lines.get_mut(n.parse::<usize>().ok()?)?.text = text.clone(),
+        ("fixtidy", [n, text, ..]) => {
+            talk.tidy.as_mut()?.lines.get_mut(n.parse::<usize>().ok()?)?.text = text.clone();
+            talk.mended = true;
+        }
         // "summary" is from before there were key points.
         ("sum", [short, by, made, points, agreed, all @ ..]) => summarize(talk, [short, by, made], points.parse().ok()?, agreed.parse().ok()?, all)?,
         ("summary", [short, by, made, agreed, all @ ..]) => summarize(talk, [short, by, made], 0, agreed.parse().ok()?, all)?,
@@ -364,7 +376,8 @@ pub fn when(at: &str) -> String {
             ];
             let date = fill(MONTHS[month as usize - 1], &[("day", &day.to_string())]);
             // The year only when the month alone could be taken for this one's.
-            if ago > 300 { format!("{date} {year}") } else { date }
+            let date = if ago > 300 { format!("{date} {year}") } else { date };
+            if time.is_empty() { date } else { format!("{date}, {time}") }
         }
     }
 }

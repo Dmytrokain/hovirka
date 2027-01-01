@@ -123,14 +123,14 @@ impl Window {
         let (mut order, mut open) = (None, false);
         card(ui, |ui| {
             row_of(ui, 36.0, |ui| {
-                if now.paused {
+                if now.paused || now.finishing {
                     let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
                     ui.painter().circle_filled(r.center(), 5.0, c.quiet);
                 } else {
                     parts::recording(ui);
                 }
                 ui.label(RichText::new(talk::time(now.secs)).family(bold()));
-                ui.label(RichText::new(tr(if now.paused { "Paused" } else { "Recording a conversation" })).color(c.quiet));
+                ui.label(RichText::new(tr(if now.finishing { "Writing down the last words…" } else if now.paused { "Paused" } else { "Recording a conversation" })).color(c.quiet));
             });
             egui::Grid::new("levels").min_row_height(18.0).spacing(vec2(12.0, 4.0)).show(ui, |ui| {
                 for (who, name, level) in [(Who::Me, "Me", now.levels[0]), (Who::Others, "Others", now.levels[1])] {
@@ -152,11 +152,13 @@ impl Window {
             }
             row_of(ui, 40.0, |ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                if accent_button(ui, tr("Finish"), true).clicked() {
-                    order = Some(wire::Order::Finish);
-                }
-                if ui.button(tr(if now.paused { "Resume" } else { "Pause" })).clicked() {
-                    order = Some(if now.paused { wire::Order::Resume } else { wire::Order::Pause });
+                if !now.finishing {
+                    if accent_button(ui, tr("Finish"), true).clicked() {
+                        order = Some(wire::Order::Finish);
+                    }
+                    if ui.button(tr(if now.paused { "Resume" } else { "Pause" })).clicked() {
+                        order = Some(if now.paused { wire::Order::Resume } else { wire::Order::Pause });
+                    }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| open = link(ui, tr("Open")).clicked());
             });

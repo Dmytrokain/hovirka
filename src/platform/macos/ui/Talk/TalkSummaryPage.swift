@@ -11,6 +11,10 @@ struct SummaryPage: View {
     var body: some View {
         if let now = talks.now {
             if let s = talk.summary {
+                // Above it all, as the button is at the very end of what may be long.
+                if talks.redoing {
+                    Sure(question: tr("Make it again? Your ticks will be lost."), yes: tr("Yes, make it"), no: { talks.redoing = false }) { talks.sumUp(talk.id) }
+                }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
                         read(s)
@@ -18,7 +22,9 @@ struct SummaryPage: View {
                         if now.making == talk.id {
                             waiting
                         } else if now.able {
-                            Button(tr("Make it again")) { talks.sumUp(talk.id) }
+                            Button(tr("Make it again")) {
+                                if s.todo.contains(where: { $0.done }) { talks.redoing = true } else { talks.sumUp(talk.id) }
+                            }
                                 .disabled(!now.making.isEmpty || talk.lines.isEmpty)
                                 .help(now.goesTo)
                                 .padding(.top, 6)

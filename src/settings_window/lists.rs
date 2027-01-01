@@ -260,6 +260,7 @@ impl Window {
             }
         });
         keep(ui, CHOOSING, programs);
+        caption(ui, tr("For a chosen program the text can go without a full stop, without a capital, or in one line."));
         caption(ui, tr("Choose from the programs that are open: there’s no need to know a file’s name."));
     }
 

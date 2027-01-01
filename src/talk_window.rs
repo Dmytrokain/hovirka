@@ -76,6 +76,10 @@ pub(crate) struct TalkWindow {
     edit: Option<Edit>,
     /// Asked whether the conversation on screen is to be deleted.
     deleting: bool,
+    /// Asked whether AI's text on screen is to be made again, which loses what the user changed in it.
+    redoing: bool,
+    /// When the text was copied, which its button says for a while.
+    copied: Option<Instant>,
     /// The app was asked to record, and hasn't begun.
     start: Option<Start>,
     /// The app was asked to finish, and still writes the last words.
@@ -112,6 +116,8 @@ impl TalkWindow {
             entries: Entries::default(),
             edit: None,
             deleting: false,
+            redoing: false,
+            copied: None,
             start: None,
             finishing: false,
             jump: None,
@@ -133,9 +139,9 @@ impl TalkWindow {
         if self.view != view {
             (self.view, self.tab, self.open) = (view, Tab::Text, None);
             (self.jump, self.marked, self.problem) = (None, None, None);
-            self.original = false;
+            (self.original, self.copied) = (false, None);
         }
-        self.deleting = false;
+        (self.deleting, self.redoing) = (false, false);
     }
 
     /// Whether the conversation being recorded is this one.
@@ -212,8 +218,8 @@ impl TalkWindow {
             self.colored = Some(look);
             ui.ctx().request_repaint();
         }
-        if self.deleting && ui.input(|i| i.key_pressed(Key::Escape)) {
-            self.deleting = false;
+        if ui.input(|i| i.key_pressed(Key::Escape)) {
+            (self.deleting, self.redoing) = (false, false);
         }
         let all = ui.available_rect_before_wrap();
         let split = all.left() + SIDE;

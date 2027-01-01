@@ -29,7 +29,7 @@ impl Window {
                 Some(Heard::Nothing) => (tr("You can’t be heard"), tr("Say something, or choose another microphone.")),
                 _ => (tr("Check the microphone"), tr("Press “Test” and say a few words.")),
             },
-            _ => (tr("Try it"), tr("The words appear at the cursor, in any app.")),
+            _ => (tr("Try it out"), tr("The words appear at the cursor, in any app.")),
         };
         let c = colors(ui);
         ui.vertical_centered(|ui| {
@@ -112,7 +112,7 @@ impl Window {
                 if self.step < 3 {
                     let mut on = accent_button(ui, tr("Continue"), can_go_on).clicked();
                     // Nobody is held back by a microphone.
-                    if self.step == 2 {
+                    if self.step == 2 && self.mic.heard == Some(Heard::Nothing) {
                         on |= ui.add(egui::Button::new(RichText::new(tr("Skip")).color(accent_text(ui))).frame(false)).clicked();
                     }
                     if on {

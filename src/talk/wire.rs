@@ -29,6 +29,8 @@ pub struct Now {
     pub id: String,
     pub recording: bool,
     pub paused: bool,
+    /// No sound is heard anymore, only the last words are still being written.
+    pub finishing: bool,
     pub secs: f32,
     /// How loud each side is now, 0 to 1: me, the others.
     pub levels: [f32; 2],
@@ -72,7 +74,7 @@ pub fn take(folder: &Path) -> Option<Order> {
 pub fn tell(folder: &Path, now: &Now) -> Result<(), String> {
     let flag = |b: bool| u8::from(b);
     let line = format!(
-        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
         escape(&now.id),
         flag(now.recording),
         flag(now.paused),
@@ -80,7 +82,8 @@ pub fn tell(folder: &Path, now: &Now) -> Result<(), String> {
         now.levels[0],
         now.levels[1],
         flag(now.others_quiet),
-        escape(&now.problem)
+        escape(&now.problem),
+        flag(now.finishing)
     );
     write(folder, "now", &line)
 }
@@ -89,12 +92,13 @@ pub fn tell(folder: &Path, now: &Now) -> Result<(), String> {
 pub fn now(folder: &Path) -> Now {
     let path = folder.join("now");
     let line = fs::read_to_string(&path).unwrap_or_default();
-    let [id, recording, paused, secs, me, others, quiet, problem] = &fields(&line)[..] else { return Now::default() };
+    let [id, recording, paused, secs, me, others, quiet, problem, finishing] = &fields(&line)[..] else { return Now::default() };
     let number = |s: &str| seconds(s).unwrap_or(0.0);
     Now {
         id: id.clone(),
         recording: recording == "1" && !older(&path, NOW_LASTS),
         paused: paused == "1",
+        finishing: finishing == "1",
         secs: number(secs),
         levels: [number(me), number(others)],
         others_quiet: quiet == "1",

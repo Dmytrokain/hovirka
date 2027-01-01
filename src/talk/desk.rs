@@ -29,12 +29,11 @@ pub struct Desk {
     now: Now,
     /// The one being recorded, and what it sends.
     current: Option<(Box<dyn Control>, Receiver<Event>)>,
-    finishing: bool,
 }
 
 impl Desk {
     pub fn new(store: Store) -> Desk {
-        Desk { store, now: Now::default(), current: None, finishing: false }
+        Desk { store, now: Now::default(), current: None }
     }
 
     /// `began`: the local time now. `start` opens the microphone; it isn't called if something is being recorded already.
@@ -46,7 +45,7 @@ impl Desk {
             return;
         };
         // Only the last lines are still to come.
-        if self.finishing {
+        if self.now.finishing {
             return;
         }
         match order {
@@ -60,7 +59,7 @@ impl Desk {
             }
             Order::Finish => {
                 recording.finish();
-                self.finishing = true;
+                self.now.finishing = true;
                 self.quiet();
             }
             _ => {}
@@ -88,7 +87,7 @@ impl Desk {
                 Ok(Event::Now { secs, levels, others_quiet }) => {
                     self.now.secs = secs;
                     // What was on its way as recording finished says nothing of the sound now.
-                    if !self.finishing {
+                    if !self.now.finishing {
                         (self.now.levels, self.now.others_quiet) = (levels, others_quiet);
                     }
                 }
@@ -122,12 +121,12 @@ impl Desk {
 
     /// Whether the microphone may be open: for the red dot. Not while paused or writing the last lines.
     pub fn listening(&self) -> bool {
-        self.current.is_some() && !self.finishing && !self.now.paused
+        self.current.is_some() && !self.now.finishing && !self.now.paused
     }
 
     /// Whether the last lines are still to come.
     pub fn finishing(&self) -> bool {
-        self.finishing
+        self.now.finishing
     }
 
     fn add(&mut self, change: Change) {
@@ -144,8 +143,7 @@ impl Desk {
     fn end(&mut self) {
         self.add(Change::Ended(self.now.secs));
         self.current = None;
-        self.finishing = false;
-        self.now.recording = false;
+        (self.now.recording, self.now.finishing) = (false, false);
         self.quiet();
     }
 }

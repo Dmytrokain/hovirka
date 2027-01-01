@@ -14,13 +14,13 @@ use crate::tr::tr;
 impl TalkWindow {
     pub(super) fn live(&mut self, ui: &mut Ui, talk: &Talk) {
         let paused = self.now.paused;
+        let finishing = self.finishing || self.now.finishing;
         ui.horizontal(|ui| {
-            if paused { dot(ui, colors(ui).quiet) } else { recording(ui) }
+            if paused || finishing { dot(ui, colors(ui).quiet) } else { recording(ui) }
             ui.label(RichText::new(time(self.now.secs)).size(18.0).family(bold()));
-            quiet(ui, tr(if paused { "Paused" } else { "Recording" }));
+            quiet(ui, tr(if finishing { "Writing down the last words…" } else if paused { "Paused" } else { "Recording" }));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if self.finishing {
-                    quiet(ui, tr("Writing down the last words…"));
+                if finishing {
                     return;
                 }
                 if accent_button(ui, tr("Finish"), true).clicked() {
@@ -54,7 +54,7 @@ impl TalkWindow {
         if let Some(e) = &self.problem {
             trouble(ui, e);
         }
-        footed(ui, tr("The text comes a few seconds after the words, and is saved at once."), |ui| {
+        footed(ui, tr("The text comes a few seconds after the words. You can close the window: the recording goes on."), |ui| {
             // Follows the newest words, unless the user has scrolled up to read.
             ScrollArea::vertical().id_salt(("live", &talk.id)).auto_shrink(false).stick_to_bottom(true).show(ui, |ui| self.lines(ui, talk));
         });

@@ -12,9 +12,9 @@ struct RecordingCard: View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
-                    TalkDot(paused: now.paused)
+                    TalkDot(paused: now.paused || talks.ending)
                     Text(verbatim: now.time).fontWeight(.semibold).monospacedDigit()
-                    Text(verbatim: now.paused ? tr("Paused") : tr("Recording a conversation")).foregroundStyle(.secondary)
+                    Text(verbatim: talks.ending ? tr("Writing down the last words…") : now.paused ? tr("Paused") : tr("Recording a conversation")).foregroundStyle(.secondary)
                 }
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                     level(tr("Me"), now.mine, themeColor)
@@ -25,9 +25,7 @@ struct RecordingCard: View {
                     Text(verbatim: said).font(.caption).foregroundStyle(.red).lineLimit(1).help(said)
                 }
                 HStack(spacing: 8) {
-                    if talks.finishing {
-                        Text(verbatim: tr("Writing down the last words…")).font(.callout).foregroundStyle(.secondary)
-                    } else {
+                    if !talks.ending {
                         Button(tr("Finish")) { talks.order(3) }.buttonStyle(.borderedProminent)
                         Button(now.paused ? tr("Resume") : tr("Pause")) { talks.order(now.paused ? 2 : 1) }
                     }

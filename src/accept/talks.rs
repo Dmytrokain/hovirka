@@ -178,7 +178,7 @@ fn the_window_and_the_app_hear_each_other() {
     wire::ask(&d.0, &Order::Finish).unwrap();
     assert_eq!(wire::take(&d.0), Some(Order::Finish));
     assert_eq!(wire::take(&d.0), None);
-    let now = Now { id: "x".into(), recording: true, paused: true, secs: 12.5, levels: [0.25, 0.5], others_quiet: true, problem: "Мікрофон\nзник".into() };
+    let now = Now { id: "x".into(), recording: true, finishing: true, paused: true, secs: 12.5, levels: [0.25, 0.5], others_quiet: true, problem: "Мікрофон\nзник".into() };
     wire::tell(&d.0, &now).unwrap();
     assert_eq!(wire::now(&d.0), now);
     // The two files aren't conversations.

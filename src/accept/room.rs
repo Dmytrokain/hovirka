@@ -179,6 +179,14 @@ fn both_texts_can_be_read() {
     r.write("All is ready.");
     r.click("Copy");
     assert!(r.screen.copied.as_ref().is_some_and(|t| t.contains("All is ready.") && t.contains("by AI") && !t.contains("Are we on time?")));
+    // The correction isn't lost with one click.
+    r.click("Make it again");
+    r.shows(&["Your corrections in this text will be lost"]);
+    r.click("Keep it");
+    assert!(!r.screen.has("Tidying up, part"));
+    r.click("Make it again");
+    r.click("Yes, make it");
+    r.shows(&["Tidying up, part"]);
     r.click("Original");
     r.shows(&["Are we on time?", "The main screen is ready."]);
     r.click("Copy");
@@ -206,9 +214,15 @@ fn the_summary_says_it_is_by_ai() {
     r.shows(&["Made by AI", "The mockups are nearly ready.", "Key points", "One screen is left", "Agreed", "Show them on Friday", "To do", "Send the mockups", "Claude"]);
     r.click("Copy");
     assert!(r.screen.copied.as_ref().unwrap().contains("Made by AI"));
+    // And only that: it may be for someone who isn't to read the rest.
+    assert!(!r.screen.copied.as_ref().unwrap().contains("The main screen is ready."));
+    r.shows(&["Copied"]);
     // What is done stays done.
     r.click("Send the mockups");
     assert_eq!(r.store.read(&id).unwrap().done, [0]);
+    r.click("Make it again");
+    r.shows(&["Your ticks will be lost"]);
+    r.click("Keep it");
     // A time leads to the words.
     r.click("00:09");
     r.shows(&["The main screen is ready."]);
@@ -221,5 +235,7 @@ fn without_ai_it_says_what_to_do() {
     r.click("Mockups");
     r.click("Summary");
     assert!(!r.screen.has("Make a summary"));
+    r.shows(&["Open the AI settings"]);
+    r.click("Conversation");
     r.shows(&["Open the AI settings"]);
 }

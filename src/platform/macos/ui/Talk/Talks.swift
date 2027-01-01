@@ -10,6 +10,8 @@ struct TalkNow: Decodable, Equatable {
     let id: String
     let recording: Bool
     let paused: Bool
+    // Only the last words are still being written.
+    let finishing: Bool
     let time: String
     // How loud each side is, 0 to 1.
     let mine: Double
@@ -101,6 +103,8 @@ struct Talk: Decodable, Equatable {
     let file: String
     let lines: [TalkLine]
     let tidy: TalkTidy?
+    // Whether the user has corrected those.
+    let mended: Bool
     let summary: TalkSummary?
 }
 
@@ -161,15 +165,22 @@ final class Talks: ObservableObject {
     @Published private(set) var talk: Talk?
     @Published var summaryTab = false
     // The words as they were said are on screen, though there are tidied ones.
-    @Published var original = false
+    @Published var original = false { didSet { copied = false } }
     @Published var edit: TalkEdit?
     // Asked whether the one on screen is to be deleted.
     @Published var deleting = false
+    // Asked whether AI's text on screen is to be made again, which loses what the user changed in it.
+    @Published var redoing = false
+    // The text was just copied, which its button says for a while.
+    @Published private(set) var copied = false
+    private var copies = 0
     // The app was asked to record and hasn't begun, and why it couldn't.
     @Published private(set) var waiting = false
     @Published private(set) var startProblem = ""
     // The app was asked to finish, and still writes the last words.
     @Published private(set) var finishing = false
+    /// The same, whoever asked for it.
+    var ending: Bool { finishing || now?.finishing == true }
     @Published private(set) var problem = ""
     @Published var saved: SaveNote?
     // The time whose words are to be scrolled to, and the one that was, which stays marked.
@@ -320,8 +331,10 @@ final class Talks: ObservableObject {
             marked = nil
             saved = nil
             problem = ""
+            copied = false
         }
         deleting = false
+        redoing = false
         readTalk()
     }
 
@@ -424,12 +437,20 @@ final class Talks: ObservableObject {
         }
     }
 
+    func show(summary: Bool) {
+        commit()
+        summaryTab = summary
+        copied = false
+        redoing = false
+    }
+
     func setDone(_ id: String, _ index: Int, _ done: Bool) {
         problem = id.withCString { owned(tad_talk_done($0, Int32(index), done)) }
         readTalk()
     }
 
     func sumUp(_ id: String) {
+        redoing = false
         id.withCString { tad_sum_make($0) }
         readNow()
     }
@@ -438,22 +459,33 @@ final class Talks: ObservableObject {
         // With what was just typed.
         commit()
         original = false
+        redoing = false
         id.withCString { tad_tidy_make($0) }
         readNow()
     }
 
     /// The time of a point leads to the words said then.
     func lead(_ at: Double) {
-        summaryTab = false
+        show(summary: false)
         jump = at
     }
 
     func copy(_ id: String) {
         // With what was just typed.
         commit()
-        let text = id.withCString { owned(tad_talk_text($0, original)) }
+        // On the summary's tab only that: it may be for someone who isn't to read the whole conversation.
+        let summary = summaryTab && talk?.summary != nil
+        let text = id.withCString { owned(summary ? tad_talk_summary_text($0) : tad_talk_text($0, original)) }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+        copied = true
+        copies += 1
+        let mine = copies
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            MainActor.assumeIsolated {
+                if Talks.shared.copies == mine { Talks.shared.copied = false }
+            }
+        }
     }
 
     func saveAs(_ talk: Talk) {

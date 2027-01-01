@@ -35,8 +35,8 @@ struct RewritingSection: View {
     var body: some View {
         let s = core.state
         let service = s?.service ?? 0
-        Block(title: tr("Rewriting"), note: footer(s, service)) {
-            SettingRow(title: "Rewrite with AI", note: tr("End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this Mac."))
+        Block(title: tr("Rewriting"), note: footer(s, service) + "\n" + tr("The same service makes summaries of conversations and tidies up their text, only when you ask. The switch above doesn’t affect that.")) {
+            SettingRow(title: "Rewrite with AI", note: tr("End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you dictate stays on this Mac."))
             Line()
             HStack(spacing: 8) {
                 AppMark(size: 24)

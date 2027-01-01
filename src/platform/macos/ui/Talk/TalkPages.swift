@@ -11,13 +11,11 @@ struct LiveTalk: View {
     var body: some View {
         if let now = talks.now {
             HStack(spacing: 10) {
-                TalkDot(paused: now.paused)
+                TalkDot(paused: now.paused || talks.ending)
                 Text(verbatim: now.time).font(.title3.weight(.semibold)).monospacedDigit()
-                Text(verbatim: now.paused ? tr("Paused") : tr("Recording")).foregroundStyle(.secondary)
+                Text(verbatim: talks.ending ? tr("Writing down the last words…") : now.paused ? tr("Paused") : tr("Recording")).foregroundStyle(.secondary)
                 Spacer()
-                if talks.finishing {
-                    Text(verbatim: tr("Writing down the last words…")).foregroundStyle(.secondary)
-                } else {
+                if !talks.ending {
                     Button(now.paused ? tr("Resume") : tr("Pause")) { talks.order(now.paused ? 2 : 1) }
                     Button(tr("Finish")) { talks.order(3) }.buttonStyle(.borderedProminent)
                 }
@@ -35,7 +33,7 @@ struct LiveTalk: View {
                 Text(verbatim: e).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
             TalkLines(talk: talk, live: true)
-            Text(verbatim: tr("The text comes a few seconds after the words, and is saved at once."))
+            Text(verbatim: tr("The text comes a few seconds after the words. You can close the window: the recording goes on."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -220,6 +218,9 @@ struct SavedTalk: View {
         }
         if talks.summaryTab {
             SummaryPage(talk: talk)
+        } else if talk.lines.isEmpty {
+            Text(verbatim: tr("No words were heard in this conversation. Check the microphone and the computer’s sound before the next one."))
+                .fixedSize(horizontal: false, vertical: true)
         } else {
             whoSpoke
             TidyRow(talk: talk)
@@ -245,7 +246,7 @@ struct SavedTalk: View {
                     .accessibilityLabel(tr("Rename"))
                 Spacer()
             }
-            Button(tr("Copy")) { talks.copy(talk.id) }
+            Button(talks.copied ? tr("Copied") : tr("Copy")) { talks.copy(talk.id) }
             Button(tr("Save as…")) { talks.saveAs(talk) }
             if !talks.deleting {
                 Button(tr("Delete")) {
@@ -261,15 +262,7 @@ struct SavedTalk: View {
     }
 
     private var confirm: some View {
-        Card {
-            HStack(spacing: 8) {
-                Text(verbatim: tr("Delete this conversation for good?"))
-                Spacer()
-                Button(tr("Keep it")) { talks.deleting = false }.keyboardShortcut(.cancelAction)
-                Button(tr("Delete it")) { talks.delete(talk.id) }.buttonStyle(.borderedProminent)
-            }
-            .padding(12)
-        }
+        Sure(question: tr("Delete this conversation for good?"), yes: tr("Delete it"), no: { talks.deleting = false }) { talks.delete(talk.id) }
     }
 
     /// The summary's says already that AI makes it.
@@ -286,8 +279,7 @@ struct SavedTalk: View {
         let on = talks.summaryTab == summary
         let name = summary ? tr("Summary") : tr("Conversation")
         return Button {
-            talks.commit()
-            talks.summaryTab = summary
+            talks.show(summary: summary)
         } label: {
             HStack(spacing: 7) {
                 Text(verbatim: name).fontWeight(on ? .semibold : .regular)
@@ -347,17 +339,25 @@ private struct TidyRow: View {
                         ProgressView().controlSize(.small)
                         Text(verbatim: now.tidyPart).font(.callout).foregroundStyle(.secondary)
                     } else {
-                        Button(talk.tidy == nil ? tr("Tidy up the text") : tr("Make it again")) { talks.tidyUp(talk.id) }
+                        Button(talk.tidy == nil ? tr("Tidy up the text") : tr("Make it again")) {
+                            if talk.mended { talks.redoing = true } else { talks.tidyUp(talk.id) }
+                        }
                             .disabled(!now.able || !now.tidying.isEmpty || talk.lines.isEmpty)
                             .help(why(now))
                         if talk.tidy == nil { AIChip(text: tr("AI"), ink: Color.others) }
                     }
+                }
+                if talks.redoing && now.tidying != talk.id {
+                    Sure(question: tr("Make it again? Your corrections in this text will be lost."), yes: tr("Yes, make it"), no: { talks.redoing = false }) { talks.tidyUp(talk.id) }
                 }
                 if let t = talk.tidy {
                     if !talks.original { note(t.note) }
                 } else {
                     if now.able { note(tr("AI joins broken sentences and mends the punctuation. What was written down stays too.")) }
                     note(why(now))
+                }
+                if !now.able {
+                    Button(tr("Open the AI settings")) { Windows.openSettings(tab: .ai) }.buttonStyle(.link)
                 }
                 if now.untidiedId == talk.id && !now.untidied.isEmpty {
                     Text(verbatim: sentence(now.untidied)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
@@ -372,6 +372,26 @@ private struct TidyRow: View {
 
     private func why(_ now: TalkNow) -> String {
         now.able ? now.goesTo : tr("This needs Claude, GPT or a server of your own, chosen in the AI settings.")
+    }
+}
+
+/// Asks before what can't be undone.
+struct Sure: View {
+    let question: String
+    let yes: String
+    let no: () -> Void
+    let go: () -> Void
+
+    var body: some View {
+        Card {
+            HStack(spacing: 8) {
+                Text(verbatim: question).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button(tr("Keep it"), action: no).keyboardShortcut(.cancelAction)
+                Button(yes, action: go).buttonStyle(.borderedProminent)
+            }
+            .padding(12)
+        }
     }
 }
 

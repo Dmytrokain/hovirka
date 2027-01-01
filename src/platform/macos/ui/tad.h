@@ -125,6 +125,7 @@ char *tad_talk_name(const char *id, int32_t side, const char *name);
 char *tad_talk_done(const char *id, int32_t index, bool done);
 char *tad_talk_delete(const char *id);
 char *tad_talk_text(const char *id, bool original);
+char *tad_talk_summary_text(const char *id);
 void tad_sum_make(const char *id);
 void tad_tidy_make(const char *id);
 // Reads every conversation: not on the main thread.

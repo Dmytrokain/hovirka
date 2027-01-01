@@ -66,6 +66,7 @@ pub extern "C" fn tad_talk_now() -> *mut c_char {
         "id": now.id,
         "recording": now.recording,
         "paused": now.paused,
+        "finishing": now.finishing,
         "time": time(now.secs),
         "mine": now.levels[0],
         "others": now.levels[1],
@@ -146,6 +147,7 @@ fn shown(talk: &Talk, version: String) -> Value {
         "file": talk.file_name(),
         "lines": lines(&talk.lines),
         "tidy": tidy,
+        "mended": talk.mended,
         "summary": summary,
     })
 }
@@ -216,6 +218,12 @@ pub extern "C" fn tad_talk_delete(id: *const c_char) -> *mut c_char {
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_talk_text(id: *const c_char, original: bool) -> *mut c_char {
     give(store().read(&arg(id)).map_or_else(String::new, |t| if original { t.text() } else { t.tidied_text() }))
+}
+
+/// Only the summary, to copy.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_talk_summary_text(id: *const c_char) -> *mut c_char {
+    give(store().read(&arg(id)).map_or_else(String::new, |t| t.summary_text()))
 }
 
 /// Makes the summary of this conversation on a thread of its own, and writes it there. One at a time.

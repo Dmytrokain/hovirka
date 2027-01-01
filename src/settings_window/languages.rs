@@ -161,6 +161,7 @@ impl Window {
         section(ui, tr("Languages and their keys"));
         self.languages(ui);
         caption(ui, tr("Click a key, then press the one you want, or several together, such as Ctrl + Alt + Space. Esc cancels."));
+        caption(ui, tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice."));
         section(ui, tr("Undo key"));
         card(ui, |ui| {
             row(ui, |ui| {
@@ -174,7 +175,7 @@ impl Window {
             });
             self.key_note(ui, Slot::Undo);
         });
-        caption(ui, tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice."));
+        caption(ui, tr("One press takes the last text back."));
         self.storage(ui);
     }
 

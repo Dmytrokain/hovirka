@@ -109,7 +109,7 @@ Can’t make it tomorrow, let’s do Friday.	Завтра не вийде, да�
 Rewriting…	Переписую…
 Couldn't listen. Please try again	Не вдалося прослухати. Спробуйте ще раз
 Rewriting	Переписування
-End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this computer.	Наприкінці диктування скажіть «Hovirka, зроби дружнішим», «коротше» чи «англійською». Усе інше, що ви кажете, залишається на цьому комп’ютері.
+End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you dictate stays on this computer.	Наприкінці диктування скажіть «Hovirka, зроби дружнішим», «коротше» чи «англійською». Решта продиктованого залишається на цьому комп’ютері.
 Other server	Інший сервер
 Address	Адреса
 Model	Модель
@@ -134,3 +134,5 @@ What you call it when you ask. “Hovirka” always works too.	Так ви зв�
 Listening…	Слухаю…
 Say it	Сказати
 Heard “{name}”	Почуто «{name}»
+The same service makes summaries of conversations and tidies up their text, only when you ask. The switch above doesn’t affect that.	Цей самий сервіс робить підсумки розмов і впорядковує їхній текст, лише коли ви попросите. Перемикач угорі на це не впливає.
+One press takes the last text back.	Один натиск прибирає останній текст.

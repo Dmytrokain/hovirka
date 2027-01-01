@@ -4,13 +4,15 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use eframe::egui::{self, Ui};
 
+use super::saved::sure;
 use super::summary::{chip, goes_to};
 use super::{TalkWindow, trouble};
 use crate::clock;
 use crate::cloud::Target;
-use crate::settings_window::{quiet, segments};
+use crate::settings_window::{link, open_tab, quiet, segments};
 use crate::talk::store::{Change, Talk, when};
 use crate::talk::tidy::{self, Tidy};
+use crate::text::sentence;
 use crate::tr::{fill, tr};
 
 enum Said {
@@ -54,6 +56,7 @@ impl TalkWindow {
 
     fn tidy_up(&mut self, ctx: &egui::Context, talk: &Talk, to: Target) {
         self.commit();
+        self.redoing = false;
         self.tidying.failed = None;
         self.tidying.making = Some((talk.id.clone(), 1, 1));
         self.original = false;
@@ -89,7 +92,7 @@ impl TalkWindow {
             if talk.tidy.is_some() {
                 if let Some(i) = segments(ui, &[tr("Tidied up"), tr("Original")], usize::from(self.original)) {
                     self.commit();
-                    self.original = i == 1;
+                    (self.original, self.copied) = (i == 1, None);
                 }
             }
             if let Some((n, all)) = making {
@@ -100,12 +103,23 @@ impl TalkWindow {
             let free = self.tidying.making.is_none() && !talk.lines.is_empty();
             let name = if talk.tidy.is_some() { tr("Make it again") } else { tr("Tidy up the text") };
             if ui.add_enabled(able && free, egui::Button::new(name)).on_hover_text(&why).on_disabled_hover_text(&why).clicked() {
-                self.tidy_up(ui.ctx(), talk, to.clone());
+                if talk.mended {
+                    self.redoing = true;
+                } else {
+                    self.tidy_up(ui.ctx(), talk, to.clone());
+                }
             }
             if talk.tidy.is_none() {
                 chip(ui, tr("AI"));
             }
         });
+        if self.redoing && making.is_none() {
+            match sure(ui, tr("Make it again? Your corrections in this text will be lost."), tr("Yes, make it")) {
+                Some(true) => self.tidy_up(ui.ctx(), talk, to),
+                Some(false) => self.redoing = false,
+                None => {}
+            }
+        }
         if talk.tidy.is_none() {
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
@@ -115,10 +129,13 @@ impl TalkWindow {
                 quiet(ui, &why);
             });
         }
+        if !able && link(ui, tr("Open the AI settings")).clicked() && self.real {
+            self.problem = open_tab("ai").err();
+        }
         if let Some(t) = talk.tidy.as_ref().filter(|_| !self.original) {
             quiet(ui, &fill("Tidied up by AI: {who}, {when}", &[("who", &t.by), ("when", &when(&t.made))]));
         }
         let failed = self.tidying.failed.as_ref().filter(|f| f.0 == talk.id).map(|f| f.1.clone());
-        trouble(ui, &failed.unwrap_or_default());
+        trouble(ui, &sentence(&failed.unwrap_or_default()));
     }
 }

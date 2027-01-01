@@ -36,7 +36,7 @@ Writing down the last words…	Дописую останні слова…
 The others weren't heard for a minute	Інших не чути вже хвилину
 Check that the call plays on the speakers or headphones chosen in the system.	Перевірте, чи дзвінок грає через колонки або навушники, вибрані в системі.
 Sound settings	Налаштування звуку
-The text comes a few seconds after the words, and is saved at once.	Текст з’являється за кілька секунд після слів і одразу зберігається.
+The text comes a few seconds after the words. You can close the window: the recording goes on.	Текст з’являється за кілька секунд після слів. Вікно можна закрити: запис триватиме.
 Copy	Копіювати
 Save as…	Зберегти як…
 Saved: {path}	Збережено: {path}
@@ -45,6 +45,7 @@ Delete this conversation for good?	Видалити цю розмову наза
 Delete	Видалити
 Delete it	Так, видалити
 Keep it	Залишити
+No words were heard in this conversation. Check the microphone and the computer’s sound before the next one.	У цій розмові слів не почуто. Перевірте мікрофон і звук комп’ютера перед наступним записом.
 Who spoke:	Хто говорив:
 Change a name	Змінити ім’я
 A word was heard wrong? Click it to correct it.	Слово почулося не так? Клацніть його, щоб виправити.
@@ -55,6 +56,9 @@ For this the text of the conversation goes to your own server. No sound is sent.
 For this the text of the conversation goes to your own server, not encrypted: others in the same network could read it. No sound is sent.	Для цього текст розмови піде на ваш власний сервер без шифрування: інші в цій мережі могли б його прочитати. Звук не надсилається.
 Make a summary	Зробити підсумок
 Make it again	Зробити ще раз
+Make it again? Your corrections in this text will be lost.	Зробити ще раз? Ваші виправлення в цьому тексті зникнуть.
+Make it again? Your ticks will be lost.	Зробити ще раз? Позначки виконаного зникнуть.
+Yes, make it	Так, зробити
 Making the summary, which may take some minutes…	Роблю підсумок, це може тривати кілька хвилин…
 A summary needs Claude, GPT or a server of your own, chosen in the AI settings.	Для підсумку потрібен Claude, GPT або власний сервер, вибраний у налаштуваннях ШІ.
 Open the AI settings	Відкрити налаштування ШІ

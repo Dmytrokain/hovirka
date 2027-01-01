@@ -167,7 +167,7 @@ impl Window {
                 ui.label(RichText::new(format!("Hovirka + {}", tr(service.who()))).family(bold())); // not translated
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| _ = switch(ui, &mut self.s.cloud, tr("Rewrite with AI")));
             });
-            note_below(ui, tr("End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this computer."));
+            note_below(ui, tr("End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you dictate stays on this computer."));
             line(ui);
             row(ui, |ui| {
                 let names = [
@@ -226,6 +226,7 @@ impl Window {
                 caption(ui, &fill("For any server that understands OpenAI’s format, such as Ollama. {where}", &[("where", tr(to))]));
             }
         }
+        caption(ui, tr("The same service makes summaries of conversations and tidies up their text, only when you ask. The switch above doesn’t affect that."));
     }
 
     pub(super) fn key_row(&mut self, ui: &mut Ui, service: Service) {

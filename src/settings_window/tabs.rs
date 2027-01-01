@@ -244,7 +244,9 @@ impl Window {
         let (title, width) = (item.entry.title, ui.available_width());
         let at = Rect::from_min_size(ui.cursor().min, vec2(width, HIGH));
         let mut right = ui.new_child(UiBuilder::new().max_rect(at).layout(Layout::right_to_left(Align::Center)));
-        let mut open = !self.control(&mut right, title) && right.button(tr("Open")).clicked();
+        // How long texts are kept is chosen only where it says what that would delete.
+        let simple = title != "Keep the texts" && self.control(&mut right, title);
+        let mut open = !simple && right.button(tr("Open")).clicked();
         let room = width - right.min_rect().width() - 14.0;
 
         let tab = Tab::ALL.iter().find(|t| t.2 == item.entry.tab).map_or("", |t| t.1);

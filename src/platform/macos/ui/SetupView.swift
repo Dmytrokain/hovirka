@@ -16,7 +16,7 @@ struct SetupView: View {
     private var titles: [String] {
         // What the check of the microphone says is its title.
         let check = mic.now.heard == "well" ? tr("You’re heard well") : mic.now.heard == "nothing" ? tr("You can’t be heard") : tr("Check the microphone")
-        return [tr("Two permissions, then you’re ready"), tr("Choose your languages"), check, tr("Try it")]
+        return [tr("Two permissions, then you’re ready"), tr("Choose your languages"), check, tr("Try it out")]
     }
     private var subtitles: [String] {
         let check = mic.now.heard == "well" ? tr("You can go on.")
@@ -74,7 +74,7 @@ struct SetupView: View {
                     Button(tr("Not now"), action: done).buttonStyle(.link)
                 }
                 // Nobody is held back by a microphone.
-                if step == 2 {
+                if step == 2 && mic.now.heard == "nothing" {
                     Button(tr("Skip")) { step += 1 }.buttonStyle(.link)
                 }
                 if step < 3 {
@@ -124,7 +124,7 @@ struct SetupView: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.granted ? Color.primary.opacity(0.08) : themeColor, lineWidth: p.granted ? 1 : 1.5))
             }
             if why {
-                Text(verbatim: tr("Accessibility lets the app notice when you hold a dictation key, and type the words as if on the keyboard. It doesn’t read the screen. The microphone is open only while you hold a key, and what it hears is recognized on this Mac."))
+                Text(verbatim: tr("Accessibility lets the app notice when you hold a dictation key, and type the words as if on the keyboard. It doesn’t read the screen. The microphone is open only while you hold a key, test it or record a conversation, and what it hears is recognized on this Mac."))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -1,6 +1,7 @@
 //! A conversation to read: its words and who said them, corrected and named by clicking, copied, saved or deleted.
 
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align, CornerRadius, FontId, Id, Key, Label, Layout, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, vec2};
 
@@ -11,6 +12,9 @@ use crate::settings_window::{accent, accent_button, bold, card, colors, field, l
 use crate::talk::store::{Change, Talk};
 use crate::talk::{Who, time};
 use crate::tr::tr;
+
+/// How long a button says that the text was copied.
+const COPIED: Duration = Duration::from_secs(2);
 
 /// What is being typed over.
 enum What {
@@ -43,10 +47,30 @@ fn box_id(n: usize) -> Id {
 }
 
 /// A ring around what the keyboard is on.
-fn ring(ui: &Ui, r: &Response) {
+pub(super) fn ring(ui: &Ui, r: &Response) {
     if r.has_focus() {
         ui.painter().rect_stroke(r.rect.expand(2.0), 4.0, Stroke::new(2.0, accent(ui)), StrokeKind::Outside);
     }
+}
+
+/// Asks before what can't be undone: whether it's to be done, once that is clicked.
+pub(super) fn sure(ui: &mut Ui, question: &str, yes: &str) -> Option<bool> {
+    let mut answer = None;
+    card(ui, |ui| {
+        row(ui, |ui| {
+            // From the right, so that a long question gets the room that is left.
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if accent_button(ui, yes, true).clicked() {
+                    answer = Some(true);
+                }
+                if ui.button(tr("Keep it")).clicked() {
+                    answer = Some(false);
+                }
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(Label::new(question).wrap()));
+            });
+        });
+    });
+    answer
 }
 
 /// Text that opens a box to type over it.
@@ -121,6 +145,10 @@ impl TalkWindow {
         if self.tab == Tab::Summary {
             return self.summary(ui, talk);
         }
+        if talk.lines.is_empty() {
+            ui.label(tr("No words were heard in this conversation. Check the microphone and the computer’s sound before the next one."));
+            return;
+        }
         self.who_spoke(ui, talk);
         self.tidy_row(ui, talk);
         footed(ui, tr("A word was heard wrong? Click it to correct it."), |ui| {
@@ -138,12 +166,21 @@ impl TalkWindow {
             if ui.button(tr("Save as…")).clicked() && self.real {
                 self.save_as(ui.ctx(), talk);
             }
-            if ui.button(tr("Copy")).clicked() {
+            let copied = self.copied.and_then(|at| COPIED.checked_sub(at.elapsed()));
+            if let Some(left) = copied {
+                ui.ctx().request_repaint_after(left);
+            }
+            if ui.button(tr(if copied.is_some() { "Copied" } else { "Copy" })).clicked() {
                 self.commit();
+                self.copied = Some(Instant::now());
                 // With what was just typed.
                 let now = self.store.read(&talk.id);
                 let now = now.as_ref().unwrap_or(talk);
-                let text = if self.original { now.text() } else { now.tidied_text() };
+                let text = match self.tab {
+                    Tab::Summary if now.summary.is_some() => now.summary_text(),
+                    _ if self.original => now.text(),
+                    _ => now.tidied_text(),
+                };
                 ui.ctx().copy_text(text);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| self.title(ui, talk));
@@ -180,24 +217,18 @@ impl TalkWindow {
     }
 
     fn confirm(&mut self, ui: &mut Ui, id: &str) {
-        card(ui, |ui| {
-            row(ui, |ui| {
-                ui.label(tr("Delete this conversation for good?"));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if accent_button(ui, tr("Delete it"), true).clicked() && !self.recording(id) {
-                        self.problem = self.store.delete(id).err();
-                        if self.problem.is_none() {
-                            self.edit = None;
-                            self.go(View::New);
-                            self.entries.forget();
-                        }
-                    }
-                    if ui.button(tr("Keep it")).clicked() {
-                        self.deleting = false;
-                    }
-                });
-            });
-        });
+        match sure(ui, tr("Delete this conversation for good?"), tr("Delete it")) {
+            Some(true) if !self.recording(id) => {
+                self.problem = self.store.delete(id).err();
+                if self.problem.is_none() {
+                    self.edit = None;
+                    self.go(View::New);
+                    self.entries.forget();
+                }
+            }
+            Some(false) => self.deleting = false,
+            _ => {}
+        }
     }
 
     /// The tabs in one control; the summary's says already that AI makes it.
@@ -241,7 +272,7 @@ impl TalkWindow {
         }
         if let Some(tab) = chosen {
             self.commit();
-            self.tab = tab;
+            (self.tab, self.copied, self.redoing) = (tab, None, false);
         }
     }
 

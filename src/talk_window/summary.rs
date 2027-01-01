@@ -6,14 +6,16 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use eframe::egui::{self, Align, CornerRadius, FontId, Label, Layout, RichText, ScrollArea, Sense, Ui};
 
 use super::parts::side;
+use super::saved::{ring, sure};
 use super::{Tab, TalkWindow, footed, trouble};
 use crate::api_key;
 use crate::clock;
 use crate::cloud::{Service, Target};
-use crate::settings_window::{accent_button, bold, colors, link, mark, open_tab, quiet, spark};
+use crate::settings_window::{accent_button, accent_text, bold, colors, mark, open_tab, quiet, spark};
 use crate::talk::store::{Change, Talk, when};
 use crate::talk::sum::{self, Point, Summary};
 use crate::talk::{Who, time};
+use crate::text::sentence;
 use crate::tr::{fill, tr};
 
 type Made = (String, Result<Summary, String>);
@@ -85,6 +87,7 @@ impl TalkWindow {
     }
 
     fn make(&mut self, ctx: &egui::Context, talk: &Talk, to: Target) {
+        self.redoing = false;
         self.summaries.failed = None;
         self.summaries.making = Some(talk.id.clone());
         if !self.real {
@@ -101,10 +104,18 @@ impl TalkWindow {
     pub(super) fn summary(&mut self, ui: &mut Ui, talk: &Rc<Talk>) {
         let to = Target::of(&self.s);
         let able = self.can_ask(ui.ctx(), &to);
-        let failed = self.summaries.failed.as_ref().filter(|f| f.0 == talk.id).map(|f| f.1.clone());
+        let failed = self.summaries.failed.as_ref().filter(|f| f.0 == talk.id).map(|f| sentence(&f.1));
         let making = self.summaries.making.as_deref() == Some(talk.id.as_str());
         match &talk.summary {
             Some(s) => {
+                // Above it all, as the button is at the very end of what may be long.
+                if self.redoing {
+                    match sure(ui, tr("Make it again? Your ticks will be lost."), tr("Yes, make it")) {
+                        Some(true) => self.make(ui.ctx(), talk, to.clone()),
+                        Some(false) => self.redoing = false,
+                        None => {}
+                    }
+                }
                 footed(ui, tr("A time leads to those words in the conversation. The note “Made by AI” stays in the copied text too."), |ui| {
                     ScrollArea::vertical().id_salt(("summary", &talk.id)).auto_shrink(false).show(ui, |ui| {
                         self.read_summary(ui, talk, s);
@@ -115,7 +126,11 @@ impl TalkWindow {
                         } else if able {
                             let again = ui.add_enabled(self.summaries.making.is_none() && !talk.lines.is_empty(), egui::Button::new(tr("Make it again")));
                             if again.on_hover_text(goes_to(&to)).clicked() {
-                                self.make(ui.ctx(), talk, to.clone());
+                                if talk.done.is_empty() {
+                                    self.make(ui.ctx(), talk, to.clone());
+                                } else {
+                                    self.redoing = true;
+                                }
                             }
                         }
                     });
@@ -158,6 +173,8 @@ impl TalkWindow {
     fn read_summary(&mut self, ui: &mut Ui, talk: &Talk, s: &Summary) {
         let c = colors(ui);
         ui.spacing_mut().item_spacing.y = 6.0;
+        // Else a second line of a point would be as far from the first as a button.
+        ui.spacing_mut().interact_size.y = 20.0;
         ui.horizontal_wrapped(|ui| {
             chip(ui, tr("Made by AI"));
             quiet(ui, &fill("{who}, {when}. It can be wrong, so check what matters against the conversation.", &[("who", &s.by), ("when", &when(&s.made))]));
@@ -214,7 +231,11 @@ impl TalkWindow {
     /// The time of a point, which leads to the words said then.
     fn leads(&mut self, ui: &mut Ui, p: &Point) {
         let Some(at) = p.at else { return };
-        if link(ui, &time(at)).on_hover_text(tr("Conversation")).clicked() {
+        // A label, as a button wouldn't stand on the line of the words before it.
+        let words = Label::new(RichText::new(time(at)).color(accent_text(ui))).sense(Sense::click());
+        let r = ui.add(words).on_hover_cursor(egui::CursorIcon::PointingHand);
+        ring(ui, &r);
+        if r.on_hover_text(tr("Conversation")).clicked() {
             (self.tab, self.jump) = (Tab::Text, Some(at));
         }
     }

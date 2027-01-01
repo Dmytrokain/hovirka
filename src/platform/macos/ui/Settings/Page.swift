@@ -130,14 +130,15 @@ struct SettingControl: View {
     @EnvironmentObject var core: Core
     let title: String
 
-    /// Whether this setting has one that is simple enough to be among the results.
+    /// Whether this setting has one that is simple enough to be among the results. How long texts are kept is chosen only
+    /// where it says what that would delete.
     static func has(_ title: String, _ s: AppState?) -> Bool {
         switch title {
         case "Hands-free", "Spoken commands", "Leave out \"um\"", "Show live words while speaking", "Say hello when it starts",
              "Moving icon", "Milestones", "Sounds of dictation", "Start when you sign in", "Microphone", "Rewrite with AI",
              "Wave that moves with your voice", "Language and key beside it", "Size", "Lines", "Background",
              "Language of the windows", "Light or dark",
-             "Conversation language", "Remind me to tell the others", "Remove the echo", "Keep the texts":
+             "Conversation language", "Remind me to tell the others", "Remove the echo":
             return true
         case "Languages you no longer use": return (s?.unused ?? 0) > 0
         default: return false
