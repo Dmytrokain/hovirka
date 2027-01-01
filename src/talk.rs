@@ -4,6 +4,7 @@
 //! kept. It is cut into phrases at pauses; each gets its own language, and then its text.
 
 mod clock;
+pub mod desk;
 mod echo;
 pub mod mix;
 mod phrases;

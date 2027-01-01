@@ -143,6 +143,8 @@
    "wave": 2,
    "agent": "builder",
    "files": [
+    "src/talk/desk.rs",
+    "res/ui/uk/core.tsv",
     "src/controller.rs",
     "src/controller/*",
     "src/settings.rs",
@@ -150,9 +152,30 @@
     "src/cli.rs",
     "src/platform/mod.rs",
     "src/platform/windows/*",
-    "src/platform/linux/*"
+    "src/platform/linux/*",
+    "src/clock.rs"
    ],
    "criteria": [
+    {
+     "text": "Сказане одразу на диску",
+     "test": "accept::desk::writes_down_what_is_said_at_once"
+    },
+    {
+     "text": "Дивні накази не шкодять",
+     "test": "accept::desk::orders_in_a_strange_order_do_no_harm"
+    },
+    {
+     "text": "Про проблеми каже, нічого не губить",
+     "test": "accept::desk::problems_are_told_and_lose_nothing"
+    },
+    {
+     "text": "Налаштування зберігаються",
+     "test": "accept::desk::the_settings_are_kept"
+    },
+    {
+     "text": "Червона крапка на значку",
+     "test": "accept::desk::a_red_dot_on_the_icon"
+    },
     {
      "text": "Запис триває, коли вікно закрито",
      "manual": true

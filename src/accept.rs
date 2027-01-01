@@ -6,6 +6,7 @@ mod ask;
 mod cloud;
 mod commands;
 mod demo;
+mod desk;
 mod features;
 mod fillers;
 mod hands_free;
