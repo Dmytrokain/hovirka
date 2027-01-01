@@ -173,12 +173,6 @@ const SETTINGS_LOW: f32 = 560.0;
 /// The news with all their rows, where the screen is high enough.
 const NEWS_HEIGHT: f32 = 795.0;
 
-/// The last texts as the running app gives them; until it packs them, one plain text.
-fn last_texts(given: &str) -> Vec<String> {
-    let texts = recent::unpack(given);
-    if texts.is_empty() && !given.is_empty() && given != "[]" { vec![given.into()] } else { texts }
-}
-
 pub(crate) struct Window {
     pub(crate) mode: Mode,
     /// In the order of `Service::ALL`, so that one's key never reaches another.
@@ -260,7 +254,7 @@ impl Window {
     pub(crate) fn new(mode: Mode) -> Window {
         let permissions = platform::permissions();
         let step = if permissions.iter().all(|p| p.access == Access::Granted) { 1 } else { 0 };
-        let recent = last_texts(&std::env::var(LAST_TEXT).unwrap_or_default());
+        let recent = recent::unpack(&std::env::var(LAST_TEXT).unwrap_or_default());
         let last = recent.first().cloned().unwrap_or_default();
         let s = settings::get();
         let styles = Styles::of(&s.styles);
@@ -793,15 +787,6 @@ mod tests {
             }
         }
         assert_eq!((w.s.binds[0].key, w.s.undo_key), (Hotkey::first(0).unwrap(), None));
-    }
-
-
-    #[test]
-    fn the_last_texts_come_packed_or_as_one() {
-        let two = ["one".to_string(), "two".to_string()];
-        assert_eq!(last_texts(&recent::pack(&two)), two);
-        assert_eq!(last_texts("[a note]"), ["[a note]"]);
-        assert!(last_texts("").is_empty() && last_texts(&recent::pack(&[])).is_empty());
     }
 
     #[test]
