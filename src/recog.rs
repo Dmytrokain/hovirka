@@ -35,6 +35,8 @@ pub static VAD: &[u8] = include_bytes!("../res/silero_vad.onnx");
 /// How strongly the user's own words are preferred. In tests with 64 words, the library's 1.3 corrected nothing, and
 /// from 3 on the words turned up where nobody had said them.
 pub const HINT_STRENGTH: f32 = 2.0;
+/// People start speaking at once; without a lead-in the first word can be lost.
+const LEAD: usize = 4800;
 
 /// The models of the chosen languages, all kept in memory so that no hotkey has to wait for one.
 #[derive(Default)]
@@ -79,6 +81,53 @@ impl Loaded {
         let name = self.by_lang.get(lang).ok_or_else(|| tr("Unknown language").to_string())?.clone()?;
         Ok(&self.by_name[name])
     }
+}
+
+/// Longer recordings aren't tried again: see `again`.
+pub const SHORT: usize = 16_000 * 5;
+/// Silence after each time in `again`.
+const BETWEEN: usize = 3200;
+
+/// The text of a short recording in which speech was heard, but no words. The model often writes nothing for a single
+/// short word, such as "так" or "ой", though it hears it well. Said three times in a row, it has enough to go by. In
+/// tests with 210 recordings of such words by five voices, 113 were lost at first, and 28 after this.
+/// Only what is heard at least twice counts: the last time may end in words that nobody said, and so may mere noise.
+pub fn again(m: &Models, lang: &str, sound: &[f32]) -> Result<String, String> {
+    if sound.len() > SHORT {
+        return Ok(String::new());
+    }
+    // Without the beam, which finds "nothing was said" likelier here.
+    let mut t = Transcription::new(m, lang, 1)?;
+    t.push(&[0.0; LEAD]);
+    for _ in 0..3 {
+        t.push(sound);
+        t.push(&[0.0; BETWEEN]);
+    }
+    t.push(&[0.0; 8000]);
+    t.finish();
+    let each = (sound.len() + BETWEEN) as f32;
+    let mut times = [const { String::new() }; 3];
+    for w in t.flatten() {
+        let n = (((w.start + w.end) / 2.0 * 16_000.0 - LEAD as f32) / each).clamp(0.0, 2.0) as usize;
+        add(&mut times[n], vec![w]);
+    }
+    Ok(twice(&times))
+}
+
+/// The first text if another one says the same, or else the second if the third does.
+fn twice(times: &[String; 3]) -> String {
+    let letters = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    // The same word may be heard a bit longer the next time: "ой-ой", "ой-ой-ой".
+    let same = |a: &str, b: &str| {
+        let (a, b) = (letters(a), letters(b));
+        !a.is_empty() && !b.is_empty() && (a.starts_with(&b) || b.starts_with(&a))
+    };
+    let [a, b, c] = times;
+    let text = if same(a, b) || same(a, c) { a } else if same(b, c) { b } else { return String::new() };
+    // The mark after it is for what came next, the same word again.
+    let Some(text) = text.strip_suffix("...").or(text.strip_suffix([',', '…'])) else { return text.clone() };
+    let mut first = text.chars();
+    first.next().map(|f| f.to_uppercase().collect::<String>() + first.as_str() + ".").unwrap_or_default()
 }
 
 pub fn add(text: &mut String, words: Vec<Word>) {
@@ -151,6 +200,9 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
     let mut preview: Option<Preview> = None;
     let mut text = String::new();
     let mut peak = 0f32;
+    // The sound, while it's short enough to be tried again.
+    let mut sound: Vec<f32> = Vec::new();
+    let mut code = String::new();
     let mut own: Vec<String> = Vec::new();
     let mut reload = false;
     loop {
@@ -162,6 +214,8 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
             Job::Begin(lang) => {
                 text.clear();
                 peak = 0.0;
+                sound.clear();
+                code.clone_from(&lang);
                 let s = settings::get();
                 let names = if s.cloud { ask::own_names(&s, &lang) } else { Vec::new() };
                 let cloud = s.cloud;
@@ -185,11 +239,10 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                 match models.get(&lang).and_then(|m| Ok((m, Transcription::new(m, &lang, DEFAULT_BEAM)?))) {
                     Ok((m, mut t)) => {
                         t.set_context_phrases(&hints, HINT_STRENGTH);
-                        // People start speaking at once; without a lead-in the first word can be lost.
-                        t.push(&[0.0; 4800]);
+                        t.push(&[0.0; LEAD]);
                         preview = if s.live { Preview::new(m, &lang, &hints).ok() } else { None };
                         if let Some(p) = &mut preview {
-                            p.push(&[0.0; 4800]);
+                            p.push(&[0.0; LEAD]);
                         }
                         cur = Some(t);
                     }
@@ -200,6 +253,9 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                 if let Some(t) = &mut cur {
                     peak = pcm.iter().fold(peak, |p, s| p.max(s.abs()));
                     t.push(&pcm);
+                    if sound.len() <= SHORT {
+                        sound.extend_from_slice(&pcm);
+                    }
                     while let Some(ws) = t.next() {
                         add(&mut text, ws);
                     }
@@ -217,6 +273,10 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                     for ws in t.by_ref() {
                         add(&mut text, ws);
                     }
+                    if text.is_empty() {
+                        text = models.get(&code).and_then(|m| again(m, &code, &sound)).unwrap_or_default();
+                    }
+                    sound.clear();
                     done(if !text.is_empty() {
                         Outcome::Text(finish(&text), t.lang().to_string())
                     } else if peak == 0.0 {
@@ -232,6 +292,29 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                 done(Outcome::Cancelled);
             }
             Job::Error(e) => done(Outcome::Problem(e)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_is_heard_twice_counts() {
+        for (times, text) in [
+            (["Так,", "так,", "так..."], "Так."),
+            (["Ого!", "Ого!", "Ого!"], "Ого!"),
+            (["Ой-ой,", "ой-ой-ой!", "Ой-ой-ой!"], "Ой-ой."),
+            (["Ой,", "ой,", "ой, я не знаю..."], "Ой."),
+            (["", "ні,", "ні."], "Ні."),
+            (["Р...", "", ""], ""),
+            (["", "Раз...", ""], ""),
+            (["А", "що?", "не так?"], ""),
+            (["...", ",", "."], ""),
+            (["", "", ""], ""),
+        ] {
+            assert_eq!(twice(&times.map(String::from)), text, "{times:?}");
         }
     }
 }

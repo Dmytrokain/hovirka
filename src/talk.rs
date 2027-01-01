@@ -134,7 +134,8 @@ impl Listener {
 
 fn write(models: &Loaded, lang: &str, sound: &[f32]) -> Result<String, String> {
     let s = settings::get();
-    let mut t = Transcription::new(models.get(lang)?, lang, DEFAULT_BEAM)?;
+    let m = models.get(lang)?;
+    let mut t = Transcription::new(m, lang, DEFAULT_BEAM)?;
     let own = slang::own_hints(&s, lang);
     let hints: Vec<&str> = words::hints(&s.words).into_iter().chain(own.iter().map(String::as_str)).chain(slang::hints(&s, lang)).collect();
     t.set_context_phrases(&hints, recog::HINT_STRENGTH);
@@ -146,6 +147,9 @@ fn write(models: &Loaded, lang: &str, sound: &[f32]) -> Result<String, String> {
     let mut text = String::new();
     for ws in t.by_ref() {
         recog::add(&mut text, ws);
+    }
+    if text.is_empty() {
+        text = recog::again(m, lang, sound)?;
     }
     Ok(words::fix(&recog::finish(&text), &slang::entries(&s, lang)))
 }
