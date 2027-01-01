@@ -145,9 +145,8 @@ fn write(models: &Loaded, lang: &str, sound: &[f32]) -> Result<String, String> {
     t.push(&[0.0; 8000]);
     t.finish();
     let mut text = String::new();
-    for ws in t.by_ref() {
-        recog::add(&mut text, ws);
-    }
+    // What begins in the silence after the phrase, nobody said.
+    recog::add(&mut text, recog::said(t.flatten().collect(), (4800 + sound.len()) as f32 / RATE as f32));
     if text.is_empty() {
         text = recog::again(m, lang, sound)?;
     }

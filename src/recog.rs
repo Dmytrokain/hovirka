@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvError};
 
-use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Options, Session, Transcription, Word};
+use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Options, Session, Transcription, Vad, VadState, Word};
 
 use crate::text::{ask, commands};
 use crate::tr::{fill, tr};
@@ -139,6 +139,92 @@ pub fn add(text: &mut String, words: Vec<Word>) {
     }
 }
 
+/// Notes until when anyone spoke. After that the model may go on by itself, as books do: "Ой-ой-ой, — сказав він".
+struct Ear {
+    vad: Vad,
+    state: VadState,
+    rest: Vec<f32>,
+    /// Samples looked at, and where speech was last heard among them.
+    at: usize,
+    spoke: usize,
+}
+
+impl Ear {
+    fn new() -> Result<Ear, String> {
+        Ok(Ear { vad: Vad::from_onnx(VAD)?, state: VadState::new(), rest: Vec::new(), at: 0, spoke: 0 })
+    }
+
+    fn begin(&mut self) {
+        (self.state, self.at, self.spoke) = (VadState::new(), 0, 0);
+        self.rest.clear();
+    }
+
+    fn push(&mut self, x: &[f32]) {
+        self.rest.extend_from_slice(x);
+        let whole = self.rest.len() / 512 * 512;
+        for chunk in self.rest[..whole].chunks_exact(512) {
+            self.at += 512;
+            if self.vad.chunk(&mut self.state, chunk) > 0.35 {
+                self.spoke = self.at;
+            }
+        }
+        self.rest.drain(..whole);
+    }
+
+    /// The time in seconds after which a word can't have been said: speech can end softly, and a word be noticed late.
+    fn end(&self) -> f32 {
+        self.spoke as f32 / 16_000.0 + 0.2
+    }
+}
+
+/// Without the last words if they begin after `end`, unless there are no others.
+pub fn said(mut words: Vec<Word>, end: f32) -> Vec<Word> {
+    let keep = words.iter().rposition(|w| w.start <= end).map_or(0, |i| i + 1);
+    if keep > 0 && keep < words.len() {
+        words.truncate(keep);
+        trim(&mut words);
+    }
+    words
+}
+
+/// What is left ends as a sentence does, not with a dash or a comma.
+fn trim(words: &mut Vec<Word>) {
+    while let Some(w) = words.last_mut() {
+        let text = w.text.trim_end_matches(['—', '–', '-', ',', ' ']);
+        if text.is_empty() && !w.text.is_empty() {
+            words.pop();
+            continue;
+        }
+        if text.len() < w.text.len() {
+            w.text = format!("{text}.");
+        }
+        return;
+    }
+}
+
+/// Without the last words that are only a guess at how the sentence will end. Made up, they come all at once, 0.04 s
+/// each, or follow a dash, as in "— сказав він". If they are said after all, they are shown a moment later.
+fn sure(mut words: Vec<Word>) -> Vec<Word> {
+    let mut keep = words.len();
+    while keep > 1 && words[keep - 1].start - words[keep - 2].start < 0.09 && !words[keep - 1].join {
+        keep -= 1;
+    }
+    let letters = |w: &Word| w.text.chars().any(char::is_alphanumeric);
+    if let Some(dash) = words[..keep].iter().rposition(|w| !letters(w) && w.text.contains(['—', '–']))
+        && keep - dash <= 3
+    {
+        keep = dash;
+    }
+    if keep < words.len() {
+        words.truncate(keep);
+        // The sentence goes on, so nothing is put after it.
+        while words.last().is_some_and(|w| !letters(w)) {
+            words.pop();
+        }
+    }
+    words
+}
+
 /// The live text. Only for show: what gets typed comes from the more accurate full pass.
 struct Preview<'m> {
     session: Session<'m>,
@@ -157,18 +243,19 @@ impl<'m> Preview<'m> {
     }
 
     /// The new text, if it changed.
-    fn push(&mut self, pcm: &[f32]) -> Option<String> {
+    /// `end`: after which no word can have been said.
+    fn push(&mut self, pcm: &[f32], end: f32) -> Option<String> {
         let mut now = None;
         for e in self.session.push(pcm) {
             match e {
                 Event::Commit(ws) => {
-                    add(&mut self.fixed, ws);
+                    add(&mut self.fixed, said(ws, end));
                     now = Some(self.fixed.clone());
                 }
                 Event::Partial { open, tail } => {
                     let mut t = self.fixed.clone();
-                    add(&mut t, open);
-                    add(&mut t, tail);
+                    let words = open.into_iter().chain(tail).collect();
+                    add(&mut t, sure(said(words, end)));
                     now = Some(t);
                 }
                 _ => {}
@@ -198,7 +285,8 @@ pub fn run(rx: Receiver<Job>, mut done: impl FnMut(Outcome)) {
 fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) -> Result<(), RecvError> {
     let mut cur: Option<Transcription> = None;
     let mut preview: Option<Preview> = None;
-    let mut text = String::new();
+    let mut heard: Vec<Word> = Vec::new();
+    let mut ear = Ear::new().ok();
     let mut peak = 0f32;
     // The sound, while it's short enough to be tried again.
     let mut sound: Vec<f32> = Vec::new();
@@ -212,7 +300,7 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
         match rx.recv()? {
             Job::Reload => reload = true,
             Job::Begin(lang) => {
-                text.clear();
+                heard.clear();
                 peak = 0.0;
                 sound.clear();
                 code.clone_from(&lang);
@@ -242,7 +330,11 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                         t.push(&[0.0; LEAD]);
                         preview = if s.live { Preview::new(m, &lang, &hints).ok() } else { None };
                         if let Some(p) = &mut preview {
-                            p.push(&[0.0; LEAD]);
+                            p.push(&[0.0; LEAD], 0.0);
+                        }
+                        if let Some(e) = &mut ear {
+                            e.begin();
+                            e.push(&[0.0; LEAD]);
                         }
                         cur = Some(t);
                     }
@@ -257,9 +349,13 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                         sound.extend_from_slice(&pcm);
                     }
                     while let Some(ws) = t.next() {
-                        add(&mut text, ws);
+                        heard.extend(ws);
                     }
-                    if let Some(live) = preview.as_mut().and_then(|p| p.push(&pcm)) {
+                    if let Some(e) = &mut ear {
+                        e.push(&pcm);
+                    }
+                    let end = ear.as_ref().map_or(f32::MAX, Ear::end);
+                    if let Some(live) = preview.as_mut().and_then(|p| p.push(&pcm, end)) {
                         done(Outcome::Live(words::fix(&live, &own)));
                     }
                 }
@@ -271,8 +367,10 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                     t.push(&[0.0; 8000]);
                     t.finish();
                     for ws in t.by_ref() {
-                        add(&mut text, ws);
+                        heard.extend(ws);
                     }
+                    let mut text = String::new();
+                    add(&mut text, said(std::mem::take(&mut heard), ear.as_ref().map_or(f32::MAX, Ear::end)));
                     if text.is_empty() {
                         text = models.get(&code).and_then(|m| again(m, &code, &sound)).unwrap_or_default();
                     }
@@ -299,6 +397,35 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn word(text: &str, start: f32) -> Word {
+        Word { text: text.into(), start, end: start + 0.04, join: false }
+    }
+
+    fn text(words: Vec<Word>) -> String {
+        let mut t = String::new();
+        add(&mut t, words);
+        t
+    }
+
+    /// The times are from recordings.
+    #[test]
+    fn words_that_nobody_said_go() {
+        let he_said = vec![word("Так,", 0.48), word("—", 0.8), word("сказав", 1.0), word("він...", 1.04)];
+        assert_eq!(text(said(he_said.clone(), 0.9)), "Так.");
+        assert_eq!(text(said(he_said.clone(), 1.1)), "Так, — сказав він...");
+        // Better too much than nothing.
+        assert_eq!(text(said(he_said, 0.1)), "Так, — сказав він...");
+        for (words, shown) in [
+            (vec![word("Ну", 0.56), word("так.", 0.6)], "Ну"),
+            (vec![word("Ой-ой-ой,", 0.3), word("—", 1.1), word("сказав", 1.3), word("він.", 1.6)], "Ой-ой-ой,"),
+            (vec![word("Привіт,", 0.36), word("як", 1.44), word("справи?", 1.6)], "Привіт, як справи?"),
+            (vec![word("—", 0.3), word("Ні.", 0.5)], ""),
+            (vec![], ""),
+        ] {
+            assert_eq!(text(sure(words)), shown);
+        }
+    }
 
     #[test]
     fn only_what_is_heard_twice_counts() {
