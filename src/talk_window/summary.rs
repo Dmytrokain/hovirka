@@ -47,8 +47,12 @@ impl TalkWindow {
         while let Ok((id, made)) = self.summaries.made.try_recv() {
             self.summaries.making = None;
             match made {
-                // A conversation deleted meanwhile stays deleted.
-                Ok(s) => _ = self.store.add(&id, &Change::Summary(s)),
+                // A conversation deleted meanwhile stays deleted, and nobody sees this then.
+                Ok(s) => {
+                    if let Err(e) = self.store.add(&id, &Change::Summary(s)) {
+                        self.summaries.failed = Some((id, e));
+                    }
+                }
                 Err(e) => self.summaries.failed = Some((id, e)),
             }
         }

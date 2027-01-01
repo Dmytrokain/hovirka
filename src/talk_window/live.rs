@@ -5,7 +5,7 @@ use eframe::egui::{self, Align, Layout, RichText, ScrollArea, Ui};
 use super::icons;
 use super::parts::{bars, recording, side};
 use super::{TalkWindow, footed, trouble};
-use crate::settings_window::{accent_button, bold, card, colors, quiet, row};
+use crate::settings_window::{accent_button, bold, card, colors, dot, quiet, row};
 use crate::talk::store::Talk;
 use crate::talk::wire::Order;
 use crate::talk::{Who, time};
@@ -15,7 +15,7 @@ impl TalkWindow {
     pub(super) fn live(&mut self, ui: &mut Ui, talk: &Talk) {
         let paused = self.now.paused;
         ui.horizontal(|ui| {
-            recording(ui);
+            if paused { dot(ui, colors(ui).quiet) } else { recording(ui) }
             ui.label(RichText::new(time(self.now.secs)).size(18.0).family(bold()));
             quiet(ui, tr(if paused { "Paused" } else { "Recording" }));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
