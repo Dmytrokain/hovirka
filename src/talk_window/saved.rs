@@ -10,7 +10,7 @@ use super::{Tab, TalkWindow, View, footed, trouble};
 use crate::settings::one_line;
 use crate::settings_window::{accent, accent_button, bold, card, colors, field, link, quiet, row};
 use crate::talk::store::{Change, Talk};
-use crate::talk::{Line, Who, time};
+use crate::talk::{Who, time};
 use crate::tr::tr;
 
 /// What is being typed over.
@@ -56,15 +56,6 @@ fn clickable(ui: &mut Ui, text: RichText) -> bool {
     r.clicked()
 }
 
-/// A side's name: the user's own, or the usual one.
-pub(super) fn name(talk: &Talk, who: Who) -> &str {
-    let (own, usual) = match who {
-        Who::Me => (&talk.me, "Me"),
-        Who::Others => (&talk.others, "Others"),
-    };
-    if own.is_empty() { tr(usual) } else { own }
-}
-
 impl TalkWindow {
     /// Writes what was typed, if it changed anything. The file is read again first, as the app may have added to it.
     pub(super) fn commit(&mut self) {
@@ -73,8 +64,7 @@ impl TalkWindow {
         let typed = |n: usize| one_line(&e.text[n]);
         match e.what {
             What::Line(who, from) => {
-                let same = |l: &Line| l.who == who && l.from == from;
-                let place = talk.lines.iter().position(|l| same(l) && l.text == e.was[0]).or_else(|| talk.lines.iter().position(same));
+                let place = talk.place(who, from, &e.was[0]);
                 if let Some(n) = place.filter(|_| !typed(0).is_empty() && e.text[0] != e.was[0]) {
                     self.add(&e.id, &Change::Fix(n, typed(0)));
                 }
@@ -261,7 +251,7 @@ impl TalkWindow {
                             quiet(ui, "·");
                         }
                         let color = side(ui, who);
-                        ui.label(RichText::new(name(talk, who)).color(color).family(bold()));
+                        ui.label(RichText::new(talk.name(who)).color(color).family(bold()));
                     }
                     if link(ui, tr("Change a name")).clicked() {
                         self.type_over(Edit::new(&talk.id, What::Names, [talk.me.clone(), talk.others.clone()]));
@@ -298,7 +288,7 @@ impl TalkWindow {
                 let c = colors(ui);
                 cell(ui, 56.0, RichText::new(time(l.from)).size(12.5).color(c.quiet));
                 let color = side(ui, l.who);
-                cell(ui, 70.0, RichText::new(name(talk, l.who)).color(color).family(bold()));
+                cell(ui, 70.0, RichText::new(talk.name(l.who)).color(color).family(bold()));
                 ui.vertical(|ui| {
                     if !boxed && typed == Some((l.who, l.from)) {
                         boxed = true;

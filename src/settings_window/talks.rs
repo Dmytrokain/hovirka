@@ -4,7 +4,7 @@
 use eframe::egui::{ComboBox, Label, RichText, Ui};
 
 use super::*;
-use crate::talk::store::Store;
+use crate::talk::store::{Store, day};
 use crate::tr::{fill, tr};
 use crate::{clock, langs};
 
@@ -17,13 +17,6 @@ fn keep_name(keep: Keep) -> &'static str {
         Keep::Month => "30 days",
         Keep::Session => "Until Hovirka quits",
     }
-}
-
-/// The day a conversation began, from "2027-01-31 18:05", as `Store::forget` takes it.
-fn day(began: &str) -> Option<i64> {
-    let mut date = began.get(..10)?.split('-').map(|n| n.parse::<u16>().ok());
-    let (year, month, day) = (date.next()??, date.next()??, date.next()??);
-    ((1..=12).contains(&month) && (1..=31).contains(&day)).then(|| clock::days(year.into(), month.into(), day.into()))
 }
 
 impl Window {

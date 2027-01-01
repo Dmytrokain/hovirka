@@ -7,14 +7,12 @@ use eframe::egui::{self, Align, CornerRadius, FontId, Label, Layout, RichText, S
 
 use super::icons;
 use super::parts::side;
-use super::saved::name;
-use super::side::when;
 use super::{Tab, TalkWindow, footed, trouble};
 use crate::api_key;
 use crate::clock;
 use crate::cloud::{Service, Target};
 use crate::settings_window::{accent_button, bold, colors, link, mark, open_tab, quiet};
-use crate::talk::store::{Change, Talk};
+use crate::talk::store::{Change, Talk, when};
 use crate::talk::sum::{self, Point, Summary};
 use crate::talk::{Who, time};
 use crate::tr::{fill, tr};
@@ -199,7 +197,7 @@ impl TalkWindow {
                     });
                     let tick = tick.inner;
                     tick.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, &task.what.text));
-                    let color = [Who::Me, Who::Others].into_iter().find(|&w| name(talk, w) == task.who).map_or(c.text, |w| side(ui, w));
+                    let color = [Who::Me, Who::Others].into_iter().find(|&w| talk.name(w) == task.who).map_or(c.text, |w| side(ui, w));
                     if !task.who.is_empty() {
                         ui.label(RichText::new(&task.who).color(color).family(bold()));
                     }

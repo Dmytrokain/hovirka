@@ -1,15 +1,17 @@
 //! The saved conversations: a text file for each. Only ever added to, so that nothing said is lost if the app ends,
 //! and the window can name or correct a conversation while the app is still writing it.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use super::sum::{Point, Summary, Task};
 use super::{Line, Who, time};
 use crate::clock;
 use crate::settings::one_line;
-use crate::tr::tr;
+use crate::tr::{fill, tr};
 
 /// How long the texts are kept.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -83,13 +85,37 @@ impl Talk {
         if !t.is_empty() {
             t.push('\n');
         }
-        let name = |own: &str, or: &str| if own.is_empty() { tr(or).to_string() } else { own.to_string() };
-        let (me, others) = (name(&self.me, "Me"), name(&self.others, "Others"));
         for l in &self.lines {
-            let who = if l.who == Who::Me { &me } else { &others };
-            t += &format!("[{}] {who}: {}\n", time(l.from), l.text);
+            t += &format!("[{}] {}: {}\n", time(l.from), self.name(l.who), l.text);
         }
         t
+    }
+
+    /// A side's name: the user's own, or the usual one.
+    pub fn name(&self, who: Who) -> &str {
+        let (own, usual) = match who {
+            Who::Me => (&self.me, "Me"),
+            Who::Others => (&self.others, "Others"),
+        };
+        if own.is_empty() { tr(usual) } else { own }
+    }
+
+    /// Where a line that was being corrected is now: found again by its side and time, as an earlier one may have been
+    /// written meanwhile. `was`: what it said then.
+    pub fn place(&self, who: Who, from: f32, was: &str) -> Option<usize> {
+        let same = |l: &Line| l.who == who && l.from == from;
+        self.lines.iter().position(|l| same(l) && l.text == was).or_else(|| self.lines.iter().position(same))
+    }
+
+    /// A name for a file with its text, from the conversation's own name and date, with nothing that a system refuses.
+    pub fn file_name(&self) -> String {
+        let title = if self.title.is_empty() { tr("Conversation") } else { &self.title };
+        let clean: String = title.chars().map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { ' ' } else { c }).take(80).collect();
+        let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+        // A name that begins with a dot is hidden on Linux and macOS.
+        let clean = clean.trim_start_matches('.').trim();
+        let date: String = self.began.chars().take(10).filter(|c| c.is_ascii_digit() || *c == '-').collect();
+        format!("{clean} {date}").trim().to_string() + ".txt"
     }
 
     /// How long it took, in seconds: to the last words if it never properly ended.
@@ -253,12 +279,96 @@ fn valid(id: &str) -> bool {
 }
 
 /// The day of the date that a time begins with.
-fn day(began: &str) -> Option<i64> {
+pub fn day(began: &str) -> Option<i64> {
     let mut date = began.get(..10)?.split('-').map(|n| n.parse::<u16>().ok());
     let (year, month, day) = (date.next()??, date.next()??, date.next()??);
     ((1..=12).contains(&month) && (1..=31).contains(&day)).then(|| clock::days(year.into(), month.into(), day.into()))
 }
 
+/// When something was, by the local time as "2027-01-31 18:05", as people say it.
+pub fn when(at: &str) -> String {
+    let date = at.get(..10).and_then(|d| {
+        let mut n = d.split('-').map(|n| n.parse::<u32>().ok());
+        Some((n.next()??, n.next()??, n.next()??))
+    });
+    let Some((year, month, day)) = date.filter(|d| (1..=12).contains(&d.1) && (1..=31).contains(&d.2)) else { return at.into() };
+    let time = at.get(11..).unwrap_or_default();
+    let today = clock::now();
+    match today.days - clock::days(year.into(), month, day) {
+        0 => fill("today, {time}", &[("time", time)]),
+        1 => fill("yesterday, {time}", &[("time", time)]),
+        ago => {
+            const MONTHS: [&str; 12] = [
+                "{day} January",
+                "{day} February",
+                "{day} March",
+                "{day} April",
+                "{day} May",
+                "{day} June",
+                "{day} July",
+                "{day} August",
+                "{day} September",
+                "{day} October",
+                "{day} November",
+                "{day} December",
+            ];
+            let date = fill(MONTHS[month as usize - 1], &[("day", &day.to_string())]);
+            // The year only when the month alone could be taken for this one's.
+            if ago > 300 { format!("{date} {year}") } else { date }
+        }
+    }
+}
+
+/// When a file was written and how long it is: a change of either is a change of the file.
+pub type Stamp = (Option<SystemTime>, u64);
+
+pub fn stamp(path: &Path) -> Option<Stamp> {
+    fs::metadata(path).ok().map(|m| (m.modified().ok(), m.len()))
+}
+
+/// A conversation as the list of them shows it.
+#[derive(Clone)]
+pub struct Entry {
+    pub id: String,
+    /// Empty until the user gives one.
+    pub title: String,
+    pub began: String,
+    pub secs: f32,
+}
+
+impl Entry {
+    /// When it was and how long it took.
+    pub fn about(&self) -> String {
+        let mins = ((self.secs / 60.0).round() as u32).max(1).to_string();
+        format!("{} · {}", when(&self.began), fill("{n} min", &[("n", &mins)]))
+    }
+}
+
+/// The conversations there are, for a list that is looked at again and again. A file is read only when it has changed.
+#[derive(Default)]
+pub struct Listing {
+    seen: HashMap<String, (Stamp, Entry)>,
+    /// The newest first.
+    pub all: Vec<Entry>,
+}
+
+impl Listing {
+    pub fn look(&mut self, store: &Store) {
+        let mut seen = HashMap::new();
+        for file in fs::read_dir(&store.folder).into_iter().flatten().flatten() {
+            let Some(id) = file.file_name().to_str().and_then(|n| n.strip_suffix(".talk")).map(String::from) else { continue };
+            let Some(now) = stamp(&file.path()) else { continue };
+            let old = self.seen.remove(&id).filter(|e| e.0 == now);
+            let read = || store.read(&id).map(|t| (now, Entry { id: id.clone(), secs: t.secs(), title: t.title, began: t.began }));
+            let Some(entry) = old.or_else(read) else { continue };
+            seen.insert(id, entry);
+        }
+        self.seen = seen;
+        self.all = self.seen.values().map(|e| e.1.clone()).collect();
+        // As `Store::all` orders them.
+        self.all.sort_by(|a, b| (&b.began, b.id.len(), &b.id).cmp(&(&a.began, a.id.len(), &a.id)));
+    }
+}
 
 /// The folder with the conversations.
 #[derive(Clone)]
@@ -352,5 +462,17 @@ impl Store {
                 _ = self.delete(&t.id);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_files_name_is_one_the_system_takes() {
+        let talk = Talk { title: r#"..Plan: "A/B" <now>?"#.into(), began: "2027-01-01 11:02".into(), ..Talk::default() };
+        assert_eq!(talk.file_name(), "Plan A B now 2027-01-01.txt");
+        assert_eq!(Talk { began: "2027-01-01 11:02".into(), ..Talk::default() }.file_name(), "Conversation 2027-01-01.txt");
     }
 }

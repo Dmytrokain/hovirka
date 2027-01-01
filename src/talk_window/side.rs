@@ -1,28 +1,16 @@
 //! The list of the saved conversations, and when each was.
 
-use std::collections::HashMap;
-
 use eframe::egui::{Align, FontId, Layout, Rect, ScrollArea, Sense, Stroke, StrokeKind, Ui, Role, WidgetInfo, pos2, text::LayoutJob, text::TextFormat, vec2};
 
-use super::{CALM, Stamp, TalkWindow, View, stamp};
-use crate::clock;
+use super::{CALM, TalkWindow, View};
 use crate::settings_window::{accent, accent_button, bold, colors, quiet};
-use crate::talk::store::Store;
-use crate::tr::{fill, tr};
+use crate::talk::store::{Listing, Store};
+use crate::tr::tr;
 
-struct Entry {
-    id: String,
-    title: String,
-    began: String,
-    secs: f32,
-}
-
-/// The conversations there are. A file is read only when it has changed.
+/// The conversations there are, looked at again not too often.
 #[derive(Default)]
 pub(super) struct Entries {
-    seen: HashMap<String, (Stamp, String, String, f32)>,
-    /// The newest first.
-    all: Vec<Entry>,
+    list: Listing,
     listed: Option<std::time::Instant>,
 }
 
@@ -37,52 +25,7 @@ impl Entries {
             return;
         }
         self.listed = Some(std::time::Instant::now());
-        let mut seen = HashMap::new();
-        for file in std::fs::read_dir(&store.folder).into_iter().flatten().flatten() {
-            let Some(id) = file.file_name().to_str().and_then(|n| n.strip_suffix(".talk")).map(String::from) else { continue };
-            let Some(now) = stamp(&file.path()) else { continue };
-            let old = self.seen.remove(&id).filter(|e| e.0 == now);
-            let Some(entry) = old.or_else(|| store.read(&id).map(|t| (now, t.title.clone(), t.began.clone(), t.secs()))) else { continue };
-            seen.insert(id, entry);
-        }
-        self.seen = seen;
-        self.all = self.seen.iter().map(|(id, (_, title, began, secs))| Entry { id: id.clone(), title: title.clone(), began: began.clone(), secs: *secs }).collect();
-        // As `Store::all` orders them.
-        self.all.sort_by(|a, b| (&b.began, b.id.len(), &b.id).cmp(&(&a.began, a.id.len(), &a.id)));
-    }
-}
-
-/// When something was, by the local time as "2027-01-31 18:05", as people say it.
-pub(super) fn when(at: &str) -> String {
-    let date = at.get(..10).and_then(|d| {
-        let mut n = d.split('-').map(|n| n.parse::<u32>().ok());
-        Some((n.next()??, n.next()??, n.next()??))
-    });
-    let Some((year, month, day)) = date.filter(|d| (1..=12).contains(&d.1) && (1..=31).contains(&d.2)) else { return at.into() };
-    let time = at.get(11..).unwrap_or_default();
-    let today = clock::now();
-    match today.days - clock::days(year.into(), month, day) {
-        0 => fill("today, {time}", &[("time", time)]),
-        1 => fill("yesterday, {time}", &[("time", time)]),
-        ago => {
-            const MONTHS: [&str; 12] = [
-                "{day} January",
-                "{day} February",
-                "{day} March",
-                "{day} April",
-                "{day} May",
-                "{day} June",
-                "{day} July",
-                "{day} August",
-                "{day} September",
-                "{day} October",
-                "{day} November",
-                "{day} December",
-            ];
-            let date = fill(MONTHS[month as usize - 1], &[("day", &day.to_string())]);
-            // The year only when the month alone could be taken for this one's.
-            if ago > 300 { format!("{date} {year}") } else { date }
-        }
+        self.list.look(store);
     }
 }
 
@@ -106,16 +49,14 @@ impl TalkWindow {
         quiet(ui, tr("SAVED"));
         let mut chosen = None;
         ScrollArea::vertical().id_salt("saved").auto_shrink(false).show(ui, |ui| {
-            for e in &self.entries.all {
+            for e in &self.entries.list.all {
                 let on = matches!(&self.view, View::Talk(id) if *id == e.id);
                 let title = if e.title.is_empty() { tr("Conversation") } else { &e.title };
-                let mins = ((e.secs / 60.0).round() as u32).max(1).to_string();
-                let sub = format!("{} · {}", when(&e.began), fill("{n} min", &[("n", &mins)]));
-                if row(ui, title, &sub, on) {
+                if row(ui, title, &e.about(), on) {
                     chosen = Some(e.id.clone());
                 }
             }
-            if self.entries.all.is_empty() {
+            if self.entries.list.all.is_empty() {
                 quiet(ui, tr("Nothing yet"));
             }
         });
