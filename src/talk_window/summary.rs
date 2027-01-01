@@ -159,13 +159,7 @@ impl TalkWindow {
         let c = colors(ui);
         ui.spacing_mut().item_spacing.y = 6.0;
         ui.horizontal_wrapped(|ui| {
-            let ink = side(ui, Who::Others);
-            let text = ui.painter().layout_no_wrap(tr("Made by AI").into(), FontId::new(12.0, bold()), ink);
-            let (chip, r) = ui.allocate_exact_size(egui::vec2(text.size().x + 27.0, 18.0), Sense::hover());
-            ui.painter().rect_filled(chip, CornerRadius::same(9), ink.gamma_multiply(0.18));
-            spark(ui.painter(), egui::pos2(chip.left() + 12.0, chip.center().y), ink);
-            ui.painter().galley(egui::pos2(chip.left() + 20.0, chip.center().y - text.size().y / 2.0), text, ink);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, tr("Made by AI")));
+            chip(ui, tr("Made by AI"));
             quiet(ui, &fill("{who}, {when}. It can be wrong, so check what matters against the conversation.", &[("who", &s.by), ("when", &when(&s.made))]));
         });
         let block = |ui: &mut Ui, title: &str| {
@@ -224,6 +218,17 @@ impl TalkWindow {
             (self.tab, self.jump) = (Tab::Text, Some(at));
         }
     }
+}
+
+/// The mark of what AI makes.
+pub(super) fn chip(ui: &mut Ui, text: &str) {
+    let ink = side(ui, Who::Others);
+    let words = ui.painter().layout_no_wrap(text.into(), FontId::new(12.0, bold()), ink);
+    let (chip, r) = ui.allocate_exact_size(egui::vec2(words.size().x + 27.0, 18.0), Sense::hover());
+    ui.painter().rect_filled(chip, CornerRadius::same(9), ink.gamma_multiply(0.18));
+    spark(ui.painter(), egui::pos2(chip.left() + 12.0, chip.center().y), ink);
+    ui.painter().galley(egui::pos2(chip.left() + 20.0, chip.center().y - words.size().y / 2.0), words, ink);
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
 }
 
 /// What leaves the computer for a summary or for tidying up, and where to.

@@ -4,11 +4,11 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use eframe::egui::{self, Ui};
 
-use super::summary::goes_to;
+use super::summary::{chip, goes_to};
 use super::{TalkWindow, trouble};
 use crate::clock;
 use crate::cloud::Target;
-use crate::settings_window::quiet;
+use crate::settings_window::{quiet, segments};
 use crate::talk::store::{Change, Talk, when};
 use crate::talk::tidy::{self, Tidy};
 use crate::tr::{fill, tr};
@@ -79,14 +79,13 @@ impl TalkWindow {
         let to = Target::of(&self.s);
         let able = self.can_ask(ui.ctx(), &to);
         let making = self.tidying.making.as_ref().filter(|m| m.0 == talk.id).map(|m| (m.1, m.2));
-        ui.horizontal_wrapped(|ui| {
+        let why = if able { goes_to(to.service) } else { tr("This needs Claude, GPT or a server of your own, chosen in the AI settings.").into() };
+        ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             if talk.tidy.is_some() {
-                for (name, original) in [(tr("Tidied up"), false), (tr("Original"), true)] {
-                    if ui.selectable_label(self.original == original, name).clicked() && self.original != original {
-                        self.commit();
-                        self.original = original;
-                    }
+                if let Some(i) = segments(ui, &[tr("Tidied up"), tr("Original")], usize::from(self.original)) {
+                    self.commit();
+                    self.original = i == 1;
                 }
             }
             if let Some((n, all)) = making {
@@ -96,14 +95,22 @@ impl TalkWindow {
             }
             let free = self.tidying.making.is_none() && !talk.lines.is_empty();
             let name = if talk.tidy.is_some() { tr("Make it again") } else { tr("Tidy up the text") };
-            let why = if able { goes_to(to.service) } else { tr("This needs Claude, GPT or a server of your own, chosen in the AI settings.").into() };
             if ui.add_enabled(able && free, egui::Button::new(name)).on_hover_text(&why).on_disabled_hover_text(&why).clicked() {
                 self.tidy_up(ui.ctx(), talk, to.clone());
             }
             if talk.tidy.is_none() {
-                quiet(ui, if able { &why } else { tr("This needs Claude, GPT or a server of your own, chosen in the AI settings.") });
+                chip(ui, tr("AI"));
             }
         });
+        if talk.tidy.is_none() {
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                if able {
+                    quiet(ui, tr("AI joins broken sentences and mends the punctuation. What was written down stays too."));
+                }
+                quiet(ui, &why);
+            });
+        }
         if let Some(t) = talk.tidy.as_ref().filter(|_| !self.original) {
             quiet(ui, &fill("Tidied up by AI: {who}, {when}", &[("who", &t.by), ("when", &when(&t.made))]));
         }
