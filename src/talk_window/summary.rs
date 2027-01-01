@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use eframe::egui::{self, Align, CornerRadius, Frame, Label, Layout, Margin, RichText, ScrollArea, Sense, Ui};
+use eframe::egui::{self, Align, CornerRadius, FontId, Label, Layout, RichText, ScrollArea, Sense, Ui};
 
 use super::icons;
 use super::parts::side;
@@ -163,14 +163,12 @@ impl TalkWindow {
         ui.spacing_mut().item_spacing.y = 6.0;
         ui.horizontal_wrapped(|ui| {
             let ink = side(ui, Who::Others);
-            Frame::new().fill(ink.gamma_multiply(0.18)).corner_radius(CornerRadius::same(9)).inner_margin(Margin::symmetric(8, 1)).show(ui, |ui| {
-                ui.spacing_mut().item_spacing.x = 4.0;
-                ui.horizontal(|ui| {
-                    let (star, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), Sense::hover());
-                    icons::spark(ui.painter(), star.center(), ink);
-                    ui.label(RichText::new(tr("Made by AI")).size(12.0).color(ink).family(bold()));
-                });
-            });
+            let text = ui.painter().layout_no_wrap(tr("Made by AI").into(), FontId::new(12.0, bold()), ink);
+            let (chip, r) = ui.allocate_exact_size(egui::vec2(text.size().x + 27.0, 18.0), Sense::hover());
+            ui.painter().rect_filled(chip, CornerRadius::same(9), ink.gamma_multiply(0.18));
+            icons::spark(ui.painter(), egui::pos2(chip.left() + 12.0, chip.center().y), ink);
+            ui.painter().galley(egui::pos2(chip.left() + 20.0, chip.center().y - text.size().y / 2.0), text, ink);
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, tr("Made by AI")));
             quiet(ui, &fill("{who}, {when}. It can be wrong, so check what matters against the conversation.", &[("who", &s.by), ("when", &when(&s.made))]));
         });
         let block = |ui: &mut Ui, title: &str| {
@@ -194,7 +192,12 @@ impl TalkWindow {
                 let was = talk.done.contains(&i);
                 let mut done = was;
                 ui.horizontal_wrapped(|ui| {
-                    let tick = ui.add(egui::Checkbox::without_text(&mut done));
+                    let tick = ui.scope(|ui| {
+                        // An empty one is seen by its edge.
+                        ui.visuals_mut().widgets.inactive.bg_stroke = egui::Stroke::new(1.5, c.quiet);
+                        ui.add(egui::Checkbox::without_text(&mut done))
+                    });
+                    let tick = tick.inner;
                     tick.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, &task.what.text));
                     let color = [Who::Me, Who::Others].into_iter().find(|&w| name(talk, w) == task.who).map_or(c.text, |w| side(ui, w));
                     if !task.who.is_empty() {

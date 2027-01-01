@@ -34,9 +34,11 @@ impl TalkWindow {
         let levels = self.now.levels;
         card(ui, |ui| {
             row(ui, |ui| {
-                let half = (ui.available_width() - 20.0) / 2.0;
+                ui.spacing_mut().item_spacing.x = 24.0;
+                let half = (ui.available_width() - 24.0) / 2.0;
                 for (who, name, level) in [(Who::Me, tr("Me"), levels[0]), (Who::Others, tr("Others"), levels[1])] {
                     ui.allocate_ui_with_layout(egui::vec2(half, 34.0), Layout::left_to_right(Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 10.0;
                         icons::of(ui, who);
                         let color = side(ui, who);
                         ui.label(RichText::new(name).color(color).family(bold()));
