@@ -19,6 +19,7 @@ mod setup;
 mod slang;
 mod styles;
 mod tabs;
+mod talks;
 mod widgets;
 
 use std::collections::HashMap;
@@ -46,6 +47,8 @@ use crate::look::Windows;
 use crate::platform::{Access, NEWS_TITLE, Permission, SETTINGS_TITLE, TOUR_TITLE};
 use crate::settings::{self, NEWS, Settings, Slot, one_line as tidy};
 use crate::slang::SETS;
+use crate::talk::store::Keep;
+use crate::talk::wire;
 use crate::tour_window::Show;
 use crate::tr::{self, fill, tr};
 use crate::{api_key, audio, platform, recent, words};
@@ -248,6 +251,11 @@ pub(crate) struct Window {
     titled: tr::Ui,
     /// Where the conversations are, and what the app and its windows tell each other of them.
     pub(crate) talks: std::path::PathBuf,
+    /// The panel: what the app last told of a conversation, and when that was read.
+    talk: wire::Now,
+    talk_read: Option<Instant>,
+    /// The settings: how many conversations the chosen time to keep them would delete, and when they were counted.
+    doomed: Option<(Keep, Instant, usize)>,
 }
 
 impl Window {
@@ -307,6 +315,9 @@ impl Window {
             tip: None,
             titled: tr::now(),
             talks: crate::controller::talks_folder(),
+            talk: Default::default(),
+            talk_read: None,
+            doomed: None,
         }
     }
 
@@ -614,6 +625,7 @@ mod tests {
                 Tab::Ai => (may.cloud, may.service, may.server, may.model, may.name, may.heard, may.styles) = (now.cloud, now.service, now.server.clone(), now.model.clone(), now.name.clone(), now.heard.clone(), now.styles.clone()),
                 Tab::Look => (may.look, may.ui) = (now.look.clone(), now.ui), // and the language of the windows
                 Tab::Help => {}
+                Tab::Talks => (may.talk_lang, may.talk_remind, may.talk_echo, may.talk_keep) = (now.talk_lang.clone(), now.talk_remind, now.talk_echo, now.talk_keep),
             }
             assert_eq!(now, may, "{title}");
             // And the clicks did reach something.
@@ -656,7 +668,7 @@ mod tests {
         draw(&mut w, &ctx, vec![]);
         ctx.memory_mut(|m| m.request_focus(egui::Id::unique(("tab", 0))));
         draw(&mut w, &ctx, vec![]);
-        for (press, tab) in [(egui::Key::ArrowDown, Tab::Dictation), (egui::Key::ArrowDown, Tab::Words), (egui::Key::ArrowUp, Tab::Dictation), (egui::Key::ArrowUp, Tab::Languages), (egui::Key::ArrowUp, Tab::Help)] {
+        for (press, tab) in [(egui::Key::ArrowDown, Tab::Dictation), (egui::Key::ArrowDown, Tab::Talks), (egui::Key::ArrowUp, Tab::Dictation), (egui::Key::ArrowUp, Tab::Languages), (egui::Key::ArrowUp, Tab::Help)] {
             draw(&mut w, &ctx, key(press));
             draw(&mut w, &ctx, vec![]);
             assert_eq!(w.tab, tab, "{press:?}");
