@@ -4,9 +4,9 @@ use std::ffi::c_char;
 
 use super::{arg, change, give, js};
 use crate::settings::{self, Settings};
-use crate::settings_window::lists::{add_word, word_parts};
 use crate::{learn, platform, words};
 use crate::text::{rules, snippets};
+use crate::words::{add_word, word_parts};
 
 pub(super) fn state(s: &Settings) -> String {
     let phrases: Vec<String> = s

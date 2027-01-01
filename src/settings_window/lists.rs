@@ -7,9 +7,9 @@ use eframe::egui::{self, Align, Color32, Event, FontId, Key, KeyboardShortcut, L
 
 use super::*;
 use crate::text::{rules, snippets};
-use crate::settings::one_line;
 use crate::tr::{fill, tr};
 use crate::{platform, words};
+pub use crate::words::{add_word, word_parts};
 
 /// The boxes for a new word, snippet and program.
 const WORD: &str = "new word";
@@ -29,31 +29,6 @@ const PROGRAM: &str = if cfg!(windows) {
 } else {
     "TelegramDesktop"
 };
-
-/// A word as its entry, with how it sounds if that is given. None if nothing is left, or "=" would make another of it.
-fn word_entry(word: &str, sounds: &str) -> Option<String> {
-    let (word, sounds) = (one_line(word), one_line(sounds));
-    if word.is_empty() || word.contains('=') || sounds.contains('=') {
-        return None;
-    }
-    Some(if sounds.is_empty() { word } else { format!("{sounds} = {word}") })
-}
-
-/// Adds a word, and how it sounds if that is given. False if there is nothing to add, or it is there already.
-pub fn add_word(words: &mut Vec<String>, word: &str, sounds: &str) -> bool {
-    let Some(entry) = word_entry(word, sounds).filter(|e| !words.contains(e)) else { return false };
-    words.push(entry);
-    true
-}
-
-/// The word of an entry, and how it sounds.
-pub fn word_parts(entry: &str) -> (String, Option<String>) {
-    match entry.split_once('=').map(|(sounds, word)| (word.trim(), sounds.trim())) {
-        Some((word, sounds)) if !word.is_empty() && !sounds.is_empty() => (word.into(), Some(sounds.into())),
-        // One with a side missing is shown as it is, to be removed.
-        _ => (entry.trim().into(), None),
-    }
-}
 
 /// The new word as typed, and those removed, each with its place, to be brought back.
 #[derive(Clone, Default)]

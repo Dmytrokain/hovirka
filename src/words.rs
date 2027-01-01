@@ -3,9 +3,36 @@
 //! An entry is a word or a short phrase, "GitHub", or how it sounds and how to write it, "гітхаб = GitHub".
 //! They help twice: the model is told to expect them, and in its text they get exactly the user's spelling.
 
+use crate::settings::one_line;
+
 /// The entries of a text with one in each line.
 pub fn lines(text: &str) -> Vec<String> {
     text.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()
+}
+
+/// A word as its entry, with how it sounds if that is given. None if nothing is left, or "=" would make another of it.
+fn word_entry(word: &str, sounds: &str) -> Option<String> {
+    let (word, sounds) = (one_line(word), one_line(sounds));
+    if word.is_empty() || word.contains('=') || sounds.contains('=') {
+        return None;
+    }
+    Some(if sounds.is_empty() { word } else { format!("{sounds} = {word}") })
+}
+
+/// Adds a word, and how it sounds if that is given. False if there is nothing to add, or it is there already.
+pub fn add_word(words: &mut Vec<String>, word: &str, sounds: &str) -> bool {
+    let Some(entry) = word_entry(word, sounds).filter(|e| !words.contains(e)) else { return false };
+    words.push(entry);
+    true
+}
+
+/// The word of an entry, and how it sounds.
+pub fn word_parts(entry: &str) -> (String, Option<String>) {
+    match entry.split_once('=').map(|(sounds, word)| (word.trim(), sounds.trim())) {
+        Some((word, sounds)) if !word.is_empty() && !sounds.is_empty() => (word.into(), Some(sounds.into())),
+        // One with a side missing is shown as it is, to be removed.
+        _ => (entry.trim().into(), None),
+    }
 }
 
 /// What an entry sounds like, and how it is written. None if a side is missing, as while it's being typed.
