@@ -522,7 +522,9 @@ mod tests {
         }
         // As `place_panel` puts it: 60 points above the bottom.
         _ = std::fs::remove_dir_all(&folder);
-        assert!(w.talk.recording && height <= 660.0, "{height}");
+        // Where no language is downloaded there is one more button, which no recording can have.
+        let more = if w.all_ready() { 0.0 } else { 36.0 };
+        assert!(w.talk.recording && height <= 660.0 + more, "{height}");
     }
 
     /// One tip, until it's closed; the next only when the panel is opened again. None before the setup is done.
