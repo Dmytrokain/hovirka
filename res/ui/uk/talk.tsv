@@ -42,6 +42,7 @@ Save as…	Зберегти як…
 Saved: {path}	Збережено: {path}
 Can't save the text: {error}	Не вдалося зберегти текст: {error}
 Delete this conversation for good?	Видалити цю розмову назавжди?
+Delete	Видалити
 Delete it	Так, видалити
 Keep it	Залишити
 Who spoke:	Хто говорив:
@@ -75,3 +76,15 @@ Until I delete them	Доки не видалю
 Until Hovirka quits	До виходу з Hovirka
 The sound is never kept.	Звук не зберігається ніколи.
 Hovirka Conversations	Розмови Hovirka
+{day} January	{day} січня
+{day} February	{day} лютого
+{day} March	{day} березня
+{day} April	{day} квітня
+{day} May	{day} травня
+{day} June	{day} червня
+{day} July	{day} липня
+{day} August	{day} серпня
+{day} September	{day} вересня
+{day} October	{day} жовтня
+{day} November	{day} листопада
+{day} December	{day} грудня
