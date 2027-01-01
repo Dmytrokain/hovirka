@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::SystemTime;
 
 use crate::cloud::Service;
 use crate::keys::{Bind, Hotkey};
@@ -221,6 +222,22 @@ pub fn load() -> bool {
     let found = text.is_ok();
     use_for_now(text.map_or_else(|_| first(), |t| parse(&t)));
     found
+}
+
+/// For a window, a process of its own: reads what another one saved since `seen`, when the file it knows was written.
+/// Whether there was anything new.
+pub fn reload(seen: &mut Option<SystemTime>) -> bool {
+    let at = std::fs::metadata(path()).and_then(|m| m.modified()).ok();
+    if at.is_none() || at == *seen {
+        return false;
+    }
+    let was = get();
+    if !load() {
+        use_for_now(was); // it couldn't be read just now
+        return false;
+    }
+    *seen = at;
+    true
 }
 
 /// Uses the settings without saving them.

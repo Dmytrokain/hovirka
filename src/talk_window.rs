@@ -197,16 +197,9 @@ impl TalkWindow {
             return;
         }
         self.looked = Instant::now();
-        let at = std::fs::metadata(settings::path()).and_then(|m| m.modified()).ok();
-        if at.is_none() || at == self.settings_at {
-            return;
+        if settings::reload(&mut self.settings_at) {
+            self.s = settings::get();
         }
-        let was = settings::get();
-        if !settings::load() {
-            return settings::use_for_now(was); // it couldn't be read just now
-        }
-        self.settings_at = at;
-        self.s = settings::get();
     }
 
     /// Everything in the window, for one frame.

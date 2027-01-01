@@ -332,16 +332,9 @@ impl Window {
 
     /// Takes in what was saved elsewhere meanwhile, so that saving from here doesn't undo it.
     fn reread(&mut self) {
-        let saved = std::fs::metadata(settings::path()).and_then(|m| m.modified()).ok();
-        if saved.is_none() || saved == self.saved {
-            return;
+        if settings::reload(&mut self.saved) {
+            self.take(settings::get());
         }
-        let was = settings::get();
-        if !settings::load() {
-            return settings::use_for_now(was); // it couldn't be read just now
-        }
-        self.saved = saved;
-        self.take(settings::get());
     }
 
     pub(crate) fn take(&mut self, s: Settings) {
