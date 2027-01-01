@@ -5,13 +5,12 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use eframe::egui::{self, Align, CornerRadius, FontId, Label, Layout, RichText, ScrollArea, Sense, Ui};
 
-use super::icons;
 use super::parts::side;
 use super::{Tab, TalkWindow, footed, trouble};
 use crate::api_key;
 use crate::clock;
 use crate::cloud::{Service, Target};
-use crate::settings_window::{accent_button, bold, colors, link, mark, open_tab, quiet};
+use crate::settings_window::{accent_button, bold, colors, link, mark, open_tab, quiet, spark};
 use crate::talk::store::{Change, Talk, when};
 use crate::talk::sum::{self, Point, Summary};
 use crate::talk::{Who, time};
@@ -164,7 +163,7 @@ impl TalkWindow {
             let text = ui.painter().layout_no_wrap(tr("Made by AI").into(), FontId::new(12.0, bold()), ink);
             let (chip, r) = ui.allocate_exact_size(egui::vec2(text.size().x + 27.0, 18.0), Sense::hover());
             ui.painter().rect_filled(chip, CornerRadius::same(9), ink.gamma_multiply(0.18));
-            icons::spark(ui.painter(), egui::pos2(chip.left() + 12.0, chip.center().y), ink);
+            spark(ui.painter(), egui::pos2(chip.left() + 12.0, chip.center().y), ink);
             ui.painter().galley(egui::pos2(chip.left() + 20.0, chip.center().y - text.size().y / 2.0), text, ink);
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, tr("Made by AI")));
             quiet(ui, &fill("{who}, {when}. It can be wrong, so check what matters against the conversation.", &[("who", &s.by), ("when", &when(&s.made))]));

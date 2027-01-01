@@ -97,12 +97,16 @@ char *tad_looks(void);
 void tad_set_look(const char *name, const char *value);
 void tad_reset_look(void);
 
-// The stage of the tour (window 0) and of "What's new" (window 1).
-void tad_stage_open(int32_t window, int32_t group, bool still, bool fresh);
-void tad_stage_play(int32_t window, int32_t demo);
-void tad_stage_press(int32_t window);
-void tad_stage_release(int32_t window);
-char *tad_stage_view(int32_t window, const char *say, const char *types);
+// The stage of the tour.
+void tad_stage_open(int32_t group, bool still, bool fresh);
+void tad_stage_play(int32_t demo);
+void tad_stage_press(void);
+void tad_stage_release(void);
+char *tad_stage_view(const char *say, const char *types);
+// The stage of "What's new": a conversation.
+void tad_news_open(bool still);
+void tad_news_play(int32_t scene);
+char *tad_news_view(void);
 
 // Conversations. The app records them; what it's doing reads one tiny file, so it may be asked on the main thread.
 char *tad_talk_now(void);

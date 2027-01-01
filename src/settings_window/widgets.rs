@@ -419,3 +419,12 @@ pub(crate) fn note_below(ui: &mut Ui, note: &str) {
     ui.add(egui::Label::new(RichText::new(note).size(12.5).color(c)).wrap());
     ui.add_space(10.0);
 }
+
+/// The mark of what AI made: a four-pointed star, 10 across.
+pub(crate) fn spark(p: &egui::Painter, at: egui::Pos2, color: Color32) {
+    for (x, y) in [(5.0, 1.4), (1.4, 5.0)] {
+        // Two thin diamonds, as a star isn't convex.
+        let points = vec![at + vec2(0.0, -y), at + vec2(x, 0.0), at + vec2(0.0, y), at + vec2(-x, 0.0)];
+        p.add(egui::Shape::convex_polygon(points, color, Stroke::NONE));
+    }
+}

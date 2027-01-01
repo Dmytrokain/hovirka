@@ -1,6 +1,6 @@
-//! The small pictures of the design: which side a row is about, and the mark of what AI made.
+//! The small pictures of the design: which side a row is about.
 
-use eframe::egui::{Color32, Painter, Pos2, Sense, Shape, Stroke, Ui, vec2};
+use eframe::egui::{Pos2, Sense, Shape, Stroke, Ui, vec2};
 
 use crate::settings_window::colors;
 use crate::talk::Who;
@@ -27,14 +27,5 @@ pub(super) fn of(ui: &mut Ui, who: Who) {
             arc(8.4, 8.0, 3.2, -0.14, 0.14);
             arc(8.4, 8.0, 5.8, -0.14, 0.14);
         }
-    }
-}
-
-/// A four-pointed star, 10 across.
-pub(super) fn spark(p: &Painter, at: Pos2, color: Color32) {
-    for (x, y) in [(5.0, 1.4), (1.4, 5.0)] {
-        // Two thin diamonds, as a star isn't convex.
-        let points = vec![at + vec2(0.0, -y), at + vec2(x, 0.0), at + vec2(0.0, y), at + vec2(-x, 0.0)];
-        p.add(Shape::convex_polygon(points, color, Stroke::NONE));
     }
 }

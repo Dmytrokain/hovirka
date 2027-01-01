@@ -4,11 +4,10 @@ use std::rc::Rc;
 
 use eframe::egui::{self, Align, CornerRadius, FontId, Id, Key, Label, Layout, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, vec2};
 
-use super::icons;
 use super::parts::side;
 use super::{Tab, TalkWindow, View, footed, trouble};
 use crate::settings::one_line;
-use crate::settings_window::{accent, accent_button, bold, card, colors, field, link, quiet, row};
+use crate::settings_window::{accent, accent_button, bold, card, colors, field, link, quiet, row, spark};
 use crate::talk::store::{Change, Talk};
 use crate::talk::{Who, time};
 use crate::tr::tr;
@@ -218,7 +217,7 @@ impl TalkWindow {
                 let chip = egui::Rect::from_min_size(egui::pos2(end + 7.0, part.center().y - 9.0), vec2(ai.size().x + 27.0, 18.0));
                 let ink = if on { egui::Color32::WHITE } else { side(ui, Who::Others) };
                 ui.painter().rect_filled(chip, CornerRadius::same(9), ink.gamma_multiply(0.18));
-                icons::spark(ui.painter(), egui::pos2(chip.left() + 12.0, chip.center().y), ink);
+                spark(ui.painter(), egui::pos2(chip.left() + 12.0, chip.center().y), ink);
                 ui.painter().galley(egui::pos2(chip.left() + 20.0, chip.center().y - ai.size().y / 2.0), ai.clone(), ink);
             }
             let label = if tab == Tab::Summary { format!("{} ({})", tr("Summary"), tr("AI")) } else { tr("Conversation").into() };

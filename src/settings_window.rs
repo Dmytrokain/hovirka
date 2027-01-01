@@ -140,7 +140,7 @@ fn start(mode: Mode, at: &str) -> Result<(), String> {
         Mode::Settings => [SETTINGS_WIDTH, 720.0],
         Mode::Setup => [600.0, 580.0],
         Mode::Panel => [PANEL_WIDTH, 360.0],
-        Mode::Tour => [600.0, 590.0],
+        Mode::Tour => [600.0, 656.0],
         Mode::News => [560.0, NEWS_HEIGHT],
     };
     let mut viewport = egui::ViewportBuilder::default().with_inner_size(size).with_resizable(false).with_maximize_button(false).with_icon(icon).with_app_id("hovirka");
@@ -302,7 +302,7 @@ impl Window {
             updates: std::env::var_os(UPDATES).is_some(),
             frames: 0,
             was_focused: false,
-            show: matches!(mode, Mode::Tour | Mode::News).then(|| Show::new(mode)),
+            show: matches!(mode, Mode::Tour | Mode::News).then(Show::new),
             real: false,
             tab: Tab::default(),
             colored: None,

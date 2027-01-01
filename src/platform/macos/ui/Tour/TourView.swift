@@ -35,7 +35,7 @@ struct TourView: View {
                 footer(step, steps(s))
             }
             .padding(24)
-            .frame(height: step < 5 ? 330 : 630)
+            .frame(height: step < 5 ? 330 : 692)
         }
         .frame(width: 560)
         // What is switched or chosen here, or in the settings, is played.
@@ -101,7 +101,7 @@ struct TourView: View {
                         .frame(width: 190, alignment: .leading)
                 }
             } else {
-                Chips(player: player, chips: chips(step, s))
+                Chips(playing: player.picture?.demo, chips: chips(step, s)) { player.play($0) }
             }
         }
     }

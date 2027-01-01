@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-/// A tile for each, which opens it in the settings.
+/// A tile for each, which opens it in the settings. The first has a row of its own.
 @MainActor
 struct Tiles: View {
     let features: [AppFeature]
@@ -12,8 +12,11 @@ struct Tiles: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
-                ForEach(features) { f in tile(f) }
+            VStack(spacing: 8) {
+                if let first = features.first { tile(first) }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                    ForEach(features.dropFirst()) { f in tile(f) }
+                }
             }
             Text(verbatim: hint.isEmpty ? note : hint)
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)

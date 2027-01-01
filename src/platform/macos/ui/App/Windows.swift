@@ -129,11 +129,11 @@ enum Windows {
     }
 
     static func openNews(activate: Bool = true) {
-        if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(7, fresh: true) }
+        if news?.isVisible != true && news?.isMiniaturized != true { NewsPlayer.shared.start() }
         open(&news, title: "Hovirka", plain: false, activate: activate) { // not translated
             AnyView(NewsView(close: { Windows.news?.close() }).environmentObject(Core.shared))
         }
-        StagePlayer.news.host = news
+        NewsPlayer.shared.host = news
     }
 }
 

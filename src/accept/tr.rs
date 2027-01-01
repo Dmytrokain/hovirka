@@ -112,7 +112,7 @@ fn languages_have_names() {
 
 #[test]
 fn the_stage_and_the_list() {
-    translated(&["src/features.rs", "src/demo.rs"]);
+    translated(&["src/features.rs", "src/demo.rs", "src/demo"]);
 }
 
 #[test]
