@@ -13,8 +13,9 @@ mod places;
 mod typing;
 
 pub use apps::open_apps;
-pub use bridge::show_state;
+pub use bridge::{show_recording, show_state};
 use std::process::Command;
+use std::sync::Once;
 use std::time::Duration;
 
 use dispatch2::DispatchQueue;
@@ -46,7 +47,12 @@ pub fn still() -> bool {
 }
 
 pub fn run(first_run: bool) -> Result<(), String> {
-    if !single::start(|| on_main(|_| quit()))? {
+    // `--quit`: this isn't the main thread, so it can wait here.
+    let quit = || {
+        end_talk();
+        on_main(|_| single::exit());
+    };
+    if !single::start(quit)? {
         return Ok(());
     }
     let mtm = MainThreadMarker::new().ok_or("not on the main thread")?;
@@ -93,8 +99,11 @@ fn news(first_run: bool) -> bool {
     news && !first_run
 }
 
-fn quit() {
-    single::exit()
+/// Before the app ends, whichever way: finishes a conversation and waits for its last lines. Only once, and whoever
+/// else asks meanwhile waits too. Not for the main thread.
+fn end_talk() {
+    static ENDED: Once = Once::new();
+    ENDED.call_once(controller::quit_talk);
 }
 
 fn on_main(f: impl FnOnce(MainThreadMarker) + Send + 'static) {
@@ -111,4 +120,9 @@ pub fn message(text: &str) {
 /// The native settings window.
 pub fn open_settings() {
     on_main(|_| unsafe { bridge::tad_ui_open_settings() });
+}
+
+/// The native window with the conversations.
+pub fn open_talks() {
+    on_main(|_| unsafe { bridge::tad_ui_open_talks() });
 }

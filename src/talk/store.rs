@@ -279,7 +279,7 @@ fn valid(id: &str) -> bool {
 }
 
 /// The day of the date that a time begins with.
-pub fn day(began: &str) -> Option<i64> {
+fn day(began: &str) -> Option<i64> {
     let mut date = began.get(..10)?.split('-').map(|n| n.parse::<u16>().ok());
     let (year, month, day) = (date.next()??, date.next()??, date.next()??);
     ((1..=12).contains(&month) && (1..=31).contains(&day)).then(|| clock::days(year.into(), month.into(), day.into()))
@@ -452,16 +452,23 @@ impl Store {
 
     /// Deletes what is kept no longer, but never the conversation `now`. `today`: see `clock::Now::days`. `quitting`: the app ends.
     pub fn forget(&self, keep: Keep, today: i64, quitting: bool, now: Option<&str>) {
-        for t in self.all() {
+        for t in self.old(keep, today, quitting, now) {
+            _ = self.delete(&t.id);
+        }
+    }
+
+    /// Those that `forget` would delete.
+    pub fn old(&self, keep: Keep, today: i64, quitting: bool, now: Option<&str>) -> Vec<Talk> {
+        let mut all = self.all();
+        all.retain(|t| {
             let old = match keep {
                 Keep::Always => false,
                 Keep::Month => day(&t.began).is_some_and(|d| today - d > 30),
                 Keep::Session => quitting,
             };
-            if old && now != Some(t.id.as_str()) {
-                _ = self.delete(&t.id);
-            }
-        }
+            old && now != Some(t.id.as_str())
+        });
+        all
     }
 }
 
