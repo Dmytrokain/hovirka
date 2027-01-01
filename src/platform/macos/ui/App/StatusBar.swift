@@ -72,6 +72,8 @@ final class StatusBar: NSObject {
     private var shown: (Bool, Bool, String)?
     // Runs only while the picture moves.
     private var timer: Timer?
+    private var appearance: NSKeyValueObservation?
+    var panelShown: Bool { popover.isShown }
 
     func setup() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -82,6 +84,12 @@ final class StatusBar: NSObject {
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         popover.behavior = .transient
+        // With the red dot the picture isn't a template, so it's drawn again as the menu bar turns light or dark.
+        appearance = item.button?.observe(\.effectiveAppearance) { _, _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { StatusBar.shared.update() }
+            }
+        }
         update()
     }
 
@@ -94,7 +102,13 @@ final class StatusBar: NSObject {
         var rgba = [UInt8](repeating: 0, count: pixels * pixels * 4)
         let kind = rgba.withUnsafeMutableBufferPointer { tad_icon($0.baseAddress, Int32(pixels), dark) }
         if kind >= 2 {
-            button.image = Icon.drawn(rgba, pixels: pixels)
+            let image = Icon.drawn(rgba, pixels: pixels)
+            if tad_talk_dot() {
+                let app = "Hovirka" // not translated
+                let what = tr("Recording a conversation")
+                image?.accessibilityDescription = "\(app): \(what)"
+            }
+            button.image = image
             button.appearsDisabled = false
             shown = nil
         } else {
@@ -135,6 +149,8 @@ final class StatusBar: NSObject {
             Core.shared.loadMicrophones()
             Core.shared.opening += 1
             Core.shared.tip = Core.shared.state?.tip?.id
+            // Read first, so that the panel opens as it is now.
+            Talks.shared.watch()
             NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()

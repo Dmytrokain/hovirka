@@ -6,9 +6,11 @@ import TADCore
 
 struct PopoverView: View {
     @EnvironmentObject var core: Core
+    @ObservedObject private var talks = Talks.shared
 
     var body: some View {
         let s = core.state
+        let recording = talks.now?.recording == true
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 AppMark(size: 32)
@@ -37,21 +39,30 @@ struct PopoverView: View {
                 .controlSize(.large)
             }
 
+            // First while it goes on; the offer to begin one waits below the keys.
+            if recording, let now = talks.now {
+                RecordingCard(now: now)
+            }
+
             keys(s?.binds ?? [])
 
+            if !recording { StartTalkCard() }
+
             if let texts = s?.recent, !texts.isEmpty {
-                LastTexts(texts: texts).id(core.opening)
+                // While a conversation is recorded there is room for the newest only.
+                LastTexts(texts: recording ? Array(texts.prefix(1)) : texts).id(core.opening)
             }
 
             // Not while the setting up isn't finished.
             // Nor with several texts on a low screen, where it would push the top of the panel off.
-            if let tip = s?.tip, tip.id == core.tip, s?.permitted == true, s?.languagesReady == true, s?.binds.isEmpty == false,
+            if !recording, let tip = s?.tip, tip.id == core.tip, s?.permitted == true, s?.languagesReady == true, s?.binds.isEmpty == false,
                (NSScreen.main?.frame.height ?? 900) >= 900 || (s?.recent.count ?? 0) <= 1 {
                 tipCard(tip)
             }
 
             VStack(spacing: 0) {
                 Divider().padding(.horizontal, -14).padding(.bottom, 6)
+                MenuRow(title: tr("Conversations…"), shortcut: "") { Windows.openTalks() }
                 MenuRow(title: tr("Settings…"), shortcut: "⌘,") { Windows.openSettings() }
                 if Updates.available {
                     MenuRow(title: tr("Check for Updates…"), shortcut: "") { Updates.check() }
