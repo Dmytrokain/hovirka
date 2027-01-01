@@ -139,7 +139,7 @@ impl Talk {
     pub fn file_name(&self) -> String {
         let title = if self.title.is_empty() { tr("Conversation") } else { &self.title };
         let clean: String = title.chars().map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { ' ' } else { c }).take(80).collect();
-        let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+        let clean = one_line(&clean);
         // A name that begins with a dot is hidden on Linux and macOS.
         let clean = clean.trim_start_matches('.').trim();
         let date: String = self.began.chars().take(10).filter(|c| c.is_ascii_digit() || *c == '-').collect();
@@ -340,23 +340,18 @@ fn valid(id: &str) -> bool {
     id.len() <= 64 && id.starts_with(|c: char| c.is_ascii_digit()) && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// The day of the date that a time begins with.
-fn day(began: &str) -> Option<i64> {
-    let mut date = began.get(..10)?.split('-').map(|n| n.parse::<u16>().ok());
+/// The date that a time begins with: the number of its day, as `clock::days` counts, the year, the month and the day.
+fn date(at: &str) -> Option<(i64, u16, u16, u16)> {
+    let mut date = at.get(..10)?.split('-').map(|n| n.parse::<u16>().ok());
     let (year, month, day) = (date.next()??, date.next()??, date.next()??);
-    ((1..=12).contains(&month) && (1..=31).contains(&day)).then(|| clock::days(year.into(), month.into(), day.into()))
+    ((1..=12).contains(&month) && (1..=31).contains(&day)).then(|| (clock::days(year.into(), month.into(), day.into()), year, month, day))
 }
 
 /// When something was, by the local time as "2027-01-31 18:05", as people say it.
 pub fn when(at: &str) -> String {
-    let date = at.get(..10).and_then(|d| {
-        let mut n = d.split('-').map(|n| n.parse::<u32>().ok());
-        Some((n.next()??, n.next()??, n.next()??))
-    });
-    let Some((year, month, day)) = date.filter(|d| (1..=12).contains(&d.1) && (1..=31).contains(&d.2)) else { return at.into() };
+    let Some((days, year, month, day)) = date(at) else { return at.into() };
     let time = at.get(11..).unwrap_or_default();
-    let today = clock::now();
-    match today.days - clock::days(year.into(), month, day) {
+    match clock::now().days - days {
         0 => fill("today, {time}", &[("time", time)]),
         1 => fill("yesterday, {time}", &[("time", time)]),
         ago => {
@@ -532,7 +527,7 @@ impl Store {
             let old = match keep {
                 Keep::Always => false,
                 // The id has the date too, if the file is damaged.
-                Keep::Month => day(&t.began).or_else(|| day(&t.id)).is_some_and(|d| today - d > 30),
+                Keep::Month => date(&t.began).or_else(|| date(&t.id)).is_some_and(|d| today - d.0 > 30),
                 Keep::Session => quitting,
             };
             old && now != Some(t.id.as_str())

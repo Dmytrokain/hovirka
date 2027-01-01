@@ -1,10 +1,11 @@
 //! The summary of a conversation, made by the user's AI service when they ask for it. Only the text goes there.
 
-use serde_json::{Deserializer, Value, json};
+use serde_json::{Value, json};
 
 use super::store::Talk;
 use super::{Who, time};
 use crate::cloud::{self, Target};
+use crate::settings::one_line;
 use crate::tr::{fill, tr};
 
 /// Something in the summary, and when it was said, if that is known.
@@ -92,7 +93,7 @@ pub fn request(talk: &Talk) -> (String, String) {
 
 /// A text of the answer, in one line; empty if it isn't a text.
 fn clean(v: &Value) -> String {
-    cloud::harmless(v.as_str().unwrap_or_default()).split_whitespace().collect::<Vec<_>>().join(" ")
+    one_line(&cloud::harmless(v.as_str().unwrap_or_default()))
 }
 
 fn unreadable() -> String {
@@ -101,12 +102,7 @@ fn unreadable() -> String {
 
 /// The summary from the service's text. Without its two parts that are always there, it's no summary. `talk`: a time that isn't one of a line there is left out.
 pub fn read(answer: &str, talk: &Talk) -> Result<Summary, String> {
-    // The object may be in a fence or among other words, so it is looked for from each brace.
-    let v = answer
-        .match_indices('{')
-        .filter_map(|(i, _)| Deserializer::from_str(&answer[i..]).into_iter::<Value>().next()?.ok())
-        .find(|v| !clean(&v["short"]).is_empty())
-        .ok_or_else(unreadable)?;
+    let v = cloud::object(answer, |v| !clean(&v["short"]).is_empty()).ok_or_else(unreadable)?;
     let point = |p: &Value| {
         let (text, at) = (clean(&p["text"]), clean(&p["at"]));
         let at = talk.lines.iter().find(|l| time(l.from) == at).map(|l| l.from);

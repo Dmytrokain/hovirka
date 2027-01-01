@@ -4,12 +4,13 @@
 //! The service only says which lines belong together and how they read. Who said it and when is taken from the lines
 //! themselves, and where its answer leaves something out or strays far from what was said, the words stay as they were.
 
-use serde_json::{Deserializer, Value, json};
+use serde_json::{Value, json};
 
 use super::store::Talk;
 use super::{Line, Who};
 use crate::text::fillers;
 use crate::cloud::{self, Target};
+use crate::settings::one_line;
 use crate::tr::tr;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -93,16 +94,12 @@ fn likely(text: &str, said: &str, lang: &str) -> bool {
 
 /// The tidied lines from the service's text. None if it can't be read.
 pub fn read(answer: &str, lines: &[Line]) -> Option<Vec<Line>> {
-    // The object may be in a fence or among other words, so it is looked for from each brace.
-    let v = answer
-        .match_indices('{')
-        .filter_map(|(i, _)| Deserializer::from_str(&answer[i..]).into_iter::<Value>().next()?.ok())
-        .find(|v| v["lines"].as_array().is_some_and(|l| !l.is_empty()))?;
+    let v = cloud::object(answer, |v| v["lines"].as_array().is_some_and(|l| !l.is_empty()))?;
     let mut used = vec![false; lines.len()];
     let mut out: Vec<Line> = Vec::new();
     for item in v["lines"].as_array()? {
         let Some(text) = item["text"].as_str() else { continue };
-        let text = cloud::harmless(text).split_whitespace().collect::<Vec<_>>().join(" ");
+        let text = one_line(&cloud::harmless(text));
         let mut of: Vec<usize> = item["of"].as_array().into_iter().flatten().filter_map(|n| usize::try_from(n.as_u64()?).ok()?.checked_sub(1)).collect();
         of.sort();
         of.dedup();
