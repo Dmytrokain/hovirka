@@ -52,7 +52,7 @@ $notes
 EOF
 }
 
-feed "$dmg" Hovirka.dmg 'sparkle:os="macos"' '<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>' > dist/appcast-macos.xml
+feed "$dmg" Hovirka.dmg 'sparkle:os="macos"' '<sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>' > dist/appcast-macos.xml
 files="$dmg dist/appcast-macos.xml"
 echo "dist/appcast-macos.xml"
 if [ -n "$exe" ]; then

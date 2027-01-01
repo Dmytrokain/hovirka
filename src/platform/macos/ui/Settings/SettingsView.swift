@@ -100,18 +100,13 @@ struct PermissionsBlock: View {
     }
 }
 
-/// Lets the arrows choose, with no ring around the menu: the chosen section shows well enough where one is. Before
-/// macOS 14 the ring can't be left out, so there the arrows are.
+/// Lets the arrows choose, with no ring around the menu: the chosen section shows well enough where one is.
 private struct Arrows: ViewModifier {
     let focused: FocusState<Bool>.Binding
     let move: (MoveCommandDirection) -> Void
 
     func body(content: Content) -> some View {
-        if #available(macOS 14, *) {
-            content.focusable().focusEffectDisabled().focused(focused).onMoveCommand(perform: move)
-        } else {
-            content
-        }
+        content.focusable().focusEffectDisabled().focused(focused).onMoveCommand(perform: move)
     }
 }
 
