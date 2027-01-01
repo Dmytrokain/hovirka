@@ -208,7 +208,7 @@ impl Window {
 
     /// The key of each language, and the microphone. Only its choice: the panel never opens it.
     fn keys_card(&mut self, ui: &mut Ui) {
-        let wanted = self.wanted();
+        let wanted = self.s.models();
         // Lower while a conversation's card takes its share of the screen.
         let high = if self.talk.recording { 36.0 } else { 44.0 };
         card(ui, |ui| {

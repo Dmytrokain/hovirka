@@ -37,7 +37,7 @@ pub extern "C" fn tad_state() -> *mut c_char {
         .iter()
         .map(|p| format!("{{\"need\":{},\"name\":{},\"why\":{},\"access\":{}}}", p.need as i32, js(p.name), js(p.why), js(access(p.access))))
         .collect();
-    let wanted = langs::models_for(&s.binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>());
+    let wanted = s.models();
     let binds: Vec<String> = s
         .binds
         .iter()

@@ -120,6 +120,11 @@ pub enum Slot {
 }
 
 impl Settings {
+    /// The model for each of the chosen languages, in their order: see `langs::models_for`.
+    pub fn models(&self) -> Vec<Option<&'static langs::Model>> {
+        langs::models_for(&self.binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>())
+    }
+
     /// The first of the usual keys that nothing uses yet.
     pub fn free_key(&self) -> Option<Hotkey> {
         Hotkey::firsts().find(|k| self.undo_key != Some(*k) && self.binds.iter().all(|b| b.key != *k))

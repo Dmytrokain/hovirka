@@ -458,7 +458,7 @@ impl Show {
 
     /// The user's first language, with its key and whether it's ready, and hands-free.
     fn key_card(&mut self, w: &mut Window, ui: &mut Ui) {
-        let (Some(b), Some(model)) = (w.s.binds.first().cloned(), w.wanted().first().copied()) else { return };
+        let (Some(b), Some(model)) = (w.s.binds.first().cloned(), w.s.models().first().copied()) else { return };
         card(ui, |ui| {
             row(ui, |ui| {
                 // The key can be chosen right here.
