@@ -1,4 +1,4 @@
-//! Finding a setting by a word: what there is to find. The box is above the menu, the results are drawn by `tabs`.
+//! Finding a setting by a word: what there is to find. The box is above the menu, the results are drawn by `tabs::results`.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
