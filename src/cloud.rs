@@ -265,6 +265,7 @@ pub fn body_of(to: &Target, instructions: &str, material: &str) -> String {
     .to_string()
 }
 
+#[cfg(test)]
 /// The rewritten text from the API's answer, or what to tell the user.
 pub fn answer(service: Service, status: u16, json: &str) -> Result<String, String> {
     answer_to(Job::Rewrite, service, status, json)
@@ -406,6 +407,7 @@ fn quoted(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\r', "\\r"))
 }
 
+#[cfg(test)]
 /// What `curl` reads from its standard input: the key mustn't be among its arguments, which other programs can see.
 pub fn config(to: &Target, key: Option<&str>, body: &str) -> Result<String, String> {
     config_for(Job::Rewrite, to, key, body)
