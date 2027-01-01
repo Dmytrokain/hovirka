@@ -25,7 +25,7 @@ use self::summary::Summaries;
 use crate::platform::TALKS_TITLE;
 use crate::settings::{self, Settings};
 use crate::settings_window::{apply_look, bold, colors, style};
-use crate::talk::store::{Change, Stamp, Store, Talk, stamp};
+use crate::talk::store::{Change, Store, Talk};
 use crate::talk::wire::{self, Now, Order};
 use crate::tr::{self, fill, tr};
 
@@ -47,6 +47,9 @@ enum Tab {
     Text,
     Summary,
 }
+
+/// When a file was written and how long it is: a change of either is a change of the file.
+type Stamp = (Option<SystemTime>, u64);
 
 /// The conversation on screen. It's read again only when its file changes, as an hour of talk has a thousand lines.
 struct Open {
@@ -88,6 +91,10 @@ pub(crate) struct TalkWindow {
     /// The theme and the language the window is in.
     colored: Option<(usize, crate::look::Windows)>,
     titled: tr::Ui,
+}
+
+fn stamp(path: &std::path::Path) -> Option<Stamp> {
+    std::fs::metadata(path).ok().map(|m| (m.modified().ok(), m.len()))
 }
 
 impl TalkWindow {
