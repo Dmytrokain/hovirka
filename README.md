@@ -97,7 +97,7 @@ Download the file for your system from the [latest release](../../releases/lates
 
 | System | How |
 |---|---|
-| **macOS 13+** | Open `Hovirka.dmg` and drag the app to Applications. The first setup asks for **Accessibility** (to see the keys and type) and the **microphone**. |
+| **macOS 14.6+** | Open `Hovirka.dmg` and drag the app to Applications. The first setup asks for **Accessibility** (to see the keys and type) and the **microphone**. |
 | **Windows 10 / 11** | Run `Hovirka-Setup.exe`. No administrator rights needed. |
 | **Linux (X11)** | Install the `.deb`, or unpack the `.tar.gz` into `/`. It needs `curl`. |
 
@@ -299,7 +299,7 @@ A few small corrections are made to what tinyasr returns. It gets 0.3 s of silen
 | `src/settings.rs` | The settings file |
 | `src/settings_window.rs`, `src/settings_window/` | The windows on Windows and Linux, a file for each section |
 | `src/platform/` | Everything that differs between systems; `macos/ui/` is the SwiftUI part, and `macos/bridge/` what it asks of the app |
-| `src/cli.rs` | Checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
+| `src/cli.rs` | The command line. Built with `--features checks`, it also has checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
 
 Keys, microphone, recognition and the label each have their own thread, so none holds up another. The label is redrawn 60 times a second (30 on Linux), only while it is visible. On Windows and Linux the settings window is a separate process: it saves a file, and the running app notices.
 

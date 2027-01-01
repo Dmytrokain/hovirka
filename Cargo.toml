@@ -6,6 +6,10 @@ description = "Offline hold-to-talk dictation"
 license = "GPL-3.0-only"
 publish = false
 
+[features]
+# The developer's checks on the command line, such as `--live` and `--type`. Never in a release.
+checks = []
+
 [dependencies]
 tinyasr = { path = "vendor/tinyasr" }
 cpal = "0.18.2"

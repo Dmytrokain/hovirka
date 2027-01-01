@@ -1,6 +1,6 @@
 //! Rewriting a text with Claude, GPT or a server of the user's own. The only place that sends anything the user said.
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv6Addr};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
@@ -187,6 +187,8 @@ pub const SERVER_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// The most bytes of an answer: a server gone wrong mustn't fill the memory.
 const MOST: usize = 10_000_000;
+/// The most characters to type: more would go on for minutes, and nobody dictates that much.
+const MOST_TYPED: usize = 20_000;
 
 fn timeout(service: Service) -> Duration {
     match service {
@@ -250,8 +252,16 @@ pub fn answer(service: Service, status: u16, json: &str) -> Result<String, Strin
     let text = text.replace("\r\n", "\n").replace('\r', "\n").replace('\t', " ").replace(|c: char| c.is_control() && c != '\n', "");
     match text.trim() {
         "" => Err(fill("{who}'s answer is empty", &[("who", tr(service.who()))])),
+        t if t.chars().count() > MOST_TYPED => Err(fill("{who}'s answer is too long", &[("who", tr(service.who()))])),
         t => Ok(t.to_string()),
     }
+}
+
+/// Everything, or None if it's more than `most` bytes.
+fn read_up_to(from: impl Read, most: usize) -> Option<Vec<u8>> {
+    let mut all = Vec::new();
+    from.take(most as u64 + 1).read_to_end(&mut all).ok();
+    (all.len() <= most).then_some(all)
 }
 
 fn claude_text(v: &Value) -> Result<String, String> {
@@ -407,9 +417,15 @@ pub fn rewrite(to: &Target, key: Option<&str>, said: &str, request: &str) -> Res
     let mut child = curl.spawn().map_err(|_| tr("curl can't be started"))?;
     // Closed right after, so that curl knows it has everything. If it's gone already, its exit code says why.
     _ = child.stdin.take().map(|mut s| s.write_all(config.as_bytes()));
-    let out = child.wait_with_output().map_err(|_| tr("curl failed"))?;
-    if !out.status.success() {
-        return Err(match out.status.code() {
+    // Before version 8.4, curl itself notices an answer that is too long only if its length is announced.
+    let Some(out) = child.stdout.take().and_then(|o| read_up_to(o, MOST)) else {
+        _ = child.kill();
+        _ = child.wait();
+        return Err(failed("{who}'s answer is too long"));
+    };
+    let status = child.wait().map_err(|_| tr("curl failed"))?;
+    if !status.success() {
+        return Err(match status.code() {
             // The same code for not connecting in time, which is soon.
             Some(28) if started.elapsed() > timeout(service) / 2 => failed("{who} took too long to answer"),
             // The internet has nothing to do with a server this close.
@@ -420,7 +436,7 @@ pub fn rewrite(to: &Target, key: Option<&str>, said: &str, request: &str) -> Res
             code => fill("the connection to {who} broke (curl error {code})", &[("who", who), ("code", &code.unwrap_or(-1).to_string())]),
         });
     }
-    let out = String::from_utf8_lossy(&out.stdout);
+    let out = String::from_utf8_lossy(&out);
     let (json, status) = out.rsplit_once('\n').ok_or_else(|| failed("{who}'s answer can't be read"))?;
     answer(service, status.trim().parse().unwrap_or(0), json)
 }
@@ -432,6 +448,15 @@ mod tests {
     use std::thread::JoinHandle;
 
     use super::*;
+
+    #[test]
+    fn an_answer_has_a_limit() {
+        let json = |n| json!({"stop_reason": "end_turn", "content": [{"type": "text", "text": "ї".repeat(n)}]}).to_string();
+        assert!(answer(Service::Claude, 200, &json(MOST_TYPED)).is_ok());
+        assert!(answer(Service::Claude, 200, &json(MOST_TYPED + 1)).is_err());
+        assert_eq!(read_up_to(&b"12345"[..], 5).as_deref(), Some(&b"12345"[..]));
+        assert_eq!(read_up_to(std::io::repeat(0), 5), None);
+    }
 
     #[test]
     fn an_answer_has_no_control_characters() {
