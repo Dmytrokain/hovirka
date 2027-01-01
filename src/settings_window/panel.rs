@@ -496,6 +496,7 @@ mod tests {
 
     /// With a conversation recorded, all of the panel is still on a screen 720 points high.
     #[test]
+    #[cfg(windows)] // the only system that shows this panel, with its own font
     fn a_recording_panel_fits_a_low_screen() {
         let folder = std::env::temp_dir().join(format!("hovirka-panel-{}", std::process::id()));
         let now = wire::Now { id: "x".into(), recording: true, others_quiet: true, problem: "Не вдалося записати рядок розмови".repeat(4), ..Default::default() };

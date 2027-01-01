@@ -4,6 +4,7 @@ use super::screen::Screen;
 use crate::settings;
 use crate::settings_window::{Mode, Window, search};
 use crate::talk::store::Keep;
+#[cfg(not(target_os = "macos"))]
 use crate::talk::wire::{self, Now, Order};
 
 struct Corner(Window, Screen, PathBuf);
@@ -20,7 +21,8 @@ impl Corner {
         _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let mut w = Window::new(mode);
-        w.take(settings::parse("hold=Right Alt|en\nhold=Right Ctrl|uk"));
+        let keys = if cfg!(target_os = "macos") { ["Right Option", "Right Command"] } else { ["Right Alt", "Right Ctrl"] };
+        w.take(settings::parse(&format!("hold={}|en\nhold={}|uk", keys[0], keys[1])));
         w.talks = folder.clone();
         Corner(w, Screen::new(width, 700.0), folder)
     }
@@ -35,6 +37,7 @@ impl Corner {
 }
 
 #[test]
+#[cfg(not(target_os = "macos"))] // the Mac's panel is native
 fn the_panel_records_and_ends_it() {
     let mut c = Corner::new("panel", Mode::Panel, 340.0);
     c.rest();

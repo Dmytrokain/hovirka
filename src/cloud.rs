@@ -402,6 +402,11 @@ fn failure(service: Service, status: u16, v: &Value) -> String {
     fill(why, &[("who", who), ("site", site.unwrap_or_default()), ("status", &status.to_string())])
 }
 
+/// Before version 8, curl leaves out a line of its config longer than 100 KB, and says nothing. That is some 50 000 Cyrillic
+/// letters, or fewer with what has to be escaped. Ubuntu 22.04 has such a one; Windows and macOS have newer ones.
+#[cfg(unix)]
+const LONG: usize = 40_000;
+
 /// A value of curl's config file: in quotes, and never more than one line.
 fn quoted(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\r', "\\r"))
@@ -414,6 +419,11 @@ pub fn config(to: &Target, key: Option<&str>, body: &str) -> Result<String, Stri
 }
 
 fn config_for(job: Job, to: &Target, key: Option<&str>, body: &str) -> Result<String, String> {
+    config_with(job, to, key, &format!("data-raw = {}", quoted(body)))
+}
+
+/// `data`: the line that says what to send.
+fn config_with(job: Job, to: &Target, key: Option<&str>, data: &str) -> Result<String, String> {
     let url = to.url()?;
     let key = key.filter(|k| !k.is_empty());
     let auth = match to.service {
@@ -431,10 +441,9 @@ fn config_for(job: Job, to: &Target, key: Option<&str>, body: &str) -> Result<St
     let local = if to.place() == Place::Away { "" } else { "noproxy = \"*\"\n" };
     Ok(format!(
         "url = {}\nproto = \"{proto}\"\ngloboff\n{local}silent\nconnect-timeout = 5\nmax-time = {}\nmax-filesize = {MOST}\n\
-         {auth}header = \"content-type: application/json\"\ndata-raw = {}\nwrite-out = \"\\n%{{http_code}}\"\n",
+         {auth}header = \"content-type: application/json\"\n{data}\nwrite-out = \"\\n%{{http_code}}\"\n",
         quoted(&url),
         timeout(job, to.service).as_secs(),
-        quoted(body),
     ))
 }
 
@@ -481,14 +490,28 @@ fn call(job: Job, to: &Target, key: Option<&str>, body: &str) -> Result<String, 
         None if service != Service::Server => return Err(tr("there is no API key, add one in the settings").into()),
         _ => {}
     }
-    let config = config_for(job, to, key, body)?;
     let mut curl = platform::curl();
     // `-q` comes first: someone's `.curlrc` could log the call or send it elsewhere.
     curl.args(["-q", "--config", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    #[cfg(unix)]
+    let (config, long) = if body.len() > LONG {
+        // Through the one stream that is left, as curl is silent: nothing of it is among the arguments or on the disk.
+        let (from, into) = std::io::pipe().map_err(|_| tr("curl can't be started"))?;
+        curl.stderr(from);
+        (config_with(job, to, key, "data-binary = \"@/dev/fd/2\"")?, Some(into))
+    } else {
+        (config_for(job, to, key, body)?, None)
+    };
+    #[cfg(windows)]
+    let config = config_for(job, to, key, body)?;
     let started = Instant::now();
     let mut child = curl.spawn().map_err(|_| tr("curl can't be started"))?;
+    // It keeps an end of the pipe, and writing to a curl that is gone would then never end.
+    drop(curl);
     // Closed right after, so that curl knows it has everything. If it's gone already, its exit code says why.
     _ = child.stdin.take().map(|mut s| s.write_all(config.as_bytes()));
+    #[cfg(unix)]
+    drop(long.map(|mut s| s.write_all(body.as_bytes())));
     // Before version 8.4, curl itself notices an answer that is too long only if its length is announced.
     let Some(out) = child.stdout.take().and_then(|o| read_up_to(o, MOST)) else {
         _ = child.kill();
