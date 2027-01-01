@@ -1,0 +1,173 @@
+//! The conversation being recorded, on a thread of its own: takes the window's and the menu's orders, has the `Desk`
+//! carry them out, and tells the window. The app records, so the window may be closed meanwhile.
+
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::time::{Duration, Instant};
+
+#[cfg(not(target_os = "macos"))]
+use crate::settings_window;
+use crate::talk::desk::{Control, Desk};
+use crate::talk::record::{Event, Recording};
+use crate::talk::store::Store;
+use crate::talk::wire::{self, Now, Order};
+use crate::tr::tr;
+use crate::{clock, platform, settings};
+
+/// How often the orders and the recording are looked at.
+const LOOK: Duration = Duration::from_millis(200);
+/// How long quitting waits for the last lines.
+const LAST_LINES: Duration = Duration::from_secs(3);
+/// And for the thread itself, which may be busy opening the devices. Less than `--quit` waits for the app.
+const QUIT: Duration = Duration::from_secs(4);
+
+enum Ask {
+    Finish,
+    /// The app quits: answer once all is written.
+    Quit(Sender<()>),
+}
+
+static ASK: OnceLock<Sender<Ask>> = OnceLock::new();
+/// Whether there is a conversation that can be finished, for the menu.
+static RECORDING: AtomicBool = AtomicBool::new(false);
+
+/// Where the conversations are, for the app and its windows.
+pub fn talks_folder() -> PathBuf {
+    platform::data_dir().join("talks") // not translated
+}
+
+pub fn recording_talk() -> bool {
+    RECORDING.load(Relaxed)
+}
+
+/// Finishes the conversation being recorded, if there is one. Doesn't wait.
+pub fn finish_talk() {
+    _ = ASK.get().map(|a| a.send(Ask::Finish));
+}
+
+/// Before the app ends: finishes a recording, waits a few seconds for its last lines, and deletes what is kept only
+/// until then. Takes a while, so not for the thread with the keys while they are listened to.
+pub fn quit_talk() {
+    let Some(ask) = ASK.get() else { return };
+    let (done, wait) = channel();
+    if ask.send(Ask::Quit(done)).is_ok() {
+        _ = wait.recv_timeout(QUIT);
+    }
+}
+
+/// Opens the window with the conversations.
+#[cfg(not(target_os = "macos"))]
+pub fn open_talks() {
+    if let Err(e) = settings_window::open("--talks") {
+        platform::message(&e);
+    }
+}
+
+/// The Mac's window is native, and not there yet.
+#[cfg(target_os = "macos")]
+pub fn open_talks() {}
+
+pub(super) fn start() {
+    let (to, asks) = channel();
+    _ = ASK.set(to);
+    std::thread::spawn(move || run(asks));
+}
+
+/// What was last shown and told, so that nothing is done while nothing changes.
+#[derive(Default)]
+struct Told {
+    now: Now,
+    listening: bool,
+    recording: bool,
+}
+
+impl Told {
+    fn tell(&mut self, desk: &Desk, folder: &Path) {
+        let (listening, recording) = (desk.listening(), desk.now().recording && !desk.finishing());
+        if (listening, recording) != (self.listening, self.recording) {
+            (self.listening, self.recording) = (listening, recording);
+            RECORDING.store(recording, Relaxed);
+            platform::show_recording(listening);
+        }
+        // While recording, each time, paused too: the window takes silence for the end.
+        let now = desk.now();
+        if now.recording || *now != self.now {
+            self.now = now.clone();
+            if let Err(e) = wire::tell(folder, now) {
+                eprintln!("conversation: {e}");
+            }
+        }
+    }
+}
+
+fn run(asks: Receiver<Ask>) {
+    let folder = talks_folder();
+    let store = Store { folder: folder.clone() };
+    let mut desk = Desk::new(store.clone());
+    let mut told = Told::default();
+    let forget = |desk: &Desk, quitting| {
+        let now = desk.now().recording.then_some(desk.now().id.as_str());
+        store.forget(settings::get().talk_keep, clock::now().days, quitting, now);
+    };
+    // As when quitting: the app may have crashed the last time.
+    forget(&desk, true);
+    let mut day = clock::now().days;
+    loop {
+        let ask = asks.recv_timeout(LOOK);
+        if let Some(order) = wire::take(&folder) {
+            carry_out(&mut desk, order, &mut told);
+        }
+        match ask {
+            Ok(Ask::Finish) => carry_out(&mut desk, Order::Finish, &mut told),
+            Ok(Ask::Quit(done)) => {
+                carry_out(&mut desk, Order::Finish, &mut told);
+                let since = Instant::now();
+                while desk.finishing() && since.elapsed() < LAST_LINES {
+                    std::thread::sleep(Duration::from_millis(20));
+                    desk.poll();
+                }
+                desk.cut_off();
+                told.tell(&desk, &folder);
+                forget(&desk, true);
+                // The thread goes on: the system may yet change its mind about shutting down.
+                _ = done.send(());
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+        desk.poll();
+        told.tell(&desk, &folder);
+        if clock::now().days != day {
+            day = clock::now().days;
+            forget(&desk, false);
+        }
+    }
+}
+
+fn carry_out(desk: &mut Desk, order: Order, told: &mut Told) {
+    desk.order(order, &clock::stamp(), |events| {
+        // The dot from before the microphone opens, which may take a while.
+        told.listening = true;
+        platform::show_recording(true);
+        record(events)
+    });
+}
+
+/// Starts recording as the settings say.
+fn record(events: Sender<Event>) -> Result<Box<dyn Control>, String> {
+    let s = settings::get();
+    let mut langs: Vec<String> = s.talk_lang.map_or_else(|| s.binds.into_iter().map(|b| b.lang).collect(), |l| vec![l]);
+    // Two keys may be for one language.
+    let mut seen = Vec::new();
+    langs.retain(|l| !seen.contains(l) && {
+        seen.push(l.clone());
+        true
+    });
+    if langs.is_empty() {
+        return Err(tr("No languages chosen").to_string());
+    }
+    let recording = Recording::start(langs, s.mic, s.talk_echo, events)?;
+    Ok(Box::new(recording))
+}

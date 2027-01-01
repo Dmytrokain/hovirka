@@ -12,17 +12,28 @@ pub fn days(year: i64, month: u32, day: u32) -> i64 {
     before_year + (153 * month + 2) / 5 + i64::from(day) - 1 - 719_468
 }
 
-#[cfg(windows)]
 pub fn now() -> Now {
+    let [year, month, day, hour, _] = read();
+    Now { month, day, hour, days: days(i64::from(year), month, day) }
+}
+
+/// The date and time as people read it: "2027-01-31 18:05".
+pub fn stamp() -> String {
+    let [year, month, day, hour, minute] = read();
+    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}")
+}
+
+/// Year, month, day, hour and minute.
+#[cfg(windows)]
+fn read() -> [u32; 5] {
     let mut t = windows_sys::Win32::Foundation::SYSTEMTIME::default();
     // SAFETY: it only writes into the structure it is given.
     unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut t) };
-    let (month, day) = (u32::from(t.wMonth), u32::from(t.wDay));
-    Now { month, day, hour: u32::from(t.wHour), days: days(i64::from(t.wYear), month, day) }
+    [t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute].map(u32::from)
 }
 
 #[cfg(unix)]
-pub fn now() -> Now {
+fn read() -> [u32; 5] {
     use std::ffi::{c_char, c_int, c_long};
 
     /// `struct tm`, laid out alike in macOS and Linux.
@@ -50,8 +61,7 @@ pub fn now() -> Now {
     // SAFETY: all of `Tm` may be zero, and `localtime_r` only writes into it.
     let mut t: Tm = unsafe { std::mem::zeroed() };
     unsafe { localtime_r(&time, &mut t) };
-    let (month, day) = (t.mon as u32 + 1, t.mday as u32);
-    Now { month, day, hour: t.hour as u32, days: days(i64::from(t.year) + 1900, month, day) }
+    [t.year + 1900, t.mon + 1, t.mday, t.hour, t.min].map(|n| n as u32)
 }
 
 #[cfg(test)]
@@ -70,5 +80,7 @@ mod tests {
     fn knows_the_time() {
         let t = now();
         assert!((1..=12).contains(&t.month) && (1..=31).contains(&t.day) && t.hour < 24 && t.days > 20_000, "{t:?}");
+        let s = stamp();
+        assert!(s.len() == 16 && s.starts_with("20") && &s[10..11] == " " && &s[13..14] == ":", "{s}");
     }
 }
