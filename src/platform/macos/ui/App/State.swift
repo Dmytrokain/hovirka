@@ -191,6 +191,7 @@ struct AppState: Decodable, Equatable {
     let model: String
     let urlError: String
     let staysHere: Bool
+    let unencrypted: Bool
     let testing: Bool
     let testOk: Bool
     let testError: String

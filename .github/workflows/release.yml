@@ -3,7 +3,9 @@
 # For a new release, raise the version in Cargo.toml (and res/app.rc). Pushes with a released version only
 # go through CI. It can also be started by hand from the Actions tab.
 #
-# Needs these repository secrets:
+# Before it is published, the owner approves it on GitHub, in the environment "release", which only main can use.
+#
+# Needs these secrets, best of that environment:
 #   MACOS_CERT_P12       the app's signing certificate with its key, exported as .p12, in base64
 #   MACOS_CERT_PASSWORD  the .p12's password
 #   SPARKLE_ED_KEY       the update key, 32 random bytes in base64, whose public half is in Info.plist and update.rs
@@ -114,6 +116,8 @@ jobs:
   # them could take the keys.
   publish:
     needs: [version, windows, linux, macos, models]
+    # Waits until the owner approves it on GitHub: installed apps update to what is published here.
+    environment: release
     # Intel: the queue for the Apple silicon ones (macos-latest) can be too long. The app is built for both.
     runs-on: macos-15-intel
     permissions:

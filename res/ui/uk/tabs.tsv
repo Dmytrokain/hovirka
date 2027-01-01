@@ -117,6 +117,7 @@ Say the name once in each of your languages, and Hovirka learns how it’s heard
 The text of that dictation goes to Anthropic, with your API key and at your cost. Get a key at platform.claude.com.	Текст такого диктування надсилається до Anthropic з вашим ключем API і вашим коштом. Ключ можна отримати на platform.claude.com.
 The text of that dictation goes to OpenAI, with your API key and at your cost. Get a key at platform.openai.com.	Текст такого диктування надсилається до OpenAI з вашим ключем API і вашим коштом. Ключ можна отримати на platform.openai.com.
 This address is on your computer, so the text stays there.	Ця адреса на вашому комп’ютері, тож текст нікуди не надсилається.
+The text of that dictation goes to the server at this address, and the key too, but not encrypted: others in the same network could read them. If your server can, use https://.	Текст такого диктування й ключ ідуть на сервер за цією адресою без шифрування: їх можуть прочитати інші в тій самій мережі. Якщо ваш сервер уміє, вкажіть https://.
 The text of that dictation goes to the server at this address.	Текст такого диктування надсилається на сервер за цією адресою.
 For any server that understands OpenAI’s format, such as Ollama. {where}	Для будь-якого сервера, що розуміє формат OpenAI, як-от Ollama. {where}
 API key	Ключ API

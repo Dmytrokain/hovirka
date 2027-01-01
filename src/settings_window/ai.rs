@@ -218,6 +218,8 @@ impl Window {
             Service::Server => {
                 let to = if self.server().stays_here() {
                     "This address is on your computer, so the text stays there."
+                } else if self.server().unencrypted() {
+                    "The text of that dictation goes to the server at this address, and the key too, but not encrypted: others in the same network could read them. If your server can, use https://."
                 } else {
                     "The text of that dictation goes to the server at this address."
                 };

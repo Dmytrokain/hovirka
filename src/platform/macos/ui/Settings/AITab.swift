@@ -201,6 +201,7 @@ struct RewritingSection: View {
         if service == 1 { return tr("The text of that dictation goes to OpenAI, with your API key and at your cost. Get a key at platform.openai.com.") }
         guard let s, !s.server.isEmpty else { return ollama("") }
         if s.staysHere { return ollama(tr("This address is on your Mac, so the text stays there.")) }
+        if s.unencrypted { return ollama(tr("The text of that dictation goes to the server at this address, and the key too, but not encrypted: others in the same network could read them. If your server can, use https://.")) }
         return ollama(s.urlError.isEmpty ? tr("The text of that dictation goes to the server at this address.") : "")
     }
 

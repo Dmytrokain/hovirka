@@ -98,6 +98,11 @@ impl Target {
         self.place() == Place::Here
     }
 
+    /// Whether others in the user's network could read the text, and the key with it.
+    pub fn unencrypted(&self) -> bool {
+        self.place() == Place::Nearby && self.origin().is_some_and(|o| o.starts_with("http:"))
+    }
+
     /// Claude and GPT are always away, and so is an address that can't be read.
     fn place(&self) -> Place {
         match self.service {
@@ -249,7 +254,9 @@ pub fn answer(service: Service, status: u16, json: &str) -> Result<String, Strin
         _ => chat_text(service, &v)?,
     };
     // It's typed into whatever program has the focus, where a control character could act as a key.
-    let text = text.replace("\r\n", "\n").replace('\r', "\n").replace('\t', " ").replace(|c: char| c.is_control() && c != '\n', "");
+    let text = text.replace("\r\n", "\n").replace(['\r', '\u{2028}', '\u{2029}'], "\n").replace('\t', " ");
+    // Nor should it read otherwise than it is: the marks that turn the order of letters around go too.
+    let text = text.replace(|c: char| c.is_control() && c != '\n' || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'), "");
     match text.trim() {
         "" => Err(fill("{who}'s answer is empty", &[("who", tr(service.who()))])),
         t if t.chars().count() > MOST_TYPED => Err(fill("{who}'s answer is too long", &[("who", tr(service.who()))])),
@@ -460,8 +467,8 @@ mod tests {
 
     #[test]
     fn an_answer_has_no_control_characters() {
-        let json = json!({"stop_reason": "end_turn", "content": [{"type": "text", "text": "a\u{1b}[2J\u{3}\u{8}b\tc\r\nd\u{9b}"}]});
-        assert_eq!(answer(Service::Claude, 200, &json.to_string()).as_deref(), Ok("a[2Jb c\nd"));
+        let json = json!({"stop_reason": "end_turn", "content": [{"type": "text", "text": "a\u{1b}[2J\u{3}\u{8}b\tc\r\nd\u{9b}\u{2028}e\u{202e}"}]});
+        assert_eq!(answer(Service::Claude, 200, &json.to_string()).as_deref(), Ok("a[2Jb c\nd\ne"));
     }
 
     const CLAUDE: Target = Target { service: Service::Claude, address: String::new(), model: String::new() };

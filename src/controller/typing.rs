@@ -94,7 +94,7 @@ pub(super) fn rewrite(said: &str, request: &str, original: String, lang: &str) {
     send(Msg::Rewriting(to.service));
     let answer = cloud::ask(&to, said, request);
     let (text, undone, mut why) = match answer {
-        Ok(a) => (text::last(&a, app.as_deref(), &settings::get()), Some(original.clone()), None),
+        Ok(a) => (text::rewritten(&a, app.as_deref(), &settings::get()), Some(original.clone()), None),
         Err(e) => (original.clone(), None, Some(fill("Not rewritten: {error}", &[("error", &e)]))),
     };
     let mut typed = false;

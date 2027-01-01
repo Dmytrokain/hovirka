@@ -209,7 +209,8 @@ Then end a dictation with a request:
 - **Only that dictation's text is sent**, and with Claude or GPT you pay them for it. The app looks for the request on your computer, and only at the end of what you say. Snippets are left out of what is sent.
 - The undo key brings back what you said; pressed again, it deletes that too.
 - If there is no answer, what you said is typed, and the app tells you why. If you switch windows meanwhile, nothing is typed there: the text is kept as the last text.
-- A server on the internet needs an `https://` address. Plain `http://` works only on your computer and in your own network.
+- A server on the internet needs an `https://` address. Plain `http://` works only on your computer and in your own network, where others could then read the text and the key; the settings say so.
+- In a terminal the answer is typed as one line, as a line break would run it. The terminals inside editors such as VS Code can't be told apart.
 - The keys are kept by the system, a separate one for each service: in the Credential Manager, the Keychain, or on Linux the Secret Service, which needs `secret-tool` (the package `libsecret-tools` or `libsecret`). The key of your own server is only ever sent to the address you saved it for.
 
 ### Make it yours

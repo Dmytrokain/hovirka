@@ -147,12 +147,13 @@ fn state_of_new(s: &Settings) -> String {
         .collect();
     let (styles, slang, keys, look) = (styles::state(s, &to), slang::state(s), hotkeys::state(), look_tab::state(&s.look));
     format!(
-        "{styles},{slang},{keys},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{}",
+        "{styles},{slang},{keys},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"unencrypted\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{}",
         s.service as usize,
         js(&s.server),
         js(&s.model),
         js(&url_error),
         !s.server.is_empty() && to.stays_here(),
+        to.unencrypted(),
         js(&error),
         js(&s.name),
         !s.name.is_empty() && letters < 3,
