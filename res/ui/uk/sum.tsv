@@ -1,3 +1,10 @@
 Made by AI: {who}, {when}	Згенеровано ШІ: {who}, {when}
 Agreed	Домовилися
 To do	Що зробити
+Me	Я
+Others	Інші
+Claude declined to summarize this	Claude відмовляється робити підсумок
+{who} declined to summarize this	{who} відмовляється робити підсумок
+the conversation is too long for {who}	{who}: розмова задовга
+the summary can't be read, try again	не вдалося прочитати підсумок, спробуйте ще раз
+there is nothing to sum up	нема з чого робити підсумок
