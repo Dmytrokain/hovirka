@@ -48,10 +48,6 @@ pub use linux::*;
 mod secrets;
 pub use secrets::{secret, set_secret};
 
-/// The Mac's menu bar is drawn in Swift, which doesn't know of conversations yet.
-#[cfg(target_os = "macos")]
-pub fn show_recording(_: bool) {}
-
 #[cfg(unix)]
 mod single;
 pub mod text;

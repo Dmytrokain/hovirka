@@ -2,6 +2,7 @@
 //! The state goes as JSON text, which Swift decodes; every other call is a small command.
 
 mod find;
+mod hear;
 mod hotkeys;
 mod languages;
 mod look_tab;
@@ -13,12 +14,13 @@ mod slang;
 mod stage;
 mod state;
 mod styles;
+mod talks;
 mod words_tab;
 
 use std::ffi::{CStr, CString, c_char};
 use std::sync::atomic::Ordering::Relaxed;
 
-pub use menubar::show_state;
+pub use menubar::{show_recording, show_state};
 use stage::{COMMANDS_CHOSEN, FILLERS_CHOSEN};
 
 use super::{Need, Recording};
@@ -32,6 +34,7 @@ unsafe extern "C" {
     pub fn tad_ui_open_settings();
     pub fn tad_ui_open_setup();
     pub fn tad_ui_open_news();
+    pub fn tad_ui_open_talks();
     /// Reads the state again at once, not at the next half second.
     fn tad_ui_refresh();
     /// Draws the menu bar icon for the new state.
@@ -180,7 +183,17 @@ pub extern "C" fn tad_ask_permission(need: i32) {
     super::ask_permission(if need == Need::Microphone as i32 { Need::Microphone } else { Need::Accessibility });
 }
 
+/// Returns at once: the app ends when a conversation's last lines are written.
 #[unsafe(no_mangle)]
 pub extern "C" fn tad_quit() {
-    super::single::exit()
+    std::thread::spawn(|| {
+        super::end_talk();
+        super::on_main(|_| super::single::exit());
+    });
+}
+
+/// For when the system ends the app: a shutdown, or an update. Waits, so not on the main thread.
+#[unsafe(no_mangle)]
+pub extern "C" fn tad_quit_talk() {
+    super::end_talk();
 }

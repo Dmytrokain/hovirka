@@ -5,12 +5,13 @@ import SwiftUI
 
 /// The sections, each by the name `search` and `features::Feature::section` give it.
 enum SettingsTab: String, CaseIterable {
-    case languages, dictation, words, slang, snippets, apps, ai, look, help // not translated
+    case languages, dictation, talks, words, slang, snippets, apps, ai, look, help // not translated
 
     var title: String {
         switch self {
         case .languages: return tr("Languages")
         case .dictation: return tr("Dictation")
+        case .talks: return tr("Conversations")
         case .words: return tr("Words")
         case .slang: return tr("Slang")
         case .snippets: return tr("Snippets")
@@ -35,6 +36,7 @@ enum SettingsTab: String, CaseIterable {
         switch self {
         case .languages: return "globe"
         case .dictation: return "mic"
+        case .talks: return "bubble.left.and.bubble.right"
         case .words: return "textformat"
         case .slang: return "bubble.left"
         case .snippets: return "text.alignleft"
@@ -212,6 +214,7 @@ struct SettingsView: View {
                     switch tabs.tab {
                     case .languages: LanguagesTab()
                     case .dictation: DictationTab()
+                    case .talks: TalksTab()
                     case .words: WordsTab()
                     case .slang: SlangTab()
                     case .snippets: SnippetsTab()

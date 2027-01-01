@@ -10,24 +10,13 @@ use eframe::egui::{self, Ui};
 use super::{TalkWindow, trouble};
 use crate::settings_window::quiet;
 use crate::talk::store::Talk;
-use crate::tr::{fill, tr};
+use crate::tr::fill;
 
 #[derive(Default)]
 pub(super) struct Saving {
     /// The dialog is open: where it was saved, None if the user thought better of it, or why it couldn't be.
     waiting: Option<Receiver<Result<Option<PathBuf>, String>>>,
     said: Option<Result<String, String>>,
-}
-
-/// A file's name from the conversation's own name and date, with nothing that a system refuses.
-fn file_name(talk: &Talk) -> String {
-    let title = if talk.title.is_empty() { tr("Conversation") } else { &talk.title };
-    let clean: String = title.chars().map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { ' ' } else { c }).take(80).collect();
-    let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
-    // A name that begins with a dot is hidden on Linux.
-    let clean = clean.trim_start_matches('.').trim();
-    let date: String = talk.began.chars().take(10).filter(|c| c.is_ascii_digit() || *c == '-').collect();
-    format!("{clean} {date}").trim().to_string() + ".txt"
 }
 
 /// The text as the system's editors expect it.
@@ -43,7 +32,7 @@ impl TalkWindow {
         }
         self.commit();
         let talk = self.store.read(&talk.id).unwrap_or_else(|| talk.clone());
-        let (name, text) = (file_name(&talk), contents(&talk));
+        let (name, text) = (talk.file_name(), contents(&talk));
         let owner = owner();
         let (tx, rx) = channel();
         let ctx = ctx.clone();
@@ -152,16 +141,4 @@ fn free(at: &Path) -> PathBuf {
     let stem = at.with_extension("");
     let numbered = (2..).map(|n| PathBuf::from(format!("{} ({n}).txt", stem.display())));
     std::iter::once(at.to_path_buf()).chain(numbered).find(|p| !p.exists()).unwrap_or_else(|| at.into())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_files_name_is_one_the_system_takes() {
-        let talk = Talk { title: r#"..Plan: "A/B" <now>?"#.into(), began: "2027-01-01 11:02".into(), ..Talk::default() };
-        assert_eq!(file_name(&talk), "Plan A B now 2027-01-01.txt");
-        assert_eq!(file_name(&Talk { began: "2027-01-01 11:02".into(), ..Talk::default() }), "Conversation 2027-01-01.txt");
-    }
 }

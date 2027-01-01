@@ -19,13 +19,6 @@ fn keep_name(keep: Keep) -> &'static str {
     }
 }
 
-/// The day a conversation began, from "2027-01-31 18:05", as `Store::forget` takes it.
-fn day(began: &str) -> Option<i64> {
-    let mut date = began.get(..10)?.split('-').map(|n| n.parse::<u16>().ok());
-    let (year, month, day) = (date.next()??, date.next()??, date.next()??);
-    ((1..=12).contains(&month) && (1..=31).contains(&day)).then(|| clock::days(year.into(), month.into(), day.into()))
-}
-
 impl Window {
     pub(super) fn talks_tab(&mut self, ui: &mut Ui) {
         section(ui, tr("Conversations"));
@@ -62,11 +55,9 @@ impl Window {
             return n;
         }
         let now = wire::now(&self.talks);
-        let today = clock::now().days;
-        let all = Store { folder: self.talks.clone() }.all();
         // The one being recorded stays.
-        let saved = all.iter().filter(|t| !(now.recording && t.id == now.id));
-        let n = saved.filter(|t| keep == Keep::Session || day(&t.began).is_some_and(|d| today - d > 30)).count();
+        let recorded = now.recording.then_some(now.id.as_str());
+        let n = Store { folder: self.talks.clone() }.old(keep, clock::now().days, true, recorded).len();
         self.doomed = Some((keep, Instant::now(), n));
         n
     }

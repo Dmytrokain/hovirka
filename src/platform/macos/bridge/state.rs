@@ -72,7 +72,8 @@ pub extern "C" fn tad_state() -> *mut c_char {
     let guide = state_of_guide(&s, key.saved);
     let rows = words_tab::state(&s);
     give(format!(
-        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"mic\":{},\"autostart\":{},\"greet\":{},\"sounds\":{},\"moving\":{},\"milestones\":{},\"recent\":[{}],\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},{rows},{guide},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
+        "{{{},\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"mic\":{},\"autostart\":{},\"greet\":{},\"sounds\":{},\"moving\":{},\"milestones\":{},\"recent\":[{}],\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},{rows},{guide},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
+        state_of_talks(&s),
         listening && permitted && all_ready && !s.binds.is_empty(),
         controller::paused(),
         perms.join(","),
@@ -96,6 +97,17 @@ pub extern "C" fn tad_state() -> *mut c_char {
         key.busy,
         js(&key.problem)
     ))
+}
+
+/// The settings of the conversations.
+fn state_of_talks(s: &Settings) -> String {
+    format!(
+        "\"talkLang\":{},\"talkRemind\":{},\"talkEcho\":{},\"talkKeep\":{}",
+        js(s.talk_lang.as_deref().unwrap_or("")),
+        s.talk_remind,
+        s.talk_echo,
+        s.talk_keep as usize
+    )
 }
 
 /// The language of the windows, the list of features and the tip about one.

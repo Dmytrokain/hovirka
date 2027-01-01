@@ -103,3 +103,32 @@ void tad_stage_play(int32_t window, int32_t demo);
 void tad_stage_press(int32_t window);
 void tad_stage_release(int32_t window);
 char *tad_stage_view(int32_t window, const char *say, const char *types);
+
+// Conversations. The app records them; what it's doing reads one tiny file, so it may be asked on the main thread.
+char *tad_talk_now(void);
+// The saved ones, and one of them unless its file still has the version given. Both read files: not on the main thread.
+char *tad_talks(void);
+char *tad_talk(const char *id, const char *have);
+// The bars before a recording: the devices are open while this is asked with true, again and again.
+char *tad_hear(bool want);
+void tad_talk_start(void);
+// 1 pause, 2 resume, 3 finish. This and the changes return what went wrong, empty if nothing did.
+char *tad_talk_order(int32_t order);
+// A side is 0 for me, 1 for the others.
+char *tad_talk_fix(const char *id, int32_t side, float from, const char *was, const char *text);
+char *tad_talk_title(const char *id, const char *title);
+char *tad_talk_name(const char *id, int32_t side, const char *name);
+char *tad_talk_done(const char *id, int32_t index, bool done);
+char *tad_talk_delete(const char *id);
+char *tad_talk_text(const char *id);
+void tad_sum_make(const char *id);
+// Reads every conversation: not on the main thread.
+int32_t tad_talks_doomed(void);
+void tad_set_talk_lang(const char *code);
+void tad_set_talk_remind(bool on);
+void tad_set_talk_echo(bool on);
+void tad_set_talk_keep(int32_t keep);
+// Whether the menu bar icon has the red dot of a recording.
+bool tad_talk_dot(void);
+// Finishes a conversation before the system ends the app. Waits, so not on the main thread.
+void tad_quit_talk(void);

@@ -44,11 +44,13 @@ pub fn talks_folder() -> PathBuf {
     platform::data_dir().join("talks") // not translated
 }
 
+#[cfg_attr(target_os = "macos", allow(dead_code))] // for the tray menu
 pub fn recording_talk() -> bool {
     RECORDING.load(Relaxed)
 }
 
 /// Finishes the conversation being recorded, if there is one. Doesn't wait.
+#[cfg_attr(target_os = "macos", allow(dead_code))] // for the tray menu
 pub fn finish_talk() {
     _ = ASK.get().map(|a| a.send(Ask::Finish));
 }
@@ -93,9 +95,12 @@ pub fn open_talks() {
     }
 }
 
-/// The Mac's window is native, and not there yet.
+/// The Mac's window is native.
 #[cfg(target_os = "macos")]
-pub fn open_talks() {}
+#[cfg_attr(target_os = "macos", allow(dead_code))] // its panel opens it itself
+pub fn open_talks() {
+    platform::open_talks();
+}
 
 pub(super) fn start() {
     let (to, asks) = channel();
