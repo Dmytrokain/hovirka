@@ -18,7 +18,7 @@ struct RecordingCard: View {
                 }
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                     level(tr("Me"), now.mine, themeColor)
-                    level(tr("Others"), now.others, Color.others)
+                    level(tr("Others"), now.others, Color.others(beside: themeColor))
                 }
                 // One line, whatever there is to say; the whole of it on hover.
                 if !said.isEmpty {

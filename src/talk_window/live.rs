@@ -3,7 +3,7 @@
 use eframe::egui::{self, Align, Layout, RichText, ScrollArea, Ui};
 
 use super::icons;
-use super::parts::{bars, recording, side};
+use super::parts::{bars, orange, recording, side};
 use super::{TalkWindow, footed, trouble};
 use crate::settings_window::{accent_button, bold, card, colors, dot, quiet, row};
 use crate::talk::store::Talk;
@@ -67,8 +67,7 @@ impl TalkWindow {
                 ui.vertical(|ui| {
                     ui.set_max_width(ui.available_width() - 180.0);
                     ui.add_space(6.0);
-                    // The warning's own color, as the others' name has it.
-                    let warn = side(ui, Who::Others);
+                    let warn = orange(ui);
                     ui.label(RichText::new(tr("The others weren't heard for a minute")).color(warn).family(bold()));
                     ui.add_space(3.0);
                     ui.label(RichText::new(tr("Check that the call plays on the speakers or headphones chosen in the system.")).size(12.5).color(c.quiet));

@@ -138,6 +138,11 @@ fn asks_the_app_to_record() {
     r.rest();
     r.shows(&["01:12", "Recording", "Good morning!"]);
     assert!(!r.screen.has("The others weren't heard for a minute"));
+    // Reading another one, it's seen that this one is still being recorded, and how to get back.
+    r.click("Mockups");
+    r.shows(&["01:12 · recording"]);
+    assert!(!r.screen.has("Pause"));
+    r.click("Back to the recording");
     r.click("Pause");
     assert_eq!(wire::take(&r.folder), Some(Order::Pause));
     (now.paused, now.others_quiet) = (true, true);

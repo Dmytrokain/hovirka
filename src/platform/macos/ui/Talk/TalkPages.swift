@@ -46,7 +46,7 @@ struct LiveTalk: View {
         Card {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: tr("The others weren't heard for a minute")).fontWeight(.semibold).foregroundStyle(Color.others)
+                    Text(verbatim: tr("The others weren't heard for a minute")).fontWeight(.semibold).foregroundStyle(Color.orangeText)
                     Text(verbatim: tr("Check that the call plays on the speakers or headphones chosen in the system."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     // A refused permission may give only silence, with no error to show.
@@ -73,7 +73,7 @@ private struct MeterRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: symbol).foregroundStyle(.secondary).accessibilityHidden(true)
-            Text(verbatim: name).fontWeight(.semibold).foregroundStyle(mine ? themeColor : Color.others)
+            Text(verbatim: name).fontWeight(.semibold).foregroundStyle(mine ? themeColor : Color.others(beside: themeColor))
             Spacer()
             LevelBars(level: level, name: name)
         }
@@ -125,7 +125,7 @@ struct TalkLines: View {
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(verbatim: l.time).font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
             Text(verbatim: l.side == 0 ? talk.meName : talk.othersName)
-                .fontWeight(.semibold).foregroundStyle(l.side == 0 ? themeColor : Color.others)
+                .fontWeight(.semibold).foregroundStyle(l.side == 0 ? themeColor : Color.others(beside: themeColor))
                 .lineLimit(1).frame(width: 70, alignment: .leading)
             if talks.edit?.id == talk.id && talks.edit?.kind == kind {
                 TypeOver(id: talk.id, kind: kind, prompt: "")
@@ -283,7 +283,7 @@ struct SavedTalk: View {
         } label: {
             HStack(spacing: 7) {
                 Text(verbatim: name).fontWeight(on ? .semibold : .regular)
-                if summary { AIChip(text: tr("AI"), ink: on ? Color.white : Color.others) }
+                if summary { AIChip(text: tr("AI"), ink: on ? Color.white : Color.orangeText) }
             }
             .foregroundStyle(on ? Color.white : Color.primary)
             .padding(.horizontal, 12)
@@ -304,7 +304,7 @@ struct SavedTalk: View {
             } else {
                 Text(verbatim: talk.meName).fontWeight(.semibold).foregroundStyle(themeColor)
                 Text(verbatim: "·").foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(verbatim: talk.othersName).fontWeight(.semibold).foregroundStyle(Color.others)
+                Text(verbatim: talk.othersName).fontWeight(.semibold).foregroundStyle(Color.others(beside: themeColor))
                 Button(tr("Change a name")) {
                     talks.typeOver(TalkEdit(id: talk.id, kind: .names, text: talk.me, second: talk.others, was: talk.me, wasSecond: talk.others))
                 }
@@ -344,7 +344,7 @@ private struct TidyRow: View {
                         }
                             .disabled(!now.able || !now.tidying.isEmpty || talk.lines.isEmpty)
                             .help(why(now))
-                        if talk.tidy == nil { AIChip(text: tr("AI"), ink: Color.others) }
+                        if talk.tidy == nil { AIChip(text: tr("AI"), ink: Color.orangeText) }
                     }
                 }
                 if talks.redoing && now.tidying != talk.id {

@@ -5,18 +5,27 @@ import SwiftUI
 import TADCore
 
 extension Color {
-    // The others' name; mine has the theme's color.
-    static let others = themed(light: NSColor(srgbRed: 0.70, green: 0.31, blue: 0, alpha: 1), dark: NSColor(srgbRed: 1, green: 0.69, blue: 0.40, alpha: 1))
+    private static let blueText = themed(light: NSColor(srgbRed: 0.12, green: 0.37, blue: 0.66, alpha: 1), dark: NSColor(srgbRed: 0.55, green: 0.78, blue: 1, alpha: 1))
+
+    /// The others' name; mine has the theme's color. Beside a warm one the usual orange would look the same.
+    static func others(beside mine: Color) -> Color {
+        guard let c = NSColor(mine).usingColorSpace(.sRGB) else { return orangeText }
+        return c.redComponent > c.blueComponent ? blueText : orangeText
+    }
+
+    // For what AI makes, and for warnings.
+    static let orangeText = themed(light: NSColor(srgbRed: 0.70, green: 0.31, blue: 0, alpha: 1), dark: NSColor(srgbRed: 1, green: 0.69, blue: 0.40, alpha: 1))
 }
 
 /// The red dot: it's recording. Gray on a pause. The words beside it say which.
 struct TalkDot: View {
     let paused: Bool
+    var size: CGFloat = 10
 
     var body: some View {
         Circle()
             .fill(paused ? Color.secondary : Color(hex: "#ff5c5c"))
-            .frame(width: 10, height: 10)
+            .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
 }

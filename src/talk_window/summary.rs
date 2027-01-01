@@ -5,7 +5,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use eframe::egui::{self, Align, CornerRadius, FontId, Label, Layout, RichText, ScrollArea, Sense, Ui};
 
-use super::parts::side;
+use super::parts::{orange, side};
 use super::saved::{ring, sure};
 use super::{Tab, TalkWindow, footed, trouble};
 use crate::api_key;
@@ -191,9 +191,12 @@ impl TalkWindow {
             }
             block(ui, title);
             for p in points {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(&p.text);
-                    self.leads(ui, p);
+                ui.horizontal_top(|ui| {
+                    quiet(ui, "•");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(&p.text);
+                        self.leads(ui, p);
+                    });
                 });
             }
         }
@@ -243,7 +246,7 @@ impl TalkWindow {
 
 /// The mark of what AI makes.
 pub(super) fn chip(ui: &mut Ui, text: &str) {
-    let ink = side(ui, Who::Others);
+    let ink = orange(ui);
     let words = ui.painter().layout_no_wrap(text.into(), FontId::new(12.0, bold()), ink);
     let (chip, r) = ui.allocate_exact_size(egui::vec2(words.size().x + 27.0, 18.0), Sense::hover());
     ui.painter().rect_filled(chip, CornerRadius::same(9), ink.gamma_multiply(0.18));

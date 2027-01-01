@@ -131,7 +131,7 @@ console.log(B.map(b=>b.file+' '+b.w+'x'+b.h).join(', '));
 const cf=path.join(out,'canvas.json'),idx=JSON.parse(fs.readFileSync(cf,'utf8'));
 for(const k of Object.keys(idx.boards))if(idx.boards[k].page==='talk')delete idx.boards[k];
 idx.order=idx.order.filter(k=>idx.boards[k]);idx.pages=[{id:'talk',name:'1.3: Розмова'},...idx.pages.filter(p=>p.id!=='talk')];idx.launch={view:'canvas',page:'talk'};
-const HH=[[3,'Три пропозиції, чекають на ваше слово'],[0,'Розмова: запис, текст, підсумок'],[1,'Що видно в різні моменти'],[2,'Значок, панель і налаштування']];let y=0;
+const HH=[[3,'Три зміни вигляду, затверджені й додані в програму'],[0,'Розмова: запис, текст, підсумок'],[1,'Що видно в різні моменти'],[2,'Значок, панель і налаштування']];let y=0;
 for(const k of Object.keys(idx.notes))if(idx.notes[k].page==='talk')delete idx.notes[k];
 HH.forEach(([n,h])=>{const q=B.filter(b=>b.r===n);y+=240;let X=0;for(const b of q){const k=b.file+'.dc.html';idx.boards[k]={x:X,y,w:b.w,h:b.h,title:b.title,page:'talk',...(b.is_interactive?{is_interactive:true}:{})};idx.order.push(k);fs.writeFileSync(path.join(out,k),doc(b));X+=b.w+80}
  idx.notes['talk'+n]={x:0,y:y-230,text:h,kind:'title1',maxW:Math.max(X-80,1000),page:'talk'};y+=Math.max(...q.map(b=>b.h))+120});

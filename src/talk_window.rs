@@ -168,6 +168,8 @@ impl TalkWindow {
         if now.recording && (!self.now.recording || now.id != self.now.id) {
             self.go(View::Talk(now.id.clone()));
             (self.start, self.finishing) = (None, false);
+            // In the list at once.
+            self.entries.forget();
         }
         self.finishing &= now.recording;
         self.now = now;

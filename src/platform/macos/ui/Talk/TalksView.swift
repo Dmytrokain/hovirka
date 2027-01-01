@@ -40,10 +40,11 @@ private struct TalkList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button {
-                // While recording there is no new one to start, only the one going on.
                 talks.go(talks.now?.recording == true ? talks.now?.id : nil)
             } label: {
-                Text(verbatim: tr("New conversation")).frame(maxWidth: .infinity)
+                // While recording there is no new one to start, only the one going on.
+                let elsewhere = talks.now?.recording == true && talks.chosen != talks.now?.id
+                Text(verbatim: elsewhere ? tr("Back to the recording") : tr("New conversation")).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -76,7 +77,16 @@ private struct TalkList: View {
         } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: e.title).fontWeight(on ? .semibold : .regular).lineLimit(1)
-                Text(verbatim: e.about).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if let now = talks.now, now.recording, now.id == e.id {
+                    let still = now.paused || talks.ending
+                    HStack(spacing: 6) {
+                        TalkDot(paused: still, size: 8)
+                        Text(verbatim: talks.ending ? tr("Writing down the last words…") : tr(now.paused ? "{time} · paused" : "{time} · recording", ["time": now.time]))
+                            .font(.caption).monospacedDigit().foregroundStyle(still ? Color.secondary : Color.primary).lineLimit(1)
+                    }
+                } else {
+                    Text(verbatim: e.about).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)

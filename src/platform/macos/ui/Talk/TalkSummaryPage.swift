@@ -89,7 +89,7 @@ struct SummaryPage: View {
 
     @ViewBuilder private func read(_ s: TalkSummary) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            AIChip(text: tr("Made by AI"), ink: Color.others)
+            AIChip(text: tr("Made by AI"), ink: Color.orangeText)
             Text(verbatim: s.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         block(tr("In short"))
@@ -121,6 +121,7 @@ struct SummaryPage: View {
             block(title)
             ForEach(Array(all.enumerated()), id: \.offset) { _, p in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(verbatim: "•").foregroundStyle(.secondary).accessibilityHidden(true)
                     Text(verbatim: p.text).fixedSize(horizontal: false, vertical: true)
                     leads(p.at, p.time)
                 }
@@ -131,7 +132,7 @@ struct SummaryPage: View {
     private func color(_ side: Int32) -> Color {
         switch side {
         case 0: return themeColor
-        case 1: return Color.others
+        case 1: return Color.others(beside: themeColor)
         default: return Color.primary
         }
     }
