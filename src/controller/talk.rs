@@ -2,17 +2,23 @@
 //! carry them out, and tells the window. The app records, so the window may be closed meanwhile.
 
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
+use std::process::Child;
+#[cfg(target_os = "linux")]
+use std::sync::Mutex;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
 use crate::settings_window;
 use crate::talk::desk::{Control, Desk};
 use crate::talk::record::{Event, Recording};
 use crate::talk::store::Store;
 use crate::talk::wire::{self, Now, Order};
+#[cfg(target_os = "linux")]
+use crate::tr::fill;
 use crate::tr::tr;
 use crate::{clock, platform, settings};
 
@@ -50,6 +56,11 @@ pub fn finish_talk() {
 /// Before the app ends: finishes a recording, waits a few seconds for its last lines, and deletes what is kept only
 /// until then. Takes a while, so not for the thread with the keys while they are listened to.
 pub fn quit_talk() {
+    #[cfg(target_os = "linux")]
+    if let Some(mut window) = WINDOW.lock().unwrap().take() {
+        _ = window.kill();
+        _ = window.wait();
+    }
     let Some(ask) = ASK.get() else { return };
     let (done, wait) = channel();
     if ask.send(Ask::Quit(done)).is_ok() {
@@ -57,8 +68,25 @@ pub fn quit_talk() {
     }
 }
 
+/// The window as the app started it, which on Linux closes with the app. Windows finds it by its title.
+#[cfg(target_os = "linux")]
+static WINDOW: Mutex<Option<Child>> = Mutex::new(None);
+
 /// Opens the window with the conversations.
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub fn open_talks() {
+    let mut window = WINDOW.lock().unwrap();
+    // Open already: only the desktop can bring it to the front.
+    if window.as_mut().is_some_and(|w| matches!(w.try_wait(), Ok(None))) {
+        return;
+    }
+    match std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--talks").spawn()) {
+        Ok(child) => *window = Some(child),
+        Err(e) => platform::message(&fill("Can't open the window: {error}", &[("error", &e.to_string())])),
+    }
+}
+
+#[cfg(windows)]
 pub fn open_talks() {
     if let Err(e) = settings_window::open("--talks") {
         platform::message(&e);
