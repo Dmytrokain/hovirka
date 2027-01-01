@@ -1,12 +1,13 @@
 //! Checks without the hotkeys: `cargo run --release --features checks -- --live uk speech.wav`. Never in a released build.
 
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
 use crate::audio::{self, Resampler};
 use crate::keys::{Bind, Hotkey};
 use crate::recog::{self, Job, Outcome};
 use crate::settings::Settings;
+use crate::talk::record::{Event, Recording};
 use crate::text::{self, Typed};
 use crate::{cloud, langs, models, platform, settings};
 
@@ -16,6 +17,7 @@ pub fn run(args: &[String]) -> Option<Result<(), String>> {
         ("--file", 3..) => files(&args[1], &args[2..]),
         ("--live", 3) => live(&args[1], &args[2]),
         ("--talk", 4) => talk(&args[1], &args[2], &args[3]),
+        ("--record", 3) => record(&args[1], &args[2]),
         ("--type", 2) => {
             println!("typing in 3 seconds");
             std::thread::sleep(Duration::from_secs(3));
@@ -149,6 +151,35 @@ fn talk(langs: &str, me: &str, others: &str) -> Result<(), String> {
     show(&mut l);
     println!("{:.1} s of talk in {:.2} s", n as f32 / 16000.0, t0.elapsed().as_secs_f32());
     Ok(())
+}
+
+/// Records a conversation for so long: `--record 30 uk,en`. Opens the microphone and listens to the computer.
+fn record(secs: &str, langs: &str) -> Result<(), String> {
+    let secs: u64 = secs.parse().map_err(|_| "how many seconds?")?;
+    let (tx, rx) = channel();
+    let langs = langs.split(',').map(String::from).collect();
+    let recording = Recording::start(langs, settings::get().mic.clone(), true, tx)?;
+    let end = Instant::now() + Duration::from_secs(secs);
+    let mut finished = false;
+    loop {
+        if !finished && Instant::now() >= end {
+            recording.finish();
+            finished = true;
+        }
+        match rx.recv_timeout(Duration::from_millis(50)) {
+            Ok(Event::Line(x)) => println!("[{:6.1} {:6.1}] {:?} {}: {}", x.from, x.to, x.who, x.lang, x.text),
+            Ok(Event::Now { secs, levels: [me, others], others_quiet }) => {
+                println!("{secs:6.1} s  me {me:.2}  others {others:.2}{}", if others_quiet { "  (others quiet)" } else { "" });
+            }
+            Ok(Event::Problem(e)) => println!("problem: {e}"),
+            Ok(Event::Ended(secs, problem)) => {
+                println!("ended after {secs:.1} s");
+                return problem.map_or(Ok(()), Err);
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return Err("the recording went away without ending".into()),
+        }
+    }
 }
 
 /// Opens the microphone for a second and reports timing and level only; nothing is recognized or kept.

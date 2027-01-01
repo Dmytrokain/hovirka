@@ -200,11 +200,11 @@ struct Output {
 impl Output {
     /// The device that the system plays on now.
     fn id() -> Option<String> {
-        Some(cpal::default_host().default_output_device()?.id().ok()?.to_string())
+        Some(crate::audio::host().default_output_device()?.id().ok()?.to_string())
     }
 
     fn open() -> Option<Output> {
-        let dev = cpal::default_host().default_output_device()?;
+        let dev = crate::audio::host().default_output_device()?;
         let cfg = dev.default_output_config().ok()?;
         let (waves, rx) = mpsc::channel();
         let broken = Arc::new(AtomicBool::new(false));

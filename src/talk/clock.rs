@@ -1,10 +1,15 @@
 //! One clock for two streams. The sound of the computer stops coming while nothing plays, so counting samples would
-//! move it earlier and earlier against the microphone.
+//! move it earlier and earlier against the microphone. And two devices never run equally fast.
 
 use super::RATE;
+use crate::audio;
 
 /// Less than this between two pieces is only the system's unsteadiness, not silence.
 const LATE: usize = RATE / 10;
+/// Quieter than this, a piece can be left out without cutting a word.
+const QUIET: f32 = 0.01;
+/// This far ahead isn't left to the next pause.
+const FAR: usize = RATE / 2;
 
 /// The sound of one side, with silence where none came.
 #[derive(Default)]
@@ -12,6 +17,8 @@ pub struct Track {
     sound: Vec<f32>,
     /// Samples since the start that were taken already.
     taken: usize,
+    /// It ran ahead of the clock, and is on its way back.
+    ahead: bool,
 }
 
 impl Track {
@@ -21,8 +28,12 @@ impl Track {
         if start > have + LATE {
             self.silence_to(start);
         }
-        // What came in a burst after a break may already be in the past: then it just follows.
-        self.sound.extend_from_slice(x);
+        // What came in a burst after a break may already be in the past: then it just follows. But a side that stays
+        // ahead, as with a fast device, goes back to the clock by leaving out quiet pieces.
+        let over = (self.end() + x.len()).saturating_sub(end);
+        self.ahead = over > 0 && (self.ahead || over > LATE);
+        let skip = if self.ahead && (over > FAR || audio::rms(x) < QUIET) { over.min(x.len()) } else { 0 };
+        self.sound.extend_from_slice(&x[skip..]);
     }
 
     /// How far this side is known.
@@ -51,6 +62,14 @@ impl Track {
         let n = a.end().min(b.end()).saturating_sub(a.taken);
         (a.take(n), b.take(n))
     }
+
+    /// Everything of both sides, as far as `now` or the longer one, with silence where the other has nothing.
+    pub fn rest(a: &mut Track, b: &mut Track, now: usize) -> (Vec<f32>, Vec<f32>) {
+        let end = now.max(a.end()).max(b.end());
+        a.silence_to(end);
+        b.silence_to(end);
+        (a.take(end - a.taken), b.take(end - b.taken))
+    }
 }
 
 #[cfg(test)]
@@ -76,6 +95,21 @@ mod tests {
         assert!(mine.len() >= 10 * RATE - 2 * LATE && mine.iter().all(|&s| s == 0.5));
         let (from, to) = (theirs.iter().position(|&s| s > 0.0).unwrap(), theirs.iter().rposition(|&s| s > 0.0).unwrap());
         assert!(from.abs_diff(4 * RATE) <= 160 && to.abs_diff(6 * RATE) <= 160, "{from} {to}");
+    }
+
+    #[test]
+    fn a_side_that_ran_ahead_waits_for_a_pause() {
+        let mut t = Track::default();
+        t.add(&[0.5; 160], 4000);
+        // Words that came in a burst are all kept.
+        for _ in 0..12 {
+            t.add(&[0.5; 160], 4000);
+        }
+        assert_eq!(t.end(), 4000 + 12 * 160);
+        for _ in 0..12 {
+            t.add(&[0.0; 160], 4000);
+        }
+        assert_eq!(t.end(), 4000 + 12 * 160);
     }
 
     #[test]

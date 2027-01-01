@@ -122,25 +122,46 @@ pub fn run(rx: Receiver<Cmd>, jobs: Sender<Job>) {
     }
 }
 
+/// Where the microphones are. On Linux it's ALSA by name: cpal would take PulseAudio, which is there only for the sound
+/// of the computer, and the saved microphone wouldn't be found in it.
+pub fn host() -> cpal::Host {
+    #[cfg(target_os = "linux")]
+    if let Ok(alsa) = cpal::host_from_id(cpal::HostId::Alsa) {
+        return alsa;
+    }
+    cpal::default_host()
+}
+
 /// The connected microphones: id and name.
 pub fn microphones() -> Vec<(String, String)> {
-    let devices = cpal::default_host().input_devices().into_iter().flatten();
+    let devices = host().input_devices().into_iter().flatten();
     devices.filter_map(|d| Some((d.id().ok()?.to_string(), d.description().ok()?.name().to_string()))).collect()
 }
 
 /// The microphone with this id, or the system's if there is none or it isn't connected.
 pub fn microphone(id: Option<&str>) -> Result<cpal::Device, String> {
-    let host = cpal::default_host();
+    let host = host();
     let chosen = id.and_then(|id| host.device_by_id(&id.parse().ok()?));
     chosen.or_else(|| host.default_input_device()).ok_or_else(|| tr("none found").to_string())
 }
 
 /// Starts listening: `heard` gets the sound, one channel, -1 to 1. The microphone is open while the stream lives.
 pub fn listen(dev: &cpal::Device, cfg: &cpal::SupportedStreamConfig, heard: impl FnMut(&[f32]) + Send + 'static) -> Result<cpal::Stream, String> {
-    match cfg.sample_format() {
-        SampleFormat::F32 => build::<f32>(dev, cfg, heard),
-        SampleFormat::I16 => build::<i16>(dev, cfg, heard),
-        SampleFormat::I32 => build::<i32>(dev, cfg, heard),
+    listen_with(dev, cfg.config(), cfg.sample_format(), heard, |e| eprintln!("audio stream: {e}"))
+}
+
+/// As `listen`, with the buffer chosen by the caller, who is also told what goes wrong with the stream.
+pub fn listen_with(
+    dev: &cpal::Device,
+    cfg: cpal::StreamConfig,
+    format: SampleFormat,
+    heard: impl FnMut(&[f32]) + Send + 'static,
+    failed: impl FnMut(cpal::Error) + Send + 'static,
+) -> Result<cpal::Stream, String> {
+    match format {
+        SampleFormat::F32 => build::<f32>(dev, cfg, heard, failed),
+        SampleFormat::I16 => build::<i16>(dev, cfg, heard, failed),
+        SampleFormat::I32 => build::<i32>(dev, cfg, heard, failed),
         f => Err(fill("unsupported sample format {format}", &[("format", &f.to_string())])),
     }
     .and_then(|s| s.play().map(|_| s).map_err(|e| e.to_string()))
@@ -167,18 +188,23 @@ pub fn open(jobs: Sender<Job>, lang: String) -> Result<cpal::Stream, String> {
     s
 }
 
-fn build<T: SizedSample>(dev: &cpal::Device, cfg: &cpal::SupportedStreamConfig, mut heard: impl FnMut(&[f32]) + Send + 'static) -> Result<cpal::Stream, String>
+fn build<T: SizedSample>(
+    dev: &cpal::Device,
+    cfg: cpal::StreamConfig,
+    mut heard: impl FnMut(&[f32]) + Send + 'static,
+    failed: impl FnMut(cpal::Error) + Send + 'static,
+) -> Result<cpal::Stream, String>
 where
     f32: FromSample<T>,
 {
-    let ch = cfg.channels().max(1) as usize;
+    let ch = cfg.channels.max(1) as usize;
     dev.build_input_stream(
-        cfg.config(),
+        cfg,
         move |data: &[T], _: &_| {
             let mono: Vec<f32> = data.chunks_exact(ch).map(|f| f.iter().map(|&s| f32::from_sample(s)).sum::<f32>() / ch as f32).collect();
             heard(&mono);
         },
-        |e| eprintln!("audio stream: {e}"),
+        failed,
         None,
     )
     .map_err(|e| e.to_string())
