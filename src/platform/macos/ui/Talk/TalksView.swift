@@ -86,6 +86,12 @@ private struct TalkList: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
+        .contextMenu {
+            // While it's being recorded there is no place to type the name.
+            if talks.now?.recording != true || talks.now?.id != e.id {
+                Button(tr("Rename")) { talks.rename(e) }
+            }
+        }
     }
 }
 

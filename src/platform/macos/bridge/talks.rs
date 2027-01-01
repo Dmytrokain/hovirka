@@ -77,7 +77,7 @@ pub extern "C" fn tad_talk_now() -> *mut c_char {
 pub extern "C" fn tad_talks() -> *mut c_char {
     let mut list = LISTING.lock().unwrap();
     list.look(&store());
-    let all: Vec<Value> = list.all.iter().map(|e| json!({"id": e.id, "title": if e.title.is_empty() { tr("Conversation") } else { &e.title }, "about": e.about()})).collect();
+    let all: Vec<Value> = list.all.iter().map(|e| json!({"id": e.id, "title": if e.title.is_empty() { tr("Conversation") } else { &e.title }, "named": e.title, "about": e.about()})).collect();
     give(Value::from(all).to_string())
 }
 
@@ -112,6 +112,7 @@ fn shown(talk: &Talk, version: String) -> Value {
         json!({
             "note": fill("{who}, {when}. It can be wrong, so check what matters against the conversation.", &[("who", &s.by), ("when", &when(&s.made))]),
             "short": s.short,
+            "points": s.points.iter().map(point).collect::<Vec<_>>(),
             "agreed": s.agreed.iter().map(point).collect::<Vec<_>>(),
             "todo": todo,
         })

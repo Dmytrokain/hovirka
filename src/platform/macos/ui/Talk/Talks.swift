@@ -29,6 +29,8 @@ struct TalkNow: Decodable, Equatable {
 struct TalkEntry: Decodable, Equatable, Identifiable {
     let id: String
     let title: String
+    // As the user gave it, empty for the usual one.
+    let named: String
     let about: String
 }
 
@@ -61,6 +63,7 @@ struct TalkTask: Decodable, Equatable {
 struct TalkSummary: Decodable, Equatable {
     let note: String
     let short: String
+    let points: [TalkPoint]
     let agreed: [TalkPoint]
     let todo: [TalkTask]
 }
@@ -354,6 +357,12 @@ final class Talks: ObservableObject {
     func typeOver(_ new: TalkEdit) {
         commit()
         edit = new
+    }
+
+    /// Shows one of the list with its name to type over.
+    func rename(_ e: TalkEntry) {
+        go(e.id)
+        edit = TalkEdit(id: e.id, kind: .title, text: e.named, was: e.named)
     }
 
     /// Writes what was typed, if it changed anything.

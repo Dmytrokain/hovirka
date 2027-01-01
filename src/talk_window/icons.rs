@@ -1,9 +1,21 @@
 //! The small pictures of the design: which side a row is about.
 
-use eframe::egui::{Pos2, Sense, Shape, Stroke, Ui, vec2};
+use eframe::egui::{Pos2, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo, vec2};
 
 use crate::settings_window::colors;
 use crate::talk::Who;
+
+/// A pencil to click, which `name` says for who can't see it.
+pub(super) fn pencil(ui: &mut Ui, name: &str) -> Response {
+    let (r, response) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::click());
+    let c = colors(ui);
+    let stroke = Stroke::new(1.3, if response.hovered() || response.has_focus() { c.text } else { c.quiet });
+    let path = |points: &[(f32, f32)]| _ = ui.painter().add(Shape::line(points.iter().map(|&(x, y)| r.min + vec2(x, y)).collect(), stroke));
+    path(&[(4.0, 16.0), (5.0, 12.5), (13.0, 4.5), (15.5, 7.0), (7.5, 15.0), (4.0, 16.0)]);
+    path(&[(11.2, 6.3), (13.7, 8.8)]);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+    response.on_hover_text(name)
+}
 
 /// The microphone for "me", the speaker for the others, in a 16 by 16 square.
 pub(super) fn of(ui: &mut Ui, who: Who) {

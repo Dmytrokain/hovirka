@@ -99,6 +99,11 @@ fn words_and_names_can_be_corrected() {
     r.screen.click_at(heading, &mut |ui| r.window.draw(ui));
     r.write("Screens");
     assert_eq!(r.store.read(&id).unwrap().title, "Screens");
+    // The pencil beside it does the same.
+    let heading = r.screen.texts.iter().filter(|t| t.0 == "Screens").map(|t| t.1).max_by(|a, b| a.left().total_cmp(&b.left())).unwrap();
+    r.screen.click_at(heading.right_center() + eframe::egui::vec2(18.0, 0.0), &mut |ui| r.window.draw(ui));
+    r.write("Drawings");
+    assert_eq!(r.store.read(&id).unwrap().title, "Drawings");
 }
 
 #[test]
@@ -168,6 +173,7 @@ fn the_summary_says_it_is_by_ai() {
     r.shows(&["Make a summary", "Claude"]);
     let s = Summary {
         short: "The mockups are nearly ready.".into(),
+        points: vec![Point { text: "One screen is left".into(), at: None }],
         agreed: vec![Point { text: "Show them on Friday".into(), at: Some(9.0) }],
         todo: vec![Task { who: "Others".into(), what: Point { text: "Send the mockups".into(), at: Some(4.0) } }],
         by: "Claude".into(),
@@ -175,7 +181,7 @@ fn the_summary_says_it_is_by_ai() {
     };
     r.store.add(&id, &Change::Summary(s)).unwrap();
     r.rest();
-    r.shows(&["Made by AI", "The mockups are nearly ready.", "Agreed", "Show them on Friday", "To do", "Send the mockups", "Claude"]);
+    r.shows(&["Made by AI", "The mockups are nearly ready.", "Key points", "One screen is left", "Agreed", "Show them on Friday", "To do", "Send the mockups", "Claude"]);
     r.click("Copy");
     assert!(r.screen.copied.as_ref().unwrap().contains("Made by AI"));
     // What is done stays done.

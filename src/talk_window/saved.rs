@@ -5,7 +5,7 @@ use std::rc::Rc;
 use eframe::egui::{self, Align, CornerRadius, FontId, Id, Key, Label, Layout, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, vec2};
 
 use super::parts::side;
-use super::{Tab, TalkWindow, View, footed, trouble};
+use super::{Tab, TalkWindow, View, footed, icons, trouble};
 use crate::settings::one_line;
 use crate::settings_window::{accent, accent_button, bold, card, colors, field, link, quiet, row, spark};
 use crate::talk::store::{Change, Talk};
@@ -157,9 +157,18 @@ impl TalkWindow {
             }
             _ => {
                 let title = if talk.title.is_empty() { usual } else { &talk.title };
-                let r = ui.add(Label::new(RichText::new(title).size(18.0).family(bold())).truncate().sense(Sense::click())).on_hover_cursor(egui::CursorIcon::Text);
+                let heading = Label::new(RichText::new(title).size(18.0).family(bold())).truncate().sense(Sense::click());
+                // With room for the pencil after it.
+                let width = (ui.available_width() - 30.0).max(0.0);
+                let r = ui.scope(|ui| {
+                    ui.set_max_width(width);
+                    ui.add(heading)
+                });
+                let r = r.inner.on_hover_cursor(egui::CursorIcon::Text);
                 ring(ui, &r);
-                if r.clicked() {
+                let pencil = icons::pencil(ui, tr("Rename"));
+                ring(ui, &pencil);
+                if r.clicked() || pencil.clicked() {
                     self.type_over(Edit::new(&talk.id, What::Title, [talk.title.clone(), String::new()]));
                 }
             }

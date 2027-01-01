@@ -221,7 +221,7 @@ Hovirka can write down a whole conversation: an online call in any program. Open
 - **The language** is detected for each phrase, among the languages you have keys for, or is the one you choose.
 - **On your computer.** The recognition works offline, and **the sound is never kept**, only the text. You choose how long: until you delete it, 30 days, or until Hovirka quits.
 - **Afterwards** you can correct the words, name the conversation and the others, copy it, or save it as a file.
-- **A summary**, only if you ask for one: what it was about, what was agreed and who has to do what. For this the text goes to the service chosen under **AI**, and the summary is always marked as made by AI.
+- **A summary**, only if you ask for one: always what it was about in short and the key points, and, if there was any, what was agreed and who has to do what. For this the text goes to the service chosen under **AI**, and the summary is always marked as made by AI.
 - **While it records** the icon has a red dot, and you can close the window, pause, and dictate as always. A pause closes the microphone.
 - **Tell the others** that you record: in many countries the law asks for it. The window has a message ready to copy.
 

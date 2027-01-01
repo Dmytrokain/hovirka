@@ -33,6 +33,7 @@ fn line(who: Who, from: f32, text: &str) -> Line {
 fn summary() -> Summary {
     Summary {
         short: "Макети\tготові.\nМайже.".into(),
+        points: vec![Point { text: "Екран\tготовий".into(), at: Some(9.25) }, Point { text: "Тексти ні".into(), at: None }],
         agreed: vec![Point { text: "Показати \\ в п’ятницю".into(), at: Some(33.5) }],
         todo: vec![Task { who: "Олена".into(), what: Point { text: "Надіслати".into(), at: None } }],
         by: "Claude".into(),
@@ -64,6 +65,14 @@ fn everything_comes_back() {
     assert_eq!(t.title, "Макети до п’ятниці"); // a title is one line
     assert_eq!(t.lines, [line(Who::Me, 4.0, "Привіт, Олено!"), line(Who::Others, 9.25, odd)]);
     assert_eq!((t.summary.clone(), t.ended, t.secs()), (Some(summary()), Some(1440.0), 1440.0));
+}
+
+#[test]
+fn a_summary_from_before_the_key_points_is_still_read() {
+    let t = parse("x", "summary\tКоротко\tClaude\t2027-01-01 11:27\t1\tПоказати\t33.5\tОлена\tНадіслати\t\n");
+    let s = t.summary.unwrap();
+    assert_eq!((s.short.as_str(), s.points.len(), s.agreed.len(), s.todo.len()), ("Коротко", 0, 1, 1));
+    assert_eq!((s.agreed[0].at, s.todo[0].what.text.as_str()), (Some(33.5), "Надіслати"));
 }
 
 /// The last words of one side are recognized later than the first of the other.

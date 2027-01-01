@@ -230,13 +230,15 @@ struct SavedTalk: View {
             if talks.edit?.id == talk.id && talks.edit?.kind == .title {
                 TypeOver(id: talk.id, kind: .title, prompt: usual)
             } else {
-                Button {
-                    talks.typeOver(TalkEdit(id: talk.id, kind: .title, text: talk.title, was: talk.title))
-                } label: {
+                Button(action: rename) {
                     Text(verbatim: talk.title.isEmpty ? usual : talk.title).font(.title3.weight(.semibold)).lineLimit(1)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(.isHeader)
+                Button(action: rename) { Image(systemName: "pencil").foregroundStyle(.secondary) }
+                    .buttonStyle(.plain)
+                    .help(tr("Rename"))
+                    .accessibilityLabel(tr("Rename"))
                 Spacer()
             }
             Button(tr("Copy")) { talks.copy(talk.id) }
@@ -248,6 +250,10 @@ struct SavedTalk: View {
                 }
             }
         }
+    }
+
+    private func rename() {
+        talks.typeOver(TalkEdit(id: talk.id, kind: .title, text: talk.title, was: talk.title))
     }
 
     private var confirm: some View {

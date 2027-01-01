@@ -49,7 +49,7 @@ struct SummaryPage: View {
             } else {
                 Text(verbatim: "Hovirka + " + now.who).fontWeight(.semibold) // not translated
                 Text(verbatim: tr("Make a summary?")).font(.title3.weight(.semibold))
-                said(tr("What it was about, what was agreed, and who has to do what."))
+                said(tr("What it was about, the key points, what was agreed, and who has to do what."))
                 said(goesTo(now))
                 failure(now)
                 if now.making == talk.id {
@@ -94,15 +94,8 @@ struct SummaryPage: View {
         }
         block(tr("In short"))
         Text(verbatim: s.short).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-        if !s.agreed.isEmpty {
-            block(tr("Agreed"))
-            ForEach(Array(s.agreed.enumerated()), id: \.offset) { _, p in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(verbatim: p.text).fixedSize(horizontal: false, vertical: true)
-                    leads(p.at, p.time)
-                }
-            }
-        }
+        points(tr("Key points"), s.points)
+        points(tr("Agreed"), s.agreed)
         if !s.todo.isEmpty {
             block(tr("To do"))
             ForEach(Array(s.todo.enumerated()), id: \.offset) { i, task in
@@ -118,6 +111,18 @@ struct SummaryPage: View {
                         .foregroundStyle(task.done ? Color.secondary : Color.primary)
                         .fixedSize(horizontal: false, vertical: true)
                     leads(task.at, task.time)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func points(_ title: String, _ all: [TalkPoint]) -> some View {
+        if !all.isEmpty {
+            block(title)
+            ForEach(Array(all.enumerated()), id: \.offset) { _, p in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(verbatim: p.text).fixedSize(horizontal: false, vertical: true)
+                    leads(p.at, p.time)
                 }
             }
         }

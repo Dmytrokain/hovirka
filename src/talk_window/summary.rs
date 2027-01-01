@@ -143,7 +143,7 @@ impl TalkWindow {
                 };
                 ui.label(RichText::new(format!("Hovirka + {}", tr(to.service.who()))).family(bold())); // not translated
                 ui.label(RichText::new(tr("Make a summary?")).size(16.0).family(bold()));
-                said(ui, tr("What it was about, what was agreed, and who has to do what."));
+                said(ui, tr("What it was about, the key points, what was agreed, and who has to do what."));
                 said(ui, &goes_to(to.service));
                 trouble(ui, failed.as_deref().unwrap_or_default());
                 if making {
@@ -174,9 +174,12 @@ impl TalkWindow {
         };
         block(ui, tr("In short"));
         ui.add(Label::new(&s.short).wrap());
-        if !s.agreed.is_empty() {
-            block(ui, tr("Agreed"));
-            for p in &s.agreed {
+        for (title, points) in [(tr("Key points"), &s.points), (tr("Agreed"), &s.agreed)] {
+            if points.is_empty() {
+                continue;
+            }
+            block(ui, title);
+            for p in points {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(&p.text);
                     self.leads(ui, p);

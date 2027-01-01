@@ -179,12 +179,12 @@ pub fn format(change: &Change) -> String {
         Change::Title(t) => ("title", vec![t.clone()]),
         Change::Name(w, n) => ("name", vec![side(*w).into(), n.clone()]),
         Change::Fix(n, text) => ("fix", vec![n.to_string(), text.clone()]),
-        // Two fields for each point agreed, after their number, and three for each thing to do.
+        // Two fields for each key point and each point agreed, after their numbers, and three for each thing to do.
         Change::Summary(s) => {
-            let mut f = vec![s.short.clone(), s.by.clone(), s.made.clone(), s.agreed.len().to_string()];
-            f.extend(s.agreed.iter().flat_map(|p| [p.text.clone(), at(p)]));
+            let mut f = vec![s.short.clone(), s.by.clone(), s.made.clone(), s.points.len().to_string(), s.agreed.len().to_string()];
+            f.extend(s.points.iter().chain(&s.agreed).flat_map(|p| [p.text.clone(), at(p)]));
             f.extend(s.todo.iter().flat_map(|t| [t.who.clone(), t.what.text.clone(), at(&t.what)]));
-            ("summary", f)
+            ("sum", f)
         }
         Change::Done(n, yes) => ("done", vec![n.to_string(), u8::from(*yes).to_string()]),
         Change::Ended(s) => ("ended", vec![s.to_string()]),
@@ -225,21 +225,9 @@ fn apply(talk: &mut Talk, line: &[String]) -> Option<()> {
         },
         // The place is among the lines there were when this was written.
         ("fix", [n, text, ..]) => talk.lines.get_mut(n.parse::<usize>().ok()?)?.text = text.clone(),
-        ("summary", [short, by, made, agreed, points @ ..]) => {
-            let point = |text: &String, at: &String| Point { text: text.clone(), at: seconds(at) };
-            let (agreed, todo) = points.split_at_checked(agreed.parse::<usize>().ok()?.checked_mul(2)?)?;
-            if todo.len() % 3 != 0 {
-                return None;
-            }
-            talk.done.clear(); // those of another summary
-            talk.summary = Some(Summary {
-                short: short.clone(),
-                agreed: agreed.chunks_exact(2).map(|p| point(&p[0], &p[1])).collect(),
-                todo: todo.chunks_exact(3).map(|t| Task { who: t[0].clone(), what: point(&t[1], &t[2]) }).collect(),
-                by: by.clone(),
-                made: made.clone(),
-            });
-        }
+        // "summary" is from before there were key points.
+        ("sum", [short, by, made, points, agreed, all @ ..]) => summarize(talk, [short, by, made], points.parse().ok()?, agreed.parse().ok()?, all)?,
+        ("summary", [short, by, made, agreed, all @ ..]) => summarize(talk, [short, by, made], 0, agreed.parse().ok()?, all)?,
         ("done", [n, yes, ..]) => {
             let n = n.parse().ok().filter(|&n| talk.summary.as_ref().is_some_and(|s| n < s.todo.len()))?;
             talk.done.retain(|&d| d != n);
@@ -251,6 +239,27 @@ fn apply(talk: &mut Talk, line: &[String]) -> Option<()> {
         // Perhaps from a newer version.
         _ => return None,
     }
+    Some(())
+}
+
+/// `points` and `agreed`: how many there are of each in `all`, before what is to do.
+fn summarize(talk: &mut Talk, [short, by, made]: [&String; 3], points: usize, agreed: usize, all: &[String]) -> Option<()> {
+    let (points, rest) = all.split_at_checked(points.checked_mul(2)?)?;
+    let (agreed, todo) = rest.split_at_checked(agreed.checked_mul(2)?)?;
+    if todo.len() % 3 != 0 {
+        return None;
+    }
+    let point = |text: &String, at: &String| Point { text: text.clone(), at: seconds(at) };
+    let list = |all: &[String]| all.chunks_exact(2).map(|p| point(&p[0], &p[1])).collect();
+    talk.done.clear(); // those of another summary
+    talk.summary = Some(Summary {
+        short: short.clone(),
+        points: list(points),
+        agreed: list(agreed),
+        todo: todo.chunks_exact(3).map(|t| Task { who: t[0].clone(), what: point(&t[1], &t[2]) }).collect(),
+        by: by.clone(),
+        made: made.clone(),
+    });
     Some(())
 }
 

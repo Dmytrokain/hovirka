@@ -47,6 +47,7 @@ fn the_body_suits_each_service() {
 fn answer() -> Value {
     json!({
         "short": "Макети майже готові.",
+        "points": [{"text": "Макети будуть у четвер", "at": "00:27"}],
         "agreed": [{"text": "Показати клієнту в п’ятницю", "at": "1:00:33"}, {"text": "Без часу"}],
         "todo": [{"who": "Олена", "text": "Надіслати макети", "at": "00:27"}, {"who": "", "text": "Чиєсь", "at": "99:99"}],
     })
@@ -59,6 +60,7 @@ fn reads_the_answer() {
         let s = sum::read(&text, &talk()).unwrap();
         let p = |t: &str, at| Point { text: t.into(), at };
         assert_eq!(s.short, "Макети майже готові.");
+        assert_eq!(s.points, [p("Макети будуть у четвер", Some(27.0))]);
         assert_eq!(s.agreed, [p("Показати клієнту в п’ятницю", Some(3633.0)), p("Без часу", None)]);
         assert_eq!(s.todo, [Task { who: "Олена".into(), what: p("Надіслати макети", Some(27.0)) }, Task { who: "".into(), what: p("Чиєсь", None) }]);
     }
@@ -66,10 +68,10 @@ fn reads_the_answer() {
 
 #[test]
 fn a_strange_answer_is_an_error_or_harmless() {
-    for bad in ["", "Yes", "{", "[]", "{}", "{\"short\": 5}", "{\"short\": \"  \", \"agreed\": [], \"todo\": []}"] {
+    for bad in ["", "Yes", "{", "[]", "{}", "{\"short\": 5}", "{\"short\": \"  \", \"points\": [{\"text\": \"x\"}]}", "{\"short\": \"x\", \"agreed\": [{\"text\": \"x\"}]}", "{\"short\": \"x\", \"points\": [{\"text\": \" \"}]}"] {
         assert!(sum::read(bad, &talk()).is_err(), "{bad}");
     }
-    let s = sum::read(&json!({"short": "a\u{1b}[2Jb\u{202e}", "agreed": "x", "todo": [5, {"text": ""}, {"who": 1, "text": "Так"}]}).to_string(), &talk()).unwrap();
+    let s = sum::read(&json!({"short": "a\u{1b}[2Jb\u{202e}", "points": [{"text": "p"}], "agreed": "x", "todo": [5, {"text": ""}, {"who": 1, "text": "Так"}]}).to_string(), &talk()).unwrap();
     assert_eq!((s.short.as_str(), s.agreed.len(), s.todo.len()), ("a[2Jb", 0, 1));
 }
 
@@ -80,5 +82,7 @@ fn says_that_ai_made_it() {
     let text = s.text();
     let first = text.lines().next().unwrap();
     assert!(first.contains("AI") && first.contains("Claude") && first.contains("2027-01-01 11:27"), "{text}");
+    let at = |part: &str| text.find(part).unwrap_or_else(|| panic!("{part}: {text}"));
+    assert!(at("Макети майже готові.") < at("Key points") && at("Key points") < at("Макети будуть у четвер") && at("Макети будуть у четвер") < at("Agreed"));
     assert!(text.contains("Надіслати макети") && text.contains("Олена") && text.contains("00:27"), "{text}");
 }
