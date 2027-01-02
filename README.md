@@ -16,7 +16,7 @@ Offline, private and free. 94 languages, with punctuation.</p>
 
 <p align="center"><a href="README.uk.md">Українською</a> · <a href="#install">Install</a> · <a href="#how-it-compares">Compare</a> · <a href="#how-it-works">How it works</a></p>
 
-<p align="center"><img src="docs/demo.gif" width="860" alt="Holding Right Option and speaking: the words show live at the bottom of the screen over a wave, and on release they are typed into the note"></p>
+https://github.com/user-attachments/assets/e275d18b-7972-42ed-9bd6-6914c4bceed1
 
 ## Why Hovirka
 
@@ -111,6 +111,8 @@ On first start you choose your languages, and can check that the microphone hear
 ## Use
 
 **Hold** the key of a language, **speak**, **release**. That's all.
+
+<p align="center"><img src="docs/demo.gif" width="860" alt="Holding Right Option and speaking: the words show live at the bottom of the screen over a wave, and on release they are typed into the note"></p>
 
 | | First key | Second key |
 |---|---|---|
