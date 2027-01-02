@@ -112,7 +112,7 @@ pub fn start(first_run: bool) {
     std::thread::spawn(move || {
         recog::run(job_rx, |o| match o {
             Outcome::Live(t) => _ = tx.send(Msg::Live(t)),
-            Outcome::Text(t, lang) => match text::finish(&t, &lang, platform::active_app().as_deref(), &settings::get()) {
+            Outcome::Text(t, lang, live) => match text::finish_seen(&t, &live, &lang, platform::active_app().as_deref(), &settings::get()) {
                 Typed::Text(t) => type_text(t, &lang),
                 Typed::Undo => undo(true),
                 // On this thread, so that dictations are typed in the order they were said.

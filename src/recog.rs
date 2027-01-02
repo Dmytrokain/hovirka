@@ -7,7 +7,7 @@ use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Options, Session, Transcriptio
 
 use crate::text::{ask, commands};
 use crate::tr::{fill, tr};
-use crate::{langs, models, settings, slang, words};
+use crate::{audio, langs, models, settings, slang, words};
 
 pub enum Job {
     /// Start hearing the language with this code.
@@ -23,8 +23,8 @@ pub enum Job {
 pub enum Outcome {
     /// The words so far, while still speaking; they may change.
     Live(String),
-    /// The final text as recognized (see `text::finish`), and the code of its language.
-    Text(String, String),
+    /// The final text as recognized (see `text::finish_seen`), the code of its language, and the last live text.
+    Text(String, String, String),
     Cancelled,
     Problem(String),
 }
@@ -292,6 +292,9 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
     let mut sound: Vec<f32> = Vec::new();
     let mut code = String::new();
     let mut own: Vec<String> = Vec::new();
+    // What the user calls the app, and whether it can be asked anything.
+    let mut names: Vec<String> = Vec::new();
+    let mut cloud = false;
     let mut reload = false;
     loop {
         if reload && cur.is_none() {
@@ -305,8 +308,10 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                 sound.clear();
                 code.clone_from(&lang);
                 let s = settings::get();
-                let names = if s.cloud { ask::own_names(&s, &lang) } else { Vec::new() };
-                let cloud = s.cloud;
+                names = if s.cloud { ask::own_names(&s, &lang) } else { Vec::new() };
+                let likely = if s.cloud { ask::likely(&lang, &names) } else { Vec::new() };
+                audio::expect_more(false);
+                cloud = s.cloud;
                 own = slang::entries(&s, &lang);
                 let added = slang::own_hints(&s, &lang);
                 let mut hints = words::hints(&s.words);
@@ -316,6 +321,7 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                     // name they gave it.
                     hints.extend(names.iter().map(String::as_str));
                     hints.extend(ask::names(&lang));
+                    hints.extend(likely.iter().map(String::as_str));
                     hints.extend(s.styles.iter().filter_map(|e| Some(e.split_once('=')?.0.trim())).filter(|n| !n.is_empty()));
                 }
                 if s.commands {
@@ -356,12 +362,15 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                     }
                     let end = ear.as_ref().map_or(f32::MAX, Ear::end);
                     if let Some(live) = preview.as_mut().and_then(|p| p.push(&pcm, end)) {
+                        if cloud {
+                            audio::expect_more(ask::called(&live, &code, &names));
+                        }
                         done(Outcome::Live(words::fix(&live, &own)));
                     }
                 }
             }
             Job::End => {
-                preview = None;
+                let live = preview.take().map(|p| words::fix(&p.shown, &own)).unwrap_or_default();
                 if let Some(mut t) = cur.take() {
                     // A key let go right after a word leaves no silence, and the model writes nothing for a short phrase then.
                     t.push(&[0.0; 8000]);
@@ -376,7 +385,7 @@ fn serve(models: &Loaded, rx: &Receiver<Job>, done: &mut impl FnMut(Outcome)) ->
                     }
                     sound.clear();
                     done(if !text.is_empty() {
-                        Outcome::Text(finish(&text), t.lang().to_string())
+                        Outcome::Text(finish(&text), t.lang().to_string(), live)
                     } else if peak == 0.0 {
                         Outcome::Problem(tr("Microphone is silent: check mute and privacy settings").into())
                     } else {

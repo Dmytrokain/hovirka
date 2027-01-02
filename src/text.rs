@@ -42,6 +42,17 @@ pub fn finish(text: &str, lang: &str, app: Option<&str>, s: &Settings) -> Typed 
     }
 }
 
+/// As `finish`, for a dictation whose live text ended as `live`: a request that was shown there isn't lost.
+pub fn finish_seen(text: &str, live: &str, lang: &str, app: Option<&str>, s: &Settings) -> Typed {
+    let typed = finish(text, lang, app, s);
+    if !s.cloud || !matches!(typed, Typed::Text(_)) {
+        return typed;
+    }
+    let Some((said, request)) = ask::seen(&heard(text, lang, s), &heard(live, lang, s), lang, &ask::own_names(s, lang), &s.styles) else { return typed };
+    let said = own(&said, lang, s);
+    Typed::Ask { original: last(&said, app, s), said, request: ask::explain(&request, &s.styles) }
+}
+
 /// The text as it is read for commands.
 fn heard(text: &str, lang: &str, s: &Settings) -> String {
     // The model's own line breaks could send a half-finished chat message.
@@ -125,6 +136,18 @@ pub fn sentence(text: &str) -> String {
 mod tests {
     use super::*;
     use crate::settings;
+
+    /// Only when switched on, and never instead of what the final text itself says.
+    #[test]
+    fn a_request_lost_at_the_end_is_followed() {
+        let on = Settings { cloud: true, commands: true, ..settings::get() };
+        let (text, live) = ("Звіт завтра, говірка короче.", "Звіт завтра, говірка коротше.");
+        let Typed::Ask { said, request, original } = finish_seen(text, live, "uk", None, &on) else { panic!() };
+        assert_eq!((said.as_str(), request.as_str(), original.as_str()), ("Звіт завтра", "коротше", "Звіт завтра"));
+        assert_eq!(finish_seen("Скасуй.", live, "uk", None, &on), Typed::Undo);
+        let off = Settings { cloud: false, ..on };
+        assert!(matches!(finish_seen(text, live, "uk", None, &off), Typed::Text(_)));
+    }
 
     /// The marks are places in the text as it was given.
     #[test]

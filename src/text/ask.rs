@@ -12,6 +12,10 @@ struct Asking {
     lang: &'static str,
     /// The app's name as it may be recognized, the likeliest first.
     names: &'static [&'static str],
+    /// What is sometimes heard instead of it and is no word of the language.
+    misheard: &'static [&'static str],
+    /// What most often follows the name, for the recognizer to expect there and nowhere else.
+    likely: &'static [&'static str],
     please: &'static [&'static str],
     /// Imperatives, to one person and to "you" politely.
     verbs: &'static [&'static str],
@@ -26,6 +30,11 @@ const ASKING: &[Asking] = &[
     Asking {
         lang: "uk",
         names: &["Говірка", "Говірко", "Hovirka"],
+        misheard: &["Вовірка"],
+        likely: &[
+            "зроби", "зроби дружнім", "зроби коротше", "зроби ввічливіше", "перепиши", "скороти", "переклади",
+            "переклади англійською", "виправ", "коротше", "офіційно",
+        ],
         please: &["будь ласка"],
         verbs: &[
             "зроби", "зробіть", "перепиши", "перепишіть", "скороти", "скоротіть", "переклади", "перекладіть", "напиши",
@@ -46,6 +55,11 @@ const ASKING: &[Asking] = &[
     Asking {
         lang: "en",
         names: &["Hovirka", "Hovirca"],
+        misheard: &["Hovica"],
+        likely: &[
+            "make it", "make it shorter", "make it friendlier", "rewrite", "translate it", "translate it into",
+            "shorten", "fix", "shorter", "friendlier", "more formal",
+        ],
         please: &["please"],
         verbs: &[
             "make", "rewrite", "rephrase", "shorten", "translate", "write", "fix", "change the tone", "change the style",
@@ -62,6 +76,11 @@ const ASKING: &[Asking] = &[
     Asking {
         lang: "ru",
         names: &["Говирка", "Говирко", "Ховирка", "Hovirka"],
+        misheard: &[],
+        likely: &[
+            "сделай", "сделай короче", "сделай дружелюбнее", "перепиши", "сократи", "переведи",
+            "переведи на английский", "исправь", "короче", "официально",
+        ],
         please: &["пожалуйста"],
         verbs: &[
             "сделай", "сделайте", "перепиши", "перепишите", "сократи", "сократите", "переведи", "переведите",
@@ -80,6 +99,10 @@ const ASKING: &[Asking] = &[
     Asking {
         lang: "pl",
         names: &["Hovirka", "Howirka", "Chowirka"],
+        misheard: &[],
+        likely: &[
+            "zrób", "napisz", "skróć", "przetłumacz", "popraw", "krócej", "oficjalnie",
+        ],
         please: &["proszę"],
         verbs: &[
             "zrób", "zróbcie", "przepisz", "przepiszcie", "skróć", "skróćcie", "przetłumacz", "przetłumaczcie",
@@ -96,6 +119,10 @@ const ASKING: &[Asking] = &[
     Asking {
         lang: "de",
         names: &["Hovirka", "Howirka"],
+        misheard: &[],
+        likely: &[
+            "mach", "mach das kürzer", "mach das freundlicher", "schreib", "übersetze", "kürzer", "freundlicher",
+        ],
         please: &["bitte"],
         verbs: &[
             "mach", "mache", "machen sie", "schreib", "schreibe", "schreiben sie", "kürz", "kürze", "kürzen sie",
@@ -113,6 +140,10 @@ const ASKING: &[Asking] = &[
     Asking {
         lang: "es",
         names: &["Hovirka", "Jovirka", "Hovirca"],
+        misheard: &[],
+        likely: &[
+            "hazlo", "hazlo más corto", "reescríbelo", "tradúcelo", "corrige", "más corto", "más formal",
+        ],
         please: &["por favor"],
         verbs: &[
             "haz", "hazlo", "hazla", "haga", "hágalo", "reescribe", "reescríbelo", "reescriba", "acorta", "acórtalo",
@@ -129,6 +160,10 @@ const ASKING: &[Asking] = &[
     Asking {
         lang: "fr",
         names: &["Hovirka", "Hovirca"],
+        misheard: &[],
+        likely: &[
+            "rends", "réécris", "raccourcis", "traduis", "corrige", "plus court", "plus formel",
+        ],
         please: &["s'il te plaît", "s'il vous plaît"],
         verbs: &[
             "fais", "faites", "rends", "rendez", "réécris", "réécrivez", "reformule", "reformulez", "raccourcis",
@@ -152,6 +187,60 @@ fn asking(lang: &str) -> Option<&'static Asking> {
 /// How the app's name may be recognized in this language, for the recognizer to expect and for `split` to find.
 pub fn names(lang: &str) -> &'static [&'static str] {
     asking(lang).map_or(&[], |a| a.names)
+}
+
+/// The beginnings of the likeliest requests, for the recognizer: after the name "коротше" is no "короче". `own` are the
+/// user's names for the app, which they say instead.
+pub fn likely(lang: &str, own: &[String]) -> Vec<String> {
+    let Some(a) = asking(lang) else { return Vec::new() };
+    let name = own.first().map_or(a.names[0], String::as_str);
+    a.likely.iter().map(|l| format!("{name} {l}")).collect()
+}
+
+/// Whether the app was called by its name just now, so that the rest of a request may still be coming.
+pub fn called(text: &str, lang: &str, own: &[String]) -> bool {
+    let Some(a) = asking(lang) else { return false };
+    let words = words(text);
+    // A request is seldom longer.
+    let from = words.len().saturating_sub(6).max(1);
+    (from..words.len()).any(|i| all_names(a, own).any(|n| starts(&words[i..], &n)))
+}
+
+fn all_names<'a>(a: &'a Asking, own: &'a [String]) -> impl Iterator<Item = Vec<(usize, usize, String)>> + 'a {
+    a.names.iter().chain(a.misheard).copied().chain(own.iter().map(String::as_str)).map(words).filter(|n| !n.is_empty())
+}
+
+fn starts(words: &[(usize, usize, String)], name: &[(usize, usize, String)]) -> bool {
+    words.get(..name.len()).is_some_and(|w| same(w, name))
+}
+
+/// The request that the live text ended with, when the final text lost it: "коротше" became "короче", or words that
+/// nobody said came after it. The user saw it marked as a request and let the key go. Returns what to rewrite, and the
+/// request. None if the final text rather shows that the user went on speaking.
+pub(super) fn seen(text: &str, live: &str, lang: &str, own: &[String], entries: &[String]) -> Option<(String, String)> {
+    let f = find(live, lang, own, entries)?;
+    let a = asking(lang)?;
+    // "The program Hovirka translates" may look like a request for a moment.
+    if !live[..f.name].trim_end_matches(|c: char| c.is_whitespace() || matches!(c, '¿' | '¡')).ends_with(mark) {
+        return None;
+    }
+    let (now, before) = (words(text), words(live));
+    let asked: Vec<_> = before.iter().filter(|w| w.0 >= f.request.start).collect();
+    let request = live[f.request.clone()].to_string();
+    let found = (1..now.len()).rev().find_map(|i| all_names(a, own).find(|n| starts(&now[i..], n)).map(|n| (i, i + n.len())));
+    let Some((at, after)) = found else {
+        // The name itself was lost. Only if the rest is about as long is it the same.
+        return now.len().abs_diff(before.len()).le(&2).then(|| (live[..f.said].to_string(), request));
+    };
+    let rest = &now[after..];
+    // "Зробила" where "зроби" was shown: the word wasn't over yet. Made-up words come only after the same ones, so
+    // where the first is another one, nothing may follow that wasn't shown.
+    let (same_start, went_on) = rest.first().zip(asked.first()).map_or((false, false), |(n, l)| (n.2 == l.2, n.2 != l.2 && n.2.starts_with(&l.2)));
+    if went_on || rest.len() > asked.len() + if same_start { 2 } else { 0 } {
+        return None;
+    }
+    let said = text[..now[at].0].trim_end_matches(|c: char| c.is_whitespace() || matches!(c, ',' | ':' | ';' | '-' | '–' | '—' | '¿' | '¡'));
+    Some((said.to_string(), request))
 }
 
 /// What the user calls the app, as it may be recognized in this language: for the recognizer and for `split`.
@@ -323,7 +412,7 @@ pub(super) fn find(text: &str, lang: &str, own: &[String], entries: &[String]) -
     let a = asking(lang)?;
     let theirs = styles(entries);
     // Each name as its words, and whether it's the user's. The app's own go first, as their rules are looser.
-    let built = a.names.iter().map(|n| (words(n), false));
+    let built = a.names.iter().chain(a.misheard).map(|n| (words(n), false));
     let names: Vec<_> = built.chain(own.iter().map(|n| (words(n), true))).filter(|n| !n.0.is_empty()).collect();
     let words = words(text);
     // Found once, or a long text with many names would take forever.
@@ -452,6 +541,54 @@ mod tests {
         for (name, how) in [("a!", "Loudly."), ("a = b c", "Loudly."), ("loud", "  "), ("loud", &"x".repeat(1001))] {
             assert!(style_error(name, how).is_some(), "{name}");
         }
+    }
+
+    #[test]
+    fn a_request_that_was_shown_is_kept() {
+        let seen = |text, live| seen(text, live, "uk", &[], &[]);
+        let some = |said: &str, request: &str| Some((said.to_string(), request.to_string()));
+        // Heard so by the recognizer, in the final text and in the live one.
+        assert_eq!(seen("Звіт завтра, говірка короче.", "Звід завтра, говірка коротше."), some("Звіт завтра", "коротше"));
+        assert_eq!(seen("Звіт завтра. Говірка офіційно, це правда...", "Звіт завтра, Говірка офіційно."), some("Звіт завтра.", "офіційно"));
+        assert_eq!(seen("Звіт завтра. Договірка, напиши приязно.", "Звіт завтра. Говірка, напиши приязно."), some("Звіт завтра.", "напиши приязно"));
+        // The user went on.
+        for (text, live) in [
+            ("Послухай. Говірка зробила мені текст.", "Послухай. Говірка зроби"),
+            ("Послухай. Говірка перекладе все англійською.", "Послухай. Говірка переклади все"),
+            ("Кажуть, програма Говірка перекладе все.", "Кажуть, програма Говірка переклади все"),
+            ("Дякую. Говірка, зроби дружнім. А тепер про інше: завтра зустріч.", "Дякую. Говірка, зроби дружнім."),
+            ("Звіт завтра.", "Звіт завтра."),
+            ("Звіт завтра.", ""),
+        ] {
+            assert_eq!(seen(text, live), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn listens_longer_after_the_name() {
+        for (t, yes) in [
+            ("Звіт завтра. Говірка", true),
+            ("Звіт завтра, говірка, будь ласка, зроби", true),
+            ("Говірка", false),
+            ("Говірка це програма, яка друкує все, що я кажу", false),
+            ("Звіт завтра", false),
+            ("", false),
+        ] {
+            assert_eq!(called(t, "uk", &[]), yes, "{t}");
+        }
+        assert!(called("It's late. Jarvis, make", "en", &["Jarvis".into()]));
+        assert!(!called("It's late. Hovirka", "ja", &[]));
+    }
+
+    /// The recognizer is led to what `find` takes for a request, and to nothing else.
+    #[test]
+    fn what_is_expected_is_a_request() {
+        for a in ASKING {
+            for l in likely(a.lang, &[]) {
+                assert!(find(&format!("Ok. {l}."), a.lang, &[], &[]).is_some() || a.verbs.iter().any(|v| l.ends_with(v)), "{l}");
+            }
+        }
+        assert_eq!(likely("en-GB", &["Jarvis".into()])[0], "Jarvis make it");
     }
 
     #[test]
