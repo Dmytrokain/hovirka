@@ -54,7 +54,7 @@ jobs:
         run: |
           if (-not (Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
       - run: packaging\windows\build.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: |
@@ -73,7 +73,7 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
       - run: packaging/linux/build.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: |
@@ -93,7 +93,7 @@ jobs:
       - run: packaging/macos/build.sh --unsigned
       # In an archive, which keeps the symbolic links and the permissions.
       - run: tar -czf dist/app.tar.gz -C dist/dmg Hovirka.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-unsigned
           path: dist/app.tar.gz
