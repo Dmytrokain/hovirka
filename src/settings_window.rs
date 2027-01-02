@@ -104,8 +104,11 @@ pub(crate) fn reap(mut child: std::process::Child) {
 
 /// Opens a web page. Not `ctx.open_url`, which does nothing without eframe's "links" feature.
 pub(crate) fn browse(url: &str) -> Result<(), String> {
-    let opener = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    program(opener).arg(url).spawn().map(reap).map_err(|e| fill("Can't open the browser: {error}", &[("error", &e.to_string())]))
+    #[cfg(windows)]
+    let opened = platform::open_page(url);
+    #[cfg(not(windows))]
+    let opened = program(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(url).spawn().map(reap).map_err(|e| e.to_string());
+    opened.map_err(|e| fill("Can't open the browser: {error}", &[("error", &e)]))
 }
 
 pub fn run(mode: Mode) -> Result<(), String> {

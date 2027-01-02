@@ -100,7 +100,7 @@ fn translated(at: &[&str]) {
 
 #[test]
 fn messages_and_menus() {
-    translated(&["src/keys.rs", "src/controller.rs", "src/cloud.rs", "src/models.rs", "src/audio.rs", "src/hear.rs", "src/recog.rs", "src/api_key.rs", "src/main.rs", "src/look.rs", "src/slang.rs", "src/platform/windows", "src/platform/linux", "src/platform/macos/mod.rs", "src/platform/macos/permissions.rs", "src/platform/macos/places.rs", "src/platform/macos/secret.rs"]);
+    translated(&["src/keys.rs", "src/controller.rs", "src/cloud.rs", "src/models.rs", "src/audio.rs", "src/hear.rs", "src/recog.rs", "src/api_key.rs", "src/main.rs", "src/crash.rs", "src/crash_window.rs", "src/look.rs", "src/slang.rs", "src/platform/windows", "src/platform/linux", "src/platform/macos/mod.rs", "src/platform/macos/permissions.rs", "src/platform/macos/places.rs", "src/platform/macos/secret.rs"]);
 }
 
 #[test]

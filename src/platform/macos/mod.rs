@@ -110,6 +110,24 @@ fn on_main(f: impl FnOnce(MainThreadMarker) + Send + 'static) {
     DispatchQueue::main().exec_async(move || f(MainThreadMarker::new().unwrap()));
 }
 
+/// Such as "macOS 15.2, aarch64".
+pub fn system() -> String {
+    let version = Command::new("/usr/bin/sw_vers").arg("-productVersion").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()); // not translated
+    format!("macOS {}, {}", version.unwrap_or_default(), std::env::consts::ARCH)
+}
+
+pub use crate::crash::named_calls as calls;
+
+/// The window after a crash, in this process, where the app itself isn't started.
+pub fn show_crash(ended: &str) -> Result<(), String> {
+    let mtm = MainThreadMarker::new().ok_or("not on the main thread")?;
+    let app = NSApplication::sharedApplication(mtm);
+    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    bridge::tell_crash(ended);
+    app.run();
+    Ok(())
+}
+
 pub fn message(text: &str) {
     eprintln!("{APP}: {text}");
     // The text is an argument, not part of the script.

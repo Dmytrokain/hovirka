@@ -9,6 +9,9 @@ mod cli;
 mod clock;
 mod cloud;
 mod controller;
+mod crash;
+#[cfg(not(target_os = "macos"))]
+mod crash_window;
 mod demo;
 mod features;
 mod hear;
@@ -41,17 +44,16 @@ fn main() {
     let first_run = !settings::load();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if !args.is_empty() {
+        if cli::is_window(&args[0]) {
+            crash::watch(true);
+        }
         if let Err(e) = cli::run(&args) {
             println!("error: {e}");
             std::process::exit(1);
         }
         return;
     }
-    // Without this, a failure in one thread would leave the icon in the tray and dictation silently dead.
-    std::panic::set_hook(Box::new(|p| {
-        platform::message(&tr::fill("Hovirka stopped because of an internal error. Please start it again.\n\n{error}", &[("error", &p.to_string())]));
-        std::process::exit(1);
-    }));
+    crash::watch(false);
     if first_run {
         _ = settings::set(settings::get()); // so that the settings open by themselves only once
     }

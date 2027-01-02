@@ -358,6 +358,7 @@ Keys, microphone, recognition and the label each have their own thread, so none 
 - The last three texts are kept in memory only. For the milestones the app saves **how many** words you dictated, not which ones.
 - To notice the hotkeys the app sees key presses, but **doesn't store them**.
 - By itself the app only connects to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of the app. Nothing about you or what you say is sent there.
+- If the app **crashes**, it shows a report: the version, the system, and where in the code it failed, without your words. It goes nowhere unless you press **Report on GitHub…** and send the message yourself; there everyone can see it.
 - If you switch on [rewriting](#rewriting-with-ai), the **text** of a dictation that ends with a request goes to the service you chose: **Anthropic**, **OpenAI** or your own server. Your voice doesn't, and neither do your other dictations. How long it's kept: [Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), [OpenAI](https://developers.openai.com/api/docs/guides/your-data).
 
 ## If nothing is typed

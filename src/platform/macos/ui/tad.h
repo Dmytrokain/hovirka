@@ -48,6 +48,9 @@ void tad_retry(int32_t index);
 void tad_delete_unused(void);
 void tad_ask_permission(int32_t need);
 void tad_quit(void);
+// The window after a crash: what it shows, and starting the app again, which returns what went wrong.
+char *tad_crash(void);
+char *tad_crash_again(void);
 
 // Choosing a hotkey. A slot is a language's place, or -1 for undoing.
 void tad_record(int32_t slot);

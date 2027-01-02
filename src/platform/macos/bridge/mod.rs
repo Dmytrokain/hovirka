@@ -1,6 +1,7 @@
 //! What the native macOS windows (SwiftUI, in `ui`) ask of the app, and tell it. Plain C calls on the main thread.
 //! The state goes as JSON text, which Swift decodes; every other call is a small command.
 
+mod crash;
 mod find;
 mod hear;
 mod hotkeys;
@@ -20,6 +21,7 @@ mod words_tab;
 use std::ffi::{CStr, CString, c_char};
 use std::sync::atomic::Ordering::Relaxed;
 
+pub use crash::tell_crash;
 pub use menubar::{show_recording, show_state};
 use stage::{COMMANDS_CHOSEN, FILLERS_CHOSEN};
 
@@ -35,6 +37,7 @@ unsafe extern "C" {
     pub fn tad_ui_open_setup();
     pub fn tad_ui_open_news();
     pub fn tad_ui_open_talks();
+    fn tad_ui_open_crash();
     /// Reads the state again at once, not at the next half second.
     fn tad_ui_refresh();
     /// Draws the menu bar icon for the new state.

@@ -6,6 +6,7 @@ mod ask;
 mod cloud;
 mod commands;
 mod corner;
+mod crash;
 mod demo;
 mod desk;
 mod features;

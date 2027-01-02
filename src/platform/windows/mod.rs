@@ -1,6 +1,7 @@
 //! Windows: a low-level keyboard hook, `SendInput`, and plain Win32 windows.
 
 mod apps;
+mod crash;
 mod overlay;
 mod record;
 mod tray;
@@ -9,6 +10,7 @@ pub mod update;
 mod win;
 
 pub use apps::open_apps;
+pub use crash::{calls, system};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
@@ -22,6 +24,7 @@ use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows_sys::Win32::UI::Input::*;
+use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::{APP, NEWS_TITLE, SETTINGS_TITLE, TALKS_TITLE, TOUR_TITLE};
@@ -310,6 +313,12 @@ pub fn label() -> Result<overlay::Overlay, String> {
 
 pub fn message(text: &str) {
     unsafe { MessageBoxW(null_mut(), w(text).as_ptr(), w(APP).as_ptr(), MB_OK | MB_ICONINFORMATION) };
+}
+
+/// Opens a web page. Explorer would take some of its signs for its own.
+pub fn open_page(url: &str) -> Result<(), String> {
+    let done = unsafe { ShellExecuteW(null_mut(), w("open").as_ptr(), w(url).as_ptr(), null(), null(), SW_SHOWNORMAL) } as usize;
+    if done > 32 { Ok(()) } else { Err(format!("ShellExecute {done}")) } // not translated
 }
 
 fn folder(var: &str) -> PathBuf {

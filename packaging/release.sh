@@ -61,7 +61,7 @@ if [ -n "$exe" ]; then
     files="$files $exe dist/appcast-windows.xml"
     echo "dist/appcast-windows.xml"
 fi
-for f in dist/*.deb dist/*.tar.gz; do [ -f "$f" ] && files="$files $f"; done
+for f in dist/*.deb dist/*.tar.gz dist/hovirka-windows-symbols.zip; do [ -f "$f" ] && files="$files $f"; done
 
 if [ -n "$publish" ]; then
     if [ -f dist/notes.md ]; then set -- --notes-file dist/notes.md; else set -- --generate-notes --notes-start-tag "$(gh release view --repo "$repo" --json tagName --jq .tagName)"; fi

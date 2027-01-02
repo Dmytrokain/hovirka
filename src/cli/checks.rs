@@ -26,6 +26,13 @@ pub fn run(args: &[String]) -> Option<Result<(), String>> {
         }
         ("--rewrite", 3) => rewrite(&args[1], &args[2]),
         ("--mic-test", _) => mic_test(),
+        // Fails as the app could, with a text in the error's words.
+        ("--fail", _) => {
+            crate::crash::watch(args.get(1).is_some_and(|a| a == "window"));
+            let said = String::from("Таємні слова");
+            println!("{}", &said[..1]);
+            Ok(())
+        }
         _ => return None,
     })
 }

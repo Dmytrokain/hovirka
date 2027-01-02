@@ -193,6 +193,15 @@ pub fn is_down(code: u32) -> Option<bool> {
     Some(keys[code as usize / 8] & (1 << (code % 8)) != 0)
 }
 
+/// Such as "Ubuntu 24.04.1 LTS, x11".
+pub fn system() -> String {
+    let all = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    let name = all.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=")).map_or("Linux", |n| n.trim_matches('"')); // not translated
+    format!("{name}, {}", std::env::var("XDG_SESSION_TYPE").unwrap_or_default()) // not translated
+}
+
+pub use crate::crash::named_calls as calls;
+
 pub fn message(text: &str) {
     eprintln!("{APP}: {text}");
     let tries: [&[&str]; 3] = [&["zenity", "--info", "--title", APP, "--text", text], &["kdialog", "--title", APP, "--msgbox", text], &["notify-send", APP, text]];

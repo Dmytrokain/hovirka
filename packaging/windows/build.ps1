@@ -29,6 +29,9 @@ cargo test --release --locked -- --include-ignored
 if ($LASTEXITCODE) { throw 'cargo test failed' }
 cargo build --release --locked
 if ($LASTEXITCODE) { throw 'cargo build failed' }
+# The names of the program's functions, for the reports of crashes: see where.ps1.
+New-Item -ItemType Directory -Force dist | Out-Null
+Compress-Archive target\release\hovirka.pdb dist\hovirka-windows-symbols.zip -Force
 & $Iscc /Qp packaging\windows\setup.iss
 if ($LASTEXITCODE) { throw 'The installer could not be built.' }
 Get-Item dist\Hovirka-Setup.exe

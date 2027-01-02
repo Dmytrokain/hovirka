@@ -20,6 +20,7 @@
 //! - `show_recording`: whether a conversation's microphone is open, for the red dot on the icon. Called on each
 //!   change, also of whether there is a conversation, which the menu shows. Never waits.
 //! - `label`: the `label::Screen` that puts the label on screen. Called on the label's thread.
+//! - `system`: its name and version, for the report of a crash. `calls`: what this thread is calling, the last first.
 //! - `message`: a message box. `show_settings_window`: brings the settings window to the front.
 //! - `autostart`, `set_autostart`: starting when the user signs in.
 //! - `UI_FONTS`: font files for the settings window; without them it uses its own.

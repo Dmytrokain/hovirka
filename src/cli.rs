@@ -7,6 +7,11 @@ use crate::{langs, platform, settings_window};
 #[cfg(feature = "checks")]
 mod checks;
 
+/// Whether this opens one of the app's windows, and not the one that tells of a crash.
+pub fn is_window(arg: &str) -> bool {
+    ["--settings", "--setup", "--panel", "--tour", "--news", "--talks"].contains(&arg)
+}
+
 pub fn run(args: &[String]) -> Result<(), String> {
     #[cfg(feature = "checks")]
     if let Some(done) = checks::run(args) {
@@ -20,6 +25,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "--news" => settings_window::run(settings_window::Mode::News),
         #[cfg(not(target_os = "macos"))]
         "--talks" => crate::talk_window::run(),
+        // After a crash, by itself: see `crash`.
+        #[cfg(not(target_os = "macos"))]
+        "--crash" => crate::crash_window::run(args.get(1).map_or("", |a| a.as_str())),
+        #[cfg(target_os = "macos")]
+        "--crash" => platform::show_crash(args.get(1).map_or("", |a| a.as_str())),
         "--languages" => {
             langs::all().iter().for_each(|(code, name)| println!("{code}\t{name}"));
             Ok(())
