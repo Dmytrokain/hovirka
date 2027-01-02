@@ -168,6 +168,7 @@ table{min-width:700px}
 .foot p{min-height:51px}
 }
 @media(max-width:700px){
+nav{display:none}
 .guide{touch-action:pan-y pinch-zoom}
 .guide>.bar,.menu,.opts,.sw,#state,.key,#hint,#next{display:none}
 #icon{display:block}
