@@ -13,7 +13,7 @@ if (os) {
 document.querySelectorAll('.lang a').forEach((a) => a.addEventListener('click', () => { try { localStorage.lang = a.lang; } catch {} }));
 
 const menu = [...$('menu').children], off = {}, choice = {}, own = {};
-const still = matchMedia('(prefers-reduced-motion: reduce)');
+const still = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width: 700px)');
 let now = 0, timers = [], held = false, phase = '', taps = 0, tried = false;
 const text = (id, value) => { $(id).textContent = value; };
 const later = (f, ms) => timers.push(setTimeout(f, ms));
@@ -45,10 +45,13 @@ function hint() {
   $('stage').classList.toggle('ask', !tried && !phase);
 }
 function done() {
-  const { v, on, said, typed } = example();
+  const { f, v, on, said, typed } = example(), played = phase;
   stop(); phase = ''; $('key').classList.remove('down');
   if (v.l) { if (on) lines(v); speaker(-1); text('heard', ''); } else { paint('said', said); paint('typed', typed); text('heard', typed.replace(/~[^~]*~/g, '').replace(/[[\]]/g, '')); }
   hint();
+  // On a phone the examples follow one another by themselves, once.
+  const then = (choice[now] || 0) + 1;
+  if (phone.matches && played && f.v[then]) later(() => { choice[now] = then; show(); }, 2400);
 }
 function speaker(who) { [...$('call').children].forEach((e) => e.classList.toggle('on', e.lastChild.textContent === who)); }
 // The key goes up: the text is typed into the program.
@@ -89,7 +92,7 @@ function show(run = true) {
   menu.forEach((b, n) => { b.setAttribute('aria-pressed', n === i); b.lastChild.hidden = !off[n]; });
   $('box').dataset.f = f.id; $('paper').dataset.k = f.k; $('box').classList.toggle('without', !on);
   text('n', f.n); text('w', f.w); text('app', f.a); text('state', on ? T.on : T.off);
-  text('from', talk ? T.call : T.say); text('note', on ? f.c : f.x || T.without);
+  text('from', phone.matches && v.n && (talk || f.id === 'look') ? v.n : talk ? T.call : T.say); text('note', on ? f.c : f.x || T.without);
   $('sw').setAttribute('aria-checked', on); $('sw').setAttribute('aria-label', f.n);
   $('opts').replaceChildren(...(on && f.v[1] ? f.v : []).map((e, n) => {
     const b = el('button', e.n);
@@ -99,6 +102,8 @@ function show(run = true) {
   }));
   $('field').hidden = !f.i || !on;
   $('opts').parentNode.classList.toggle('none', !on || !(f.v[1] || f.i));
+  $('icon').replaceChildren(menu[i].firstChild.cloneNode(true));
+  [...$('dots').children].forEach((d, n) => d.classList.toggle('on', n === i));
   $('menu').scrollTo({ left: menu[i].offsetLeft - $('menu').offsetLeft - 48 });
   if (f.i) { text('ask', f.i[0]); $('own').value = own[i] ?? f.i[1]; }
   $('call').hidden = $('lines').hidden = !talk; $('typed').hidden = $('said').hidden = talk;
@@ -113,6 +118,22 @@ text('cap', os === 'mac' ? '⌥ Option' : 'Ctrl');
 menu.forEach((b, i) => { b.onclick = () => { now = i; show(); }; });
 $('sw').onclick = () => { off[now] = !off[now]; show(); };
 $('next').onclick = () => { now = (now + 1) % T.f.length; show(); if ($('box').getBoundingClientRect().top < 0) $('box').scrollIntoView(); };
+// On a phone the features are cards, turned with a finger or the arrows.
+function turn(by) {
+  now = (now + by + T.f.length) % T.f.length; choice[now] = 0; off[now] = false; show();
+  if (!still.matches) for (const id of ['row', 'flow', 'note']) $(id).animate([{ opacity: 0, transform: `translateX(${by * 32}px)` }, {}], { duration: 260, easing: 'ease-out' });
+}
+$('prev').onclick = () => turn(-1);
+$('fwd').onclick = () => turn(1);
+let from;
+$('box').addEventListener('touchstart', (e) => { from = e.touches.length === 1 && phone.matches ? e.touches[0] : null; }, { passive: true });
+$('box').addEventListener('touchend', (e) => {
+  if (!from) return;
+  const x = e.changedTouches[0].clientX - from.clientX, y = e.changedTouches[0].clientY - from.clientY;
+  from = null;
+  if (Math.abs(x) > 40 && Math.abs(x) > Math.abs(y) * 1.5) turn(x < 0 ? 1 : -1);
+}, { passive: true });
+$('flow').addEventListener('click', () => { if (!phone.matches) return; choice[now] = ((choice[now] || 0) + 1) % T.f[now].v.length; show(); });
 $('own').oninput = (e) => { own[now] = e.target.value.replace(/[[\]~]/g, ''); done(); };
 
 const key = $('key');

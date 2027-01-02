@@ -139,6 +139,7 @@ dd{margin:0}
 .foot p{font-size:17px;font-weight:600;color:var(--c)}
 .without .foot p{color:var(--quiet);font-weight:400}
 .foot .btn{flex:none;border:0}
+#icon,.pager{display:none}
 .more{margin-top:16px}
 
 .get{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);gap:32px 48px;padding-bottom:96px!important}
@@ -167,17 +168,41 @@ table{min-width:700px}
 .foot p{min-height:51px}
 }
 @media(max-width:700px){
-.flow{grid-template-columns:minmax(0,1fr);gap:8px}
-.arrow svg{transform:rotate(90deg)}
-.stage{min-height:300px}
-.text{min-height:190px}
-.foot{flex-direction:column;align-items:stretch}
-.opts.none{display:none}
-.opts button{padding:0 12px}
-.row{align-items:flex-start;min-height:0}
-#state{display:none}
-header{gap:0 20px}
-nav{order:1;width:100%}
+.guide{touch-action:pan-y pinch-zoom}
+.guide>.bar,.menu,.opts,.sw,#state,.key,#hint,#next{display:none}
+#icon{display:block}
+.show{gap:0;padding:0}
+.row{align-items:flex-start;gap:16px;min-height:130px;padding:16px 20px;background:var(--c);color:#fff;transition:background .25s}
+.row h3{font-size:22px;line-height:1.2}
+.row .s{margin-top:4px;color:#fff;font-size:16px;line-height:1.4}
+.row .tile{width:48px;height:48px;border-radius:12px;background:#fff}
+.row .tile svg{width:28px;height:28px;stroke:var(--c)}
+.flow{grid-template-columns:minmax(0,1fr);gap:0}
+.stage{gap:8px;min-height:190px;padding:12px 20px 24px;border:0;border-radius:0}
+#said{flex:none;margin:auto 0;padding:0;font-size:20px}
+.call{gap:40px}
+.call span{flex-direction:row}
+.call i{width:48px;height:48px;font-size:20px}
+.arrow{height:0;z-index:1;align-items:start}
+.arrow svg{transform:translateY(-50%) rotate(90deg);border:3px solid #fff;width:46px;height:46px}
+.paper{min-height:232px;border:0;border-radius:0}
+[data-f=talk] .stage{min-height:132px;padding-bottom:20px}
+[data-f=talk] .wave,[data-k=call] .bar{display:none}
+[data-k=call]{min-height:290px}
+.paper .bar{border:0;height:40px}
+.text{min-height:0;padding:16px 20px}
+[data-k=call] .text{padding-top:28px}
+.text p{font-size:20px}
+dl{font-size:16px}
+dl div{margin-bottom:6px;padding:6px 12px}
+.foot{padding:12px 20px 0;min-height:57px}
+.foot p{font-size:16px;line-height:1.4;min-height:45px}
+.pager{display:flex;align-items:center;justify-content:space-between;padding:4px 12px 8px}
+.pager button{display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:50%;background:#f0f2f5}
+.pager svg{width:24px;height:24px;fill:none;stroke:var(--c);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#dots{display:flex;gap:6px}
+#dots i{width:8px;height:8px;border-radius:4px;background:#c9ced6;transition:width .2s}
+#dots .on{width:24px;background:var(--c)}
 }
 @media(prefers-reduced-motion:no-preference){
 @supports(animation-timeline:view()){
