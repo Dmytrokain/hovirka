@@ -130,7 +130,8 @@ fn live(lang: &str, path: &str) -> Result<(), String> {
 }
 
 /// Plays recordings in at speaking speed, each as if the key was let go `early` ms before the speech ends, and shows
-/// the last live text beside the final one, and whether each asks for a rewrite.
+/// the last live text beside the final one, whether each asks for a rewrite, and how long after the key was let go the
+/// final text came.
 fn asks(lang: &str, early: &str, paths: &[String]) -> Result<(), String> {
     prepare(lang, true)?;
     settings::use_for_now(Settings { cloud: true, ..settings::get() });
@@ -142,6 +143,10 @@ fn asks(lang: &str, early: &str, paths: &[String]) -> Result<(), String> {
         let most = x.chunks(ten).map(loud).fold(0.0, f32::max);
         let end = x.chunks(ten).rposition(|c| loud(c) > most * 0.03).map_or(0, |i| i + 1);
         let held = end.saturating_sub(early / 10);
+        // Silence after the recording, as a microphone would give.
+        let x = [x, vec![0.0; rate as usize]].concat();
+        let let_go = std::sync::Arc::new(std::sync::OnceLock::new());
+        let let_go_at = let_go.clone();
         let (tx, rx) = channel();
         let to = lang.to_string();
         std::thread::spawn(move || {
@@ -149,6 +154,9 @@ fn asks(lang: &str, early: &str, paths: &[String]) -> Result<(), String> {
             _ = tx.send(Job::Begin(to));
             let mut quiet = 0;
             for (i, c) in x.chunks(ten).enumerate() {
+                if i == held {
+                    _ = let_go_at.set(Instant::now());
+                }
                 if i >= held && !crate::audio::goes_on(Duration::from_millis(10 * (i - held) as u64), Duration::from_millis(quiet)) {
                     break;
                 }
@@ -167,12 +175,13 @@ fn asks(lang: &str, early: &str, paths: &[String]) -> Result<(), String> {
                 seen = t;
             }
             Outcome::Text(t, _, live) => println!(
-                "{} live {}{} {seen} | final {} {t} | typed {}",
+                "{} live {}{} {seen} | final {} {t} | typed {} | {} ms",
                 p.rsplit(['/', '\\']).next().unwrap_or(p),
                 asked(&seen),
                 if any { "+" } else { " " },
                 asked(&t),
-                asks(text::finish_seen(&t, &live, lang, None, &settings::get()))
+                asks(text::finish_seen(&t, &live, lang, None, &settings::get())),
+                let_go.get().map_or(0, |at| at.elapsed().as_millis())
             ),
             Outcome::Problem(e) => println!("problem: {e}"),
             Outcome::Cancelled => {}
