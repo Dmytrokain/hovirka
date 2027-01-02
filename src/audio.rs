@@ -1,7 +1,7 @@
 //! Microphone capture and conversion to the 16 kHz mono audio tinyasr needs.
 
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -26,6 +26,25 @@ const MIN_TAIL: Duration = Duration::from_millis(40);
 const MAX_TAIL: Duration = Duration::from_millis(150);
 /// Longer than the short silence inside a word, before a "t" or "k".
 const QUIET: Duration = Duration::from_millis(100);
+
+/// After the app's name a request may follow, and its last word decides: without it nothing is asked. So then it listens
+/// until the user has really finished.
+const ASKING_TAIL: Duration = Duration::from_millis(800);
+/// Longer than the pause after the name.
+const ASKING_QUIET: Duration = Duration::from_millis(250);
+
+static ASKING: AtomicBool = AtomicBool::new(false);
+
+/// Whether the app was just called by its name: see `ASKING_TAIL`.
+pub fn expect_more(asking: bool) {
+    ASKING.store(asking, Relaxed);
+}
+
+/// Whether to go on listening this long after the key was let go, when nobody has been speaking for `quiet`.
+pub fn goes_on(after: Duration, quiet: Duration) -> bool {
+    let (most, enough) = if ASKING.load(Relaxed) { (ASKING_TAIL, ASKING_QUIET) } else { (MAX_TAIL, QUIET) };
+    after < most && (after < MIN_TAIL || quiet < enough)
+}
 
 static LEVEL: AtomicU32 = AtomicU32::new(0);
 
@@ -91,7 +110,8 @@ impl Silence {
 pub fn run(rx: Receiver<Cmd>, jobs: Sender<Job>) {
     let mut stream = None;
     let mut began = Instant::now();
-    for cmd in rx {
+    let mut next = None;
+    while let Some(cmd) = next.take().or_else(|| rx.recv().ok()) {
         match cmd {
             Cmd::Start(lang, at) => {
                 began = at;
@@ -104,8 +124,13 @@ pub fn run(rx: Receiver<Cmd>, jobs: Sender<Job>) {
                 if let Some(s) = stream.take() {
                     let long_enough = at.duration_since(began) >= MIN_HOLD;
                     if long_enough {
-                        while at.elapsed() < MAX_TAIL && (at.elapsed() < MIN_TAIL || quiet_for() < QUIET) {
-                            std::thread::sleep(Duration::from_millis(5));
+                        while next.is_none() && goes_on(at.elapsed(), quiet_for()) {
+                            // The next dictation doesn't wait for the end of this one.
+                            match rx.recv_timeout(Duration::from_millis(5)) {
+                                Ok(c) => next = Some(c),
+                                Err(RecvTimeoutError::Timeout) => {}
+                                Err(RecvTimeoutError::Disconnected) => break,
+                            }
                         }
                     }
                     drop(s);
@@ -255,6 +280,19 @@ impl Resampler {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listens_until_a_request_is_over() {
+        let ms = Duration::from_millis;
+        let listens = |after, quiet| goes_on(ms(after), ms(quiet));
+        assert!(listens(30, 500) && listens(140, 50));
+        assert!(!listens(50, 100) && !listens(150, 0));
+        expect_more(true);
+        assert!(listens(50, 100) && listens(700, 200));
+        assert!(!listens(300, 250) && !listens(800, 0));
+        expect_more(false);
+        assert!(!listens(150, 0));
+    }
 
     fn rms_after(rate: u32, hz: f64) -> (usize, f64) {
         let x: Vec<f32> = (0..rate).map(|i| (i as f64 * hz / rate as f64 * std::f64::consts::TAU).sin() as f32).collect();

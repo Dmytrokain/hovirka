@@ -16,6 +16,7 @@ pub fn run(args: &[String]) -> Option<Result<(), String>> {
     Some(match (args[0].as_str(), args.len()) {
         ("--file", 3..) => files(&args[1], &args[2..]),
         ("--live", 3) => live(&args[1], &args[2]),
+        ("--asks", 4..) => asks(&args[1], &args[2], &args[3..]),
         ("--talk", 4) => talk(&args[1], &args[2], &args[3]),
         ("--record", 3) => record(&args[1], &args[2]),
         ("--type", 2) => {
@@ -92,7 +93,7 @@ fn files(lang: &str, paths: &[String]) -> Result<(), String> {
         drop(tx);
         let t0 = Instant::now(); // includes loading the model
         recog::run(rx, |o| match o {
-            Outcome::Text(t, l) => println!("[{:.1} s of audio in {:.2} s] {}", x.len() as f32 / rate as f32, t0.elapsed().as_secs_f32(), finished(&t, &l)),
+            Outcome::Text(t, l, _) => println!("[{:.1} s of audio in {:.2} s] {}", x.len() as f32 / rate as f32, t0.elapsed().as_secs_f32(), finished(&t, &l)),
             Outcome::Problem(e) => println!("problem: {e}"),
             Outcome::Live(_) | Outcome::Cancelled => {}
         });
@@ -121,10 +122,71 @@ fn live(lang: &str, path: &str) -> Result<(), String> {
     });
     recog::run(rx, |o| match o {
         Outcome::Live(t) => println!("{:5.2} s  {t}", t0.elapsed().as_secs_f32()),
-        Outcome::Text(t, l) => println!("final, {} ms after the end: {}", ended.get().map_or(0, |e| e.elapsed().as_millis()), finished(&t, &l)),
+        Outcome::Text(t, l, _) => println!("final, {} ms after the end: {}", ended.get().map_or(0, |e| e.elapsed().as_millis()), finished(&t, &l)),
         Outcome::Problem(e) => println!("problem: {e}"),
         Outcome::Cancelled => {}
     });
+    Ok(())
+}
+
+/// Plays recordings in at speaking speed, each as if the key was let go `early` ms before the speech ends, and shows
+/// the last live text beside the final one, whether each asks for a rewrite, and how long after the key was let go the
+/// final text came.
+fn asks(lang: &str, early: &str, paths: &[String]) -> Result<(), String> {
+    prepare(lang, true)?;
+    settings::use_for_now(Settings { cloud: true, ..settings::get() });
+    let early: usize = early.parse().map_err(|_| "not a number of ms")?;
+    for p in paths {
+        let (rate, x) = read_wav(&std::fs::read(p).map_err(|e| format!("{p}: {e}"))?).ok_or(format!("{p}: unsupported WAV"))?;
+        let ten = rate as usize / 100;
+        let loud = |c: &[f32]| crate::audio::rms(c);
+        let most = x.chunks(ten).map(loud).fold(0.0, f32::max);
+        let end = x.chunks(ten).rposition(|c| loud(c) > most * 0.03).map_or(0, |i| i + 1);
+        let held = end.saturating_sub(early / 10);
+        // Silence after the recording, as a microphone would give.
+        let x = [x, vec![0.0; rate as usize]].concat();
+        let let_go = std::sync::Arc::new(std::sync::OnceLock::new());
+        let let_go_at = let_go.clone();
+        let (tx, rx) = channel();
+        let to = lang.to_string();
+        std::thread::spawn(move || {
+            let (mut rs, t0) = (Resampler::new(rate), Instant::now());
+            _ = tx.send(Job::Begin(to));
+            let mut quiet = 0;
+            for (i, c) in x.chunks(ten).enumerate() {
+                if i == held {
+                    _ = let_go_at.set(Instant::now());
+                }
+                if i >= held && !crate::audio::goes_on(Duration::from_millis(10 * (i - held) as u64), Duration::from_millis(quiet)) {
+                    break;
+                }
+                quiet = if crate::audio::rms(c) < most * 0.03 { quiet + 10 } else { 0 };
+                std::thread::sleep((t0 + Duration::from_millis(10 * (i as u64 + 1))).saturating_duration_since(Instant::now()));
+                _ = tx.send(Job::Audio(rs.push(c)));
+            }
+            _ = tx.send(Job::End);
+        });
+        let asks = |t: Typed| if matches!(t, Typed::Ask { .. }) { "ASKS" } else { "----" };
+        let asked = |t: &str| asks(text::finish(t, lang, None, &settings::get()));
+        let (mut seen, mut any) = (String::new(), false);
+        recog::run(rx, |o| match o {
+            Outcome::Live(t) => {
+                any |= asked(&t) == "ASKS";
+                seen = t;
+            }
+            Outcome::Text(t, _, live) => println!(
+                "{} live {}{} {seen} | final {} {t} | typed {} | {} ms",
+                p.rsplit(['/', '\\']).next().unwrap_or(p),
+                asked(&seen),
+                if any { "+" } else { " " },
+                asked(&t),
+                asks(text::finish_seen(&t, &live, lang, None, &settings::get())),
+                let_go.get().map_or(0, |at| at.elapsed().as_millis())
+            ),
+            Outcome::Problem(e) => println!("problem: {e}"),
+            Outcome::Cancelled => {}
+        });
+    }
     Ok(())
 }
 

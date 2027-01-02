@@ -33,7 +33,7 @@ fn heard(audio: &Sender<Cmd>, outcomes: &Receiver<Outcome>, listen: Duration, at
     loop {
         let until = if listening { listen } else { at_most };
         match outcomes.recv_timeout(until.saturating_sub(start.elapsed())) {
-            Ok(Outcome::Text(text, _)) => return name(&text).ok_or_else(|| tr("That didn't sound like a name. Say just the name").into()),
+            Ok(Outcome::Text(text, ..)) => return name(&text).ok_or_else(|| tr("That didn't sound like a name. Say just the name").into()),
             Ok(Outcome::Problem(e)) => return Err(e),
             // A microphone that didn't open is cancelled first, and then says why.
             Ok(Outcome::Live(_) | Outcome::Cancelled) => {}
@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn waits_for_the_name_but_not_forever() {
-        assert_eq!(after(vec![Outcome::Live("Jar".into()), Outcome::Text("Jarvis.".into(), "en".into())]).0, Ok("Jarvis".into()));
+        assert_eq!(after(vec![Outcome::Live("Jar".into()), Outcome::Text("Jarvis.".into(), "en".into(), String::new())]).0, Ok("Jarvis".into()));
         let failed = vec![Outcome::Cancelled, Outcome::Problem("Microphone: none found".into())];
         assert_eq!(after(failed), (Err("Microphone: none found".into()), false));
         let (r, stopped) = after(Vec::new());
