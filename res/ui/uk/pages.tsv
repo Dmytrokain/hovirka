@@ -30,6 +30,7 @@ How it sounds	Як звучить
 Hovirka will listen for these words and write them just like this. “How it sounds” can be left empty.	Hovirka прислухатиметься до цих слів і писатиме їх саме так. «Як звучить» можна не заповнювати.
 Removed: {word}	Прибрано: {word}
 Bring back	Повернути
+For a chosen program the text can go without a full stop, without a capital, or in one line.	Для вибраної програми текст може бути без крапки, з малої літери або в один рядок.
 Choose from the programs that are open: there’s no need to know a file’s name.	Вибирайте зі списку відкритих програм: назву файлу знати не треба.
 +  Choose a program…	+  Вибрати програму…
 Looking…	Шукаю…

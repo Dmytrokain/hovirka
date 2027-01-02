@@ -130,13 +130,15 @@ struct SettingControl: View {
     @EnvironmentObject var core: Core
     let title: String
 
-    /// Whether this setting has one that is simple enough to be among the results.
+    /// Whether this setting has one that is simple enough to be among the results. How long texts are kept is chosen only
+    /// where it says what that would delete.
     static func has(_ title: String, _ s: AppState?) -> Bool {
         switch title {
         case "Hands-free", "Spoken commands", "Leave out \"um\"", "Show live words while speaking", "Say hello when it starts",
              "Moving icon", "Milestones", "Sounds of dictation", "Start when you sign in", "Microphone", "Rewrite with AI",
              "Wave that moves with your voice", "Language and key beside it", "Size", "Lines", "Background",
-             "Language of the windows", "Light or dark":
+             "Language of the windows", "Light or dark",
+             "Conversation language", "Remind me to tell the others", "Remove the echo":
             return true
         case "Languages you no longer use": return (s?.unused ?? 0) > 0
         default: return false
@@ -179,6 +181,18 @@ struct SettingControl: View {
             ]
             choice(names, codes.firstIndex(of: s?.uiChosen ?? "") ?? 0) { i in core.then { codes[i].withCString { tad_set_ui($0) } } }
         case "Microphone": MicrophonePicker().labelsHidden().frame(width: 240)
+        case "Conversation language": TalkLanguagePicker()
+        case "Remind me to tell the others": toggle(s?.talkRemind ?? true) { tad_set_talk_remind($0) }
+        case "Remove the echo": toggle(s?.talkEcho ?? true) { tad_set_talk_echo($0) }
+        case "Keep the texts":
+            Picker(tr(title), selection: Binding(get: { s?.talkKeep ?? 0 }, set: { i in core.then { tad_set_talk_keep(Int32(i)) } })) {
+                Text(verbatim: tr("Until I delete them")).tag(0)
+                Text(verbatim: tr("30 days")).tag(1)
+                Text(verbatim: tr("Until Hovirka quits")).tag(2)
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .frame(width: 220)
         case "Languages you no longer use":
             if let n = s?.unused, n > 0 {
                 Button(tr(n == 1 ? "Delete {count} download" : "Delete {count} downloads", ["count": "\(n)"])) { core.then { tad_delete_unused() } }

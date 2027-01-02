@@ -10,30 +10,25 @@ struct NewsView: View {
     var body: some View {
         let s = core.state
         VStack(spacing: 0) {
-            StageBoard(player: StagePlayer.news, keyName: stageKey(s)) {
-                Chips(player: StagePlayer.news, chips: chips)
-            }
+            NewsBoard(player: NewsPlayer.shared)
             VStack(spacing: 12) {
                 VStack(spacing: 8) {
                     Text(verbatim: tr("New in Hovirka {version}", ["version": s?.news ?? ""])).font(.system(size: 20, weight: .bold))
-                    Text(verbatim: tr("Settings are easier to find, and you can see that Hovirka hears you."))
+                    Text(verbatim: tr("Hovirka writes down conversations: a call in any program becomes text."))
                         .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        .frame(maxWidth: 400)
+                        .frame(maxWidth: 320)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Card {
-                    row(tr("Search in the settings"), tr("Sections at the side, and any setting by a word."), tr("Open…")) { Windows.openSettings(tab: .languages) }
+                    row(tr("Conversations"), tr("You and the others, told apart. No internet needed."), tr("Open…")) { Windows.openTalks() }
                     Divider().padding(.leading, 12)
-                    row(tr("Microphone check"), tr("Say something and see if you’re heard well."), tr("Test…")) { Windows.openSettings(tab: .dictation, row: "Check: say something") }
+                    row(tr("Detects the language"), tr("For each phrase, among your languages."))
                     Divider().padding(.leading, 12)
-                    row(tr("Sounds of dictation"), tr("Short and quiet. Three sets, or none at all."), tr("Choose…")) { Windows.openSettings(tab: .dictation, row: "Sounds of dictation") }
+                    row(tr("The texts stay with you"), tr("Only on this Mac. The sound isn’t kept."), tr("Set it up…")) { Windows.openSettings(tab: .talks) }
                     Divider().padding(.leading, 12)
-                    row(tr("The last three texts"), tr("In the panel by the icon: copy one, or fix a word."))
+                    row(tr("AI summary"), tr("Key points, agreements and tasks."), tr("Connect AI…")) { Windows.openSettings(tab: .ai) }
                     Divider().padding(.leading, 12)
-                    row(tr("And more"), tr("Moving icon, greetings, milestones, programs from a list."), tr("See everything")) {
-                        Windows.openTour(step: 5)
-                        close()
-                    }
+                    row(tr("Tidy up the text"), tr("AI joins broken sentences. The original stays."))
                 }
                 HStack(spacing: 14) {
                     Button(tr("All changes")) { browse("https://github.com/Dmytrokain/hovirka/releases") }.buttonStyle(.link)
@@ -49,11 +44,6 @@ struct NewsView: View {
             .padding(24)
         }
         .frame(width: 560)
-    }
-
-    /// By the places in `DEMOS` of `bridge/stage.rs`.
-    private var chips: [Chip] {
-        [Chip(id: 19, label: tr("Typed")), Chip(id: 20, label: tr("AI at work")), Chip(id: 21, label: tr("Something’s wrong"))]
     }
 
     /// Something new, with a button if it has a place of its own.

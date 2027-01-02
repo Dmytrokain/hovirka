@@ -77,6 +77,11 @@ pub fn last(text: &str, app: Option<&str>, s: &Settings) -> String {
     rules::apply(&snippets::expand(text, &s.snippets), app, &s.rules)
 }
 
+/// What to type of a service's answer.
+pub fn rewritten(answer: &str, app: Option<&str>, s: &Settings) -> String {
+    last(&rules::safe(answer, app), app, s)
+}
+
 /// The parts of the text so far that will be followed, not typed: for the label. Only what `finish` would really do.
 pub fn commands_in(text: &str, lang: &str, s: &Settings) -> Vec<Range<usize>> {
     let t = heard(text, lang, s);

@@ -76,8 +76,8 @@ pub fn apply(text: &str, app: Option<&str>, entries: &[String]) -> String {
     let has = |rule: &str| rules.iter().any(|r| r.eq_ignore_ascii_case(rule));
 
     let mut t = text.to_string();
-    if has("no-breaks") && t.contains('\n') {
-        t = t.split('\n').map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ");
+    if has("no-breaks") {
+        t = one_line(&t);
     }
     if has("no-period") {
         remove_period(&mut t);
@@ -86,6 +86,33 @@ pub fn apply(text: &str, app: Option<&str>, entries: &[String]) -> String {
         lowercase(&mut t);
     }
     t
+}
+
+fn one_line(t: &str) -> String {
+    if !t.contains('\n') {
+        return t.to_string();
+    }
+    t.split('\n').map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+/// A service's answer as it can be typed into `app`. In a terminal a line break runs what was typed, and nobody has read
+/// the answer yet, so there it's one line.
+pub fn safe(answer: &str, app: Option<&str>) -> String {
+    if app.is_some_and(is_terminal) { one_line(answer) } else { answer.to_string() }
+}
+
+/// Programs for command lines whose names don't say "terminal", as `platform::active_app` names them on each system.
+const TERMINALS: [&str; 42] = [
+    "cmd", "powershell", "pwsh", "conhost", "openconsole", "conemu", "conemu64", "mintty", "putty", "kitty", "mobaxterm", "wsl", "bash", "ubuntu",
+    "iterm", "iterm2", "warp", "ghostty", "alacritty", "wezterm", "wezterm-gui", "hyper", "tabby", "rio", "termius", "konsole", "xterm", "uxterm",
+    "urxvt", "st", "st-256color", "foot", "terminator", "terminology", "tilix", "guake", "yakuake", "kgx", "console", "ptyxis", "cool-retro-term", "contour",
+];
+
+fn is_terminal(app: &str) -> bool {
+    let name = program(app);
+    // Linux programs may be called "org.wezfurlong.wezterm". The Mac's own is named in the language of the system.
+    let last = name.rsplit('.').next().unwrap_or(&name);
+    ["terminal", "термінал", "терминал", "终端", "終端機", "ターミナル", "터미널"].iter().any(|t| name.contains(t)) || TERMINALS.contains(&last)
 }
 
 /// An entry's program, as written, and the words for its rules. None if it names no program.
@@ -118,4 +145,19 @@ fn lowercase(t: &mut String) {
         return;
     }
     t.replace_range(at..at + first.len_utf8(), &first.to_lowercase().to_string());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_answer_is_one_line_only_in_terminals() {
+        for app in ["WindowsTerminal.exe", "cmd", "Terminal", "Термінал", "iTerm2", "Gnome-terminal", "org.wezfurlong.wezterm", "com.mitchellh.ghostty", "XTerm"] {
+            assert_eq!(safe("ls\n\n  rm x", Some(app)), "ls rm x", "{app}");
+        }
+        for app in [Some("Telegram"), Some("Steam"), Some("Code"), None] {
+            assert_eq!(safe("ls\nrm x", app), "ls\nrm x");
+        }
+    }
 }

@@ -30,20 +30,44 @@ pub(super) fn type_text(t: String, lang: &str) {
         return; // it was only sounds of hesitation
     }
     RECENT.lock().unwrap().add(&t);
-    {
+    let all = {
         let _sending = SENDING.lock().unwrap();
-        send_text(&spaced(t.clone(), lang), None, platform::focus());
-    }
+        send_text(&spaced(t.clone(), lang), None, platform::focus())
+    };
     send(Msg::Typed(t, lang.into()));
+    if !all {
+        RECENT.lock().unwrap().not_typed();
+        send(Msg::Notice(tr("Your words weren't typed, as you switched windows. They're kept as the last text").into()));
+    }
+}
+
+/// A text longer than this takes seconds to type, so it's typed in parts of this many characters.
+const PART: usize = 1000;
+
+/// Hands the text to `write` in parts, as long as `here` holds before each one after the first. Returns whether all of it went.
+fn in_parts(t: &str, here: impl Fn() -> bool, mut write: impl FnMut(&str)) -> bool {
+    let mut rest = t;
+    loop {
+        let (part, more) = rest.split_at(rest.char_indices().nth(PART).map_or(rest.len(), |(i, _)| i));
+        write(part);
+        rest = more;
+        if rest.is_empty() {
+            return true;
+        }
+        if !here() {
+            return false;
+        }
+    }
 }
 
 /// Types into the window `focus`, which is in front, and remembers the text for undoing. `SENDING` must be held.
-pub(super) fn send_text(t: &str, original: Option<&str>, focus: Option<u64>) {
+/// Returns false if the user went to another window before the end of a long text: the rest isn't typed there.
+pub(super) fn send_text(t: &str, original: Option<&str>, focus: Option<u64>) -> bool {
     let before = UNDO.lock().unwrap().disturbances();
-    platform::type_text(t);
+    let all = in_parts(t, || platform::focus() == focus, platform::type_text);
     let after = platform::focus();
     let mut undo = UNDO.lock().unwrap();
-    if after != focus {
+    if !all || after != focus {
         undo.disturbed(); // part of the text may have gone elsewhere
     } else if undo.disturbances() == before {
         match original {
@@ -51,6 +75,7 @@ pub(super) fn send_text(t: &str, original: Option<&str>, focus: Option<u64>) {
             None => undo.typed(t, focus),
         }
     }
+    all
 }
 
 /// Has the chosen service rewrite what was said, and types that, or what was said if it can't. Takes seconds, and no lock is held
@@ -69,18 +94,20 @@ pub(super) fn rewrite(said: &str, request: &str, original: String, lang: &str) {
     send(Msg::Rewriting(to.service));
     let answer = cloud::ask(&to, said, request);
     let (text, undone, mut why) = match answer {
-        Ok(a) => (text::last(&a, app.as_deref(), &settings::get()), Some(original.clone()), None),
+        Ok(a) => (text::rewritten(&a, app.as_deref(), &settings::get()), Some(original.clone()), None),
         Err(e) => (original.clone(), None, Some(fill("Not rewritten: {error}", &[("error", &e)]))),
     };
     let mut typed = false;
     {
         let _sending = SENDING.lock().unwrap();
-        if platform::focus() != window {
-            why = Some(tr("Not typed, as you switched windows. It's kept as the last text").into());
-        } else if !text.is_empty() {
+        let mut here = platform::focus() == window;
+        if here && !text.is_empty() {
             let undone = undone.map(|o| spaced(o, lang));
-            send_text(&spaced(text.clone(), lang), undone.as_deref(), window);
-            typed = true;
+            here = send_text(&spaced(text.clone(), lang), undone.as_deref(), window);
+            typed = here;
+        }
+        if !here {
+            why = Some(tr("Not typed, as you switched windows. It's kept as the last text").into());
         }
         RECENT.lock().unwrap().rewritten(&original, &text, typed);
     }
@@ -105,9 +132,7 @@ pub(super) fn undo(spoken: bool) {
     }
     let Some(original) = original else { return };
     RECENT.lock().unwrap().replace(original.trim_end_matches(' '));
-    if platform::focus() == focus {
-        send_text(&original, None, focus);
-    } else {
+    if platform::focus() != focus || !send_text(&original, None, focus) {
         RECENT.lock().unwrap().not_typed();
         send(Msg::Notice(tr("Your words weren't typed, as you switched windows. They're kept as the last text").into()));
     }
@@ -132,4 +157,30 @@ pub(super) fn disturbed() {
 pub fn type_last_again() {
     let _sending = SENDING.lock().unwrap();
     platform::type_text(&last_text());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn typed(t: &str, parts_here: usize) -> (bool, String, usize) {
+        let (mut out, mut n) = (String::new(), 0);
+        let checks = std::cell::Cell::new(0);
+        let all = in_parts(t, || checks.replace(checks.get() + 1) < parts_here, |p| {
+            out.push_str(p);
+            n += 1;
+        });
+        (all, out, n)
+    }
+
+    #[test]
+    fn a_long_text_stops_when_the_window_changes() {
+        let long = "ї🙂".repeat(1250); // 2500 characters
+        assert_eq!(typed(&long, 9), (true, long.clone(), 3));
+        let (all, out, n) = typed(&long, 1);
+        assert_eq!((all, out.chars().count(), n), (false, 2000, 2));
+        // An ordinary text goes at once, without a look at the window.
+        assert_eq!(typed("коротко", 0), (true, "коротко".into(), 1));
+        assert_eq!(typed(&"a".repeat(PART), 0).2, 1);
+    }
 }

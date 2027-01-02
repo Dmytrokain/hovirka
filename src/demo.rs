@@ -1,10 +1,11 @@
-//! The stage of the welcome tour and of "What's new": it plays what a feature does, and the user can try it. Only what
-//! happens when is here, the same on every system; each system's window draws the `View`. Nothing is really heard.
+//! The stage of the welcome tour: it plays what a feature does, and the user can try it. Only what happens when is here,
+//! the same on every system; each system's window draws the `View`. Nothing is really heard. "What's new" plays `talk`.
+
+pub mod talk;
 
 use std::time::Duration;
 
 use crate::cloud::Service;
-use crate::label::signs::{self, Line};
 use crate::slang::{Chosen, SETS};
 use crate::text::fillers;
 use crate::tr::{self, Ui, tr};
@@ -25,17 +26,6 @@ pub enum Demo {
     English,
     /// A sentence of a ready set, by its place in `slang::SETS`.
     Slang(usize),
-    /// What the line below the words turns into: a check mark once it's typed, a spark while an AI service works, and
-    /// a flat red line when nothing was heard.
-    Typed,
-    Works,
-    Bad,
-}
-
-impl Demo {
-    fn has_sign(self) -> bool {
-        matches!(self, Demo::Typed | Demo::Works | Demo::Bad)
-    }
 }
 
 /// What the user chose beside the stage; it plays along.
@@ -63,8 +53,6 @@ pub enum Look {
     Unsure,
     /// It won't be typed.
     Skipped,
-    /// It tells of a problem.
-    Problem,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -89,44 +77,10 @@ pub struct View {
     pub lit: bool,
     /// How lively the wave is, from 0 to 1.
     pub loud: f32,
-    /// How far the line has turned into the spark, and from there into the check mark; and how far the words have been
-    /// drawn into that one. All from 0 to 1, and 0 in the demos that aren't about this.
-    pub spark: f32,
-    pub check: f32,
-    pub pull: f32,
     /// What to do with the key.
     pub hint: &'static str,
     /// Whether anything will change without the user. If not, nothing has to be drawn again.
     pub moving: bool,
-}
-
-impl View {
-    /// Half as wide as the line is with nobody speaking.
-    const HALF: f32 = 100.0;
-
-    /// The line below the words, around its middle, with y down.
-    pub fn line(&self, now: Duration) -> Line {
-        // Its remainder, as a computer may be on for weeks.
-        let t = (now.as_millis() % 3_600_000) as f32;
-        let wave = std::array::from_fn(|i| {
-            let x = i as f32 / (signs::POINTS - 1) as f32;
-            let envelope = (std::f32::consts::PI * x).sin().max(0.0).powf(1.6);
-            let swing = 0.75 * (x * 21.0 - t / 90.0).sin() + 0.25 * (x * 9.0 + t / 140.0).sin();
-            [(x * 2.0 - 1.0) * Self::HALF, -envelope * self.loud * 10.0 * swing]
-        });
-        signs::between(&signs::between(&wave, &signs::spark(t / 1000.0), self.spark), &signs::check(), self.check)
-    }
-
-    /// Its color.
-    pub fn color(&self) -> [u8; 3] {
-        const WAVE: [f32; 3] = [90.0, 200.0, 250.0];
-        const AI: [f32; 3] = [255.0, 143.0, 69.0];
-        if self.words.iter().any(|w| w.look == Look::Problem) {
-            return [255, 107, 107];
-        }
-        let ai = self.spark * (1.0 - self.check);
-        std::array::from_fn(|c| (WAVE[c] + (AI[c] - WAVE[c]) * ai) as u8)
-    }
 }
 
 // All times are in milliseconds.
@@ -137,13 +91,6 @@ const AFTER_WORDS: u64 = 450;
 /// From letting go to the text: at once, or once it's rewritten.
 const WAIT: u64 = 150;
 const REWRITE: u64 = 1500;
-/// The same where the spark is what is shown.
-const SPARK: u64 = 2400;
-/// For the line to turn into a sign, and for the check mark to draw the words in, as `label` does it.
-const TURNING: u64 = 300;
-const PULL: u64 = 400;
-/// As many words' time passes while nothing is heard.
-const SILENCE: usize = 7;
 /// The text appears, or is taken back.
 const TYPING: u64 = 450;
 /// How long the end stays before the next one.
@@ -237,8 +184,7 @@ fn script(demo: Demo, o: &Options, example: &[(String, bool)]) -> Script {
         s.work = Some(tr(o.service.working()));
     };
     match demo {
-        Demo::Hold | Demo::Typed => s.say = plain(tr("See you at the office around noon.")),
-        Demo::Bad => s.out = Some(String::new()),
+        Demo::Hold => s.say = plain(tr("See you at the office around noon.")),
         Demo::Free => s.say = plain(tr("No need to hold anything while I talk.")),
         Demo::Line => {
             let line: Vec<_> = if o.commands { commands(tr("new line")).collect() } else { plain(tr("new line,")) };
@@ -290,7 +236,7 @@ fn script(demo: Demo, o: &Options, example: &[(String, bool)]) -> Script {
             s.say = plain(&out);
             s.out = Some(out);
         }
-        Demo::Friendlier | Demo::Works => ask(&mut s, tr("The report will be late."), tr("make it friendlier"), tr("Just a heads-up: the report will take a little longer!")),
+        Demo::Friendlier => ask(&mut s, tr("The report will be late."), tr("make it friendlier"), tr("Just a heads-up: the report will take a little longer!")),
         Demo::Shorter => ask(&mut s, tr("I just wanted to let you know we moved to Friday."), tr("make it shorter"), tr("We moved to Friday.")),
         Demo::English => {
             s.lang = "UK"; // not translated
@@ -303,22 +249,17 @@ fn script(demo: Demo, o: &Options, example: &[(String, bool)]) -> Script {
 /// When the key goes down and up as a demo plays by itself.
 fn played(demo: Demo, words: usize) -> (u64, u64) {
     let down = if demo == Demo::Free { 900 } else { 500 };
-    let words = if demo == Demo::Bad { SILENCE } else { words };
     (down, down + words as u64 * WORD + AFTER_WORDS)
 }
 
 /// From letting the key go to the text.
-fn wait(demo: Demo, script: &Script) -> u64 {
-    match script.work {
-        Some(_) if demo == Demo::Works => SPARK,
-        Some(_) => REWRITE,
-        None => WAIT,
-    }
+fn wait(script: &Script) -> u64 {
+    if script.work.is_some() { REWRITE } else { WAIT }
 }
 
 /// When nothing more happens after the key is up.
-fn end(demo: Demo, up: u64, script: &Script) -> u64 {
-    up + wait(demo, script) + TYPING
+fn end(up: u64, script: &Script) -> u64 {
+    up + wait(script) + TYPING
 }
 
 impl Stage {
@@ -385,7 +326,7 @@ impl Stage {
             return;
         }
         let script = self.script(o);
-        if self.since(now) <= end(self.demo, played(self.demo, script.say.len()).1, &script) + PAUSE {
+        if self.since(now) <= end(played(self.demo, script.say.len()).1, &script) + PAUSE {
             return;
         }
         let here = self.demos.iter().position(|d| *d == self.demo).unwrap_or(0);
@@ -414,13 +355,13 @@ impl Stage {
         };
         // Without animations only the user's own speaking takes time.
         if self.still && (self.user.is_none() || up.is_some()) {
-            t = up.map_or(t, |up| end(self.demo, up, &script));
+            t = up.map_or(t, |up| end(up, &script));
         }
 
         let talking = down.is_some_and(|d| t >= d) && up.is_none_or(|u| t < u);
         let said = down.map_or(0, |d| (up.map_or(t, |u| t.min(u)).saturating_sub(d) / WORD).min(n as u64) as usize);
         let after = up.and_then(|u| t.checked_sub(u));
-        let wait = wait(self.demo, &script);
+        let wait = wait(&script);
         let working = script.work.filter(|_| after.is_some_and(|a| a < wait));
 
         let full = script.out.clone().unwrap_or_else(|| script.say[..said].iter().map(|w| w.0.as_str()).collect::<Vec<_>>().join(" "));
@@ -434,22 +375,8 @@ impl Stage {
             }
         };
 
-        // Seconds don't matter here: how much of `long` has passed since `from`, after the key is up.
-        let sign = self.demo.has_sign();
-        let passed = |from: u64, long: u64| after.filter(|_| sign).map_or(0.0, |a| (a.saturating_sub(from) as f32 / long as f32).min(1.0));
-        let eased = |part: f32| 1.0 - (1.0 - part).powi(3);
-        let bad = self.demo == Demo::Bad;
-        let spark = if script.work.is_some() { eased(passed(0, TURNING)) } else { 0.0 };
-        let (check, pull) = if bad { (0.0, 0.0) } else { (eased(passed(wait, TURNING)), passed(wait, PULL).powf(2.2)) };
-
         let words = match (working, after) {
             (Some(work), _) => vec![Word { text: work.into(), look: Look::Plain }],
-            (None, Some(a)) if bad && a >= wait => vec![Word { text: tr("No speech heard").into(), look: Look::Problem }],
-            // They stay until the check mark has them.
-            (None, Some(_)) if sign && pull < 1.0 => match script.work {
-                Some(work) => vec![Word { text: work.into(), look: Look::Plain }],
-                None => script.say[..said].iter().map(|w| Word { text: w.0.clone(), look: w.1 }).collect(),
-            },
             (None, Some(_)) => Vec::new(),
             (None, None) => (script.say.iter().take(said).enumerate())
                 .map(|(k, &(ref text, look))| {
@@ -465,7 +392,7 @@ impl Stage {
             Demo::Free => (251..380).contains(&t) || (561..690).contains(&t) || after.is_some_and(|a| a < 180),
             _ => false,
         };
-        let loud = if bad { if after.is_some_and(|a| a >= wait) { 0.0 } else { 0.06 } } else if talking && said < n { 1.0 } else if working.is_some() { 0.45 } else if talking { 0.2 } else { 0.06 };
+        let loud = if talking && said < n { 1.0 } else if working.is_some() { 0.45 } else if talking { 0.2 } else { 0.06 };
         let hint = match (self.demo, self.user) {
             (Demo::Hold, _) if self.lit => tr("Let go to type it"),
             (Demo::Hold, _) => tr("Press and hold it to try"),
@@ -477,12 +404,12 @@ impl Stage {
         let moving = self.lit || match self.user {
             Some(User::Once) => t <= TAP,
             Some(User::Speaking { down, up: None }) => t < down + n as u64 * WORD + FORGOTTEN,
-            Some(User::Speaking { up: Some(up), .. }) => t < end(self.demo, up, &script),
-            None => !self.still && (self.goes_on() || up.is_some_and(|up| t < end(self.demo, up, &script))),
+            Some(User::Speaking { up: Some(up), .. }) => t < end(up, &script),
+            None => !self.still && (self.goes_on() || up.is_some_and(|up| t < end(up, &script))),
         };
         // Only as far as it has been typed.
         let marks = script.marks.iter().filter(|m| m.start < typed.len()).map(|m| m.start..m.end.min(typed.len())).collect();
-        View { demo: self.demo, typed, marks, words, lang: script.lang, lit: self.lit || shown, loud, spark, check, pull, hint, moving }
+        View { demo: self.demo, typed, marks, words, lang: script.lang, lit: self.lit || shown, loud, hint, moving }
     }
 }
 
@@ -512,45 +439,6 @@ mod tests {
         assert!(s.view(&o, ms(71_000)).moving);
         let v = s.view(&o, ms(90_000));
         assert!(!v.moving && !v.words.is_empty() && v.hint == "Hands off! Press once to finish");
-    }
-
-    /// Each sign comes in its time, and the last picture still shows it.
-    #[test]
-    fn the_line_turns_into_the_signs() {
-        const ALL: &[Demo] = &[Demo::Typed, Demo::Works, Demo::Bad];
-        let o = options();
-        for still in [false, true] {
-            for &demo in ALL {
-                let mut s = Stage::new(ALL, still, ms(0));
-                s.play(demo, ms(0));
-                let seen: Vec<View> = (0..400).map(|i| s.view(&o, ms(i * 25))).collect();
-                let last = seen.last().unwrap();
-                assert!(!last.moving && last.demo == demo);
-                let checked = demo != Demo::Bad;
-                assert_eq!((last.check, last.pull, last.typed.is_empty()), if checked { (1.0, 1.0, false) } else { (0.0, 0.0, true) }, "{demo:?}");
-                assert_eq!(last.words.iter().map(|w| w.look).collect::<Vec<_>>(), if checked { vec![] } else { vec![Look::Problem] });
-                assert_eq!(last.color(), if checked { [90, 200, 250] } else { [255, 107, 107] });
-                if still {
-                    continue;
-                }
-                // The spark is there for a good while, and only where a service works.
-                let sparks = seen.iter().filter(|v| v.spark == 1.0 && v.check == 0.0).count();
-                assert_eq!(sparks > 60, demo == Demo::Works, "{demo:?}: {sparks}");
-                for (v, next) in seen.iter().zip(&seen[1..]) {
-                    assert!(next.check >= v.check && next.pull >= v.pull);
-                    // The words are there until they have been drawn in.
-                    assert!(!(checked && v.check > 0.0 && v.pull < 1.0) || !v.words.is_empty());
-                }
-            }
-        }
-        // By itself, it shows each once.
-        let mut s = Stage::new(ALL, false, ms(0));
-        let mut played: Vec<Demo> = (0..1000).map(|i| s.view(&o, ms(i * 30)).demo).collect();
-        played.dedup();
-        assert_eq!(played, ALL);
-        // The others are as they were.
-        s.play(Demo::Friendlier, ms(50_000));
-        assert!((0..300).all(|i| { let v = s.view(&o, ms(50_000 + i * 30)); v.spark == 0.0 && v.check == 0.0 && v.pull == 0.0 }));
     }
 
     #[test]

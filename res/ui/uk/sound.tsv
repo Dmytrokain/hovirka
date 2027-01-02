@@ -1,0 +1,6 @@
+Another program is using the microphone	Мікрофон зайнятий іншою програмою
+Computer sound: {error}	Звук комп'ютера: {error}
+This output also has a microphone, and macOS would record that instead. Choose another output.	Цей вихід має також мікрофон, і macOS записала б його замість звуку. Виберіть інший вихід.
+This needs PulseAudio or PipeWire	Для цього потрібен PulseAudio або PipeWire
+Recording stopped unexpectedly	Запис несподівано припинився
+The conversation couldn't be written down	Розмову не вдалося записати текстом

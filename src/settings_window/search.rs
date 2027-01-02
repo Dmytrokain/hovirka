@@ -1,4 +1,4 @@
-//! Finding a setting by a word: what there is to find. The box is above the menu, the results are drawn by `tabs`.
+//! Finding a setting by a word: what there is to find. The box is above the menu, the results are drawn by `tabs::results`.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -53,11 +53,15 @@ pub const ITEMS: &[Item] = &[
     item("dictation", "Sounds of dictation", "Presence", "sound beep drops gentle wood presence звук краплі дерево присутність диктування"),
     item("dictation", "Milestones", "Presence", "words count card presence рахунок слів картка присутність диктування"),
     item("dictation", "Permissions", "", "permissions access allow дозволи доступ дозволити диктування"),
+    item("talks", "Conversation language", "", "conversation call language record розмова розмови дзвінок мова запис"),
+    item("talks", "Remind me to tell the others", "", "remind warn record conversation call нагадування попередити запис розмова розмови дзвінок"),
+    item("talks", "Remove the echo", "", "echo headphones speakers conversation call відлуння ехо навушники колонки розмова дзвінок"),
+    item("talks", "Keep the texts", "", "keep delete history texts conversation call зберігати видалити історія тексти розмова розмови дзвінок"),
     item("words", "Your words", "", "words dictionary vocabulary names terms слова словник імена терміни"),
     item("slang", "Slang", "", "slang sets it games youth internet military сленг набори іт ігри молодь інтернет військовий"),
     item("snippets", "Snippets", "", "snippets template phrase signature шаблони шаблон фраза підпис адреса"),
     item("apps", "App rules", "", "apps program full stop capital line програми програма правила крапка велика літера рядок"),
-    item("ai", "Rewrite with AI", "Rewriting", "ai rewriting rewrite translate claude gpt ші переписування переписати переклад").at("Rewriting"),
+    item("ai", "Rewrite with AI", "Rewriting", "ai rewriting rewrite translate claude gpt summary tidy ші переписування переписати переклад підсумок впорядкувати").at("Rewriting"),
     item("ai", "API key", "Rewriting", "api key service server claude gpt openai anthropic ollama ключ сервіс сервер переписування"),
     item("ai", "Its name", "Rewriting", "name call wake hovirka jarvis ім'я назва звати переписування"),
     item("ai", "Your styles", "", "style styles ai rewriting стиль стилі переписування"),
@@ -74,7 +78,7 @@ pub const ITEMS: &[Item] = &[
     item("look", "Back to the original look", "", "look reset default вигляд скинути початковий"),
     item("help", "What Hovirka can do", "", "help features everything довідка допомога можливості"),
     item("help", "See it played, step by step", "Help", "help tour tutorial guide довідка тур навчання"),
-    item("help", "What’s new in 1.2", "Help", "help news version update довідка новини версія оновлення"),
+    item("help", "What’s new", "Help", "help news version update довідка новини версія оновлення"),
     item("help", "Write to us: @jstginger on Telegram", "Help", "help contact support bug feedback telegram довідка зв'язок підтримка помилка відгук"),
 ];
 

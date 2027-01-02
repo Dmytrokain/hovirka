@@ -25,19 +25,20 @@ const HIGH: f32 = 56.0;
 const GAP: f32 = 8.0;
 
 impl Window {
-    /// The tiles, two in a row. True if the note under them is to say where the last one clicked is.
+    /// The tiles, two in a row under the first. True if the note under them is to say where the last one clicked is.
     pub(crate) fn guide(&mut self, ui: &mut Ui) -> bool {
         let key = self.key_saved(ui.ctx());
         let width = (ui.available_width() - GAP) / 2.0;
         let mut clicked = None;
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            for (row, pair) in Feature::ALL.chunks(2).enumerate() {
+            for (row, pair) in std::iter::once(&Feature::ALL[..1]).chain(Feature::ALL[1..].chunks(2)).enumerate() {
                 if row > 0 {
                     ui.add_space(GAP);
                 }
                 let (all, _) = ui.allocate_exact_size(vec2(ui.available_width(), HIGH), Sense::hover());
                 for (i, &f) in pair.iter().enumerate() {
+                    let width = if row == 0 { all.width() } else { width };
                     let rect = egui::Rect::from_min_size(pos2(all.left() + i as f32 * (width + GAP), all.top()), vec2(width, HIGH));
                     if tile(ui, rect, f, f.state(&self.s, key)) {
                         clicked = Some(f);

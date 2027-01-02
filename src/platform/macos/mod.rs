@@ -13,8 +13,9 @@ mod places;
 mod typing;
 
 pub use apps::open_apps;
-pub use bridge::show_state;
+pub use bridge::{show_recording, show_state};
 use std::process::Command;
+use std::sync::Once;
 use std::time::Duration;
 
 use dispatch2::DispatchQueue;
@@ -46,7 +47,12 @@ pub fn still() -> bool {
 }
 
 pub fn run(first_run: bool) -> Result<(), String> {
-    if !single::start(|| on_main(|_| quit()))? {
+    // `--quit`: this isn't the main thread, so it can wait here.
+    let quit = || {
+        end_talk();
+        on_main(|_| single::exit());
+    };
+    if !single::start(quit)? {
         return Ok(());
     }
     let mtm = MainThreadMarker::new().ok_or("not on the main thread")?;
@@ -93,12 +99,33 @@ fn news(first_run: bool) -> bool {
     news && !first_run
 }
 
-fn quit() {
-    single::exit()
+/// Before the app ends, whichever way: finishes a conversation and waits for its last lines. Only once, and whoever
+/// else asks meanwhile waits too. Not for the main thread.
+fn end_talk() {
+    static ENDED: Once = Once::new();
+    ENDED.call_once(controller::quit_talk);
 }
 
 fn on_main(f: impl FnOnce(MainThreadMarker) + Send + 'static) {
     DispatchQueue::main().exec_async(move || f(MainThreadMarker::new().unwrap()));
+}
+
+/// Such as "macOS 15.2, aarch64".
+pub fn system() -> String {
+    let version = Command::new("/usr/bin/sw_vers").arg("-productVersion").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()); // not translated
+    format!("macOS {}, {}", version.unwrap_or_default(), std::env::consts::ARCH)
+}
+
+pub use crate::crash::named_calls as calls;
+
+/// The window after a crash, in this process, where the app itself isn't started.
+pub fn show_crash(ended: &str) -> Result<(), String> {
+    let mtm = MainThreadMarker::new().ok_or("not on the main thread")?;
+    let app = NSApplication::sharedApplication(mtm);
+    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    bridge::tell_crash(ended);
+    app.run();
+    Ok(())
 }
 
 pub fn message(text: &str) {
@@ -111,4 +138,9 @@ pub fn message(text: &str) {
 /// The native settings window.
 pub fn open_settings() {
     on_main(|_| unsafe { bridge::tad_ui_open_settings() });
+}
+
+/// The native window with the conversations.
+pub fn open_talks() {
+    on_main(|_| unsafe { bridge::tad_ui_open_talks() });
 }

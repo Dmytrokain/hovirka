@@ -29,12 +29,8 @@ pub(super) struct Download {
 }
 
 impl Window {
-    pub(crate) fn wanted(&self) -> Vec<Option<&'static Model>> {
-        langs::models_for(&self.s.binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>())
-    }
-
     pub(super) fn all_ready(&self) -> bool {
-        let w = self.wanted();
+        let w = self.s.models();
         !w.is_empty() && w.iter().all(|m| m.is_some_and(|m| models::find(m).is_some()))
     }
 
@@ -119,7 +115,7 @@ impl Window {
 
     /// The chosen languages, each with its status, its key and a way to remove it; then a way to add one.
     pub(super) fn languages(&mut self, ui: &mut Ui) {
-        let wanted = self.wanted();
+        let wanted = self.s.models();
         let mut remove = None;
         card(ui, |ui| {
             if wanted.is_empty() {
@@ -161,6 +157,7 @@ impl Window {
         section(ui, tr("Languages and their keys"));
         self.languages(ui);
         caption(ui, tr("Click a key, then press the one you want, or several together, such as Ctrl + Alt + Space. Esc cancels."));
+        caption(ui, tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice."));
         section(ui, tr("Undo key"));
         card(ui, |ui| {
             row(ui, |ui| {
@@ -174,7 +171,7 @@ impl Window {
             });
             self.key_note(ui, Slot::Undo);
         });
-        caption(ui, tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice."));
+        caption(ui, tr("One press takes the last text back."));
         self.storage(ui);
     }
 
@@ -193,7 +190,7 @@ impl Window {
     }
 
     fn unused(&self) -> Vec<&'static Model> {
-        let used: Vec<&Model> = self.wanted().into_iter().flatten().collect();
+        let used: Vec<&Model> = self.s.models().into_iter().flatten().collect();
         models::unused(&used)
     }
 

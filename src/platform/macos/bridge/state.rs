@@ -37,7 +37,7 @@ pub extern "C" fn tad_state() -> *mut c_char {
         .iter()
         .map(|p| format!("{{\"need\":{},\"name\":{},\"why\":{},\"access\":{}}}", p.need as i32, js(p.name), js(p.why), js(access(p.access))))
         .collect();
-    let wanted = langs::models_for(&s.binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>());
+    let wanted = s.models();
     let binds: Vec<String> = s
         .binds
         .iter()
@@ -72,7 +72,8 @@ pub extern "C" fn tad_state() -> *mut c_char {
     let guide = state_of_guide(&s, key.saved);
     let rows = words_tab::state(&s);
     give(format!(
-        "{{\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"mic\":{},\"autostart\":{},\"greet\":{},\"sounds\":{},\"moving\":{},\"milestones\":{},\"recent\":[{}],\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},{rows},{guide},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
+        "{{{},\"ready\":{},\"listening\":{listening},\"permitted\":{permitted},\"languagesReady\":{all_ready},\"paused\":{},\"permissions\":[{}],\"binds\":[{}],\"canAdd\":{},\"live\":{},\"mic\":{},\"autostart\":{},\"greet\":{},\"sounds\":{},\"moving\":{},\"milestones\":{},\"recent\":[{}],\"unused\":{},\"handsFree\":{},\"commands\":{},\"fillers\":{},\"undoName\":{},{rows},{guide},\"cloud\":{},\"keySaved\":{},\"keyBusy\":{},\"keyError\":{},{more}}}",
+        state_of_talks(&s),
         listening && permitted && all_ready && !s.binds.is_empty(),
         controller::paused(),
         perms.join(","),
@@ -96,6 +97,17 @@ pub extern "C" fn tad_state() -> *mut c_char {
         key.busy,
         js(&key.problem)
     ))
+}
+
+/// The settings of the conversations.
+fn state_of_talks(s: &Settings) -> String {
+    format!(
+        "\"talkLang\":{},\"talkRemind\":{},\"talkEcho\":{},\"talkKeep\":{}",
+        js(s.talk_lang.as_deref().unwrap_or("")),
+        s.talk_remind,
+        s.talk_echo,
+        s.talk_keep as usize
+    )
 }
 
 /// The language of the windows, the list of features and the tip about one.
@@ -147,12 +159,13 @@ fn state_of_new(s: &Settings) -> String {
         .collect();
     let (styles, slang, keys, look) = (styles::state(s, &to), slang::state(s), hotkeys::state(), look_tab::state(&s.look));
     format!(
-        "{styles},{slang},{keys},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{}",
+        "{styles},{slang},{keys},\"look\":{look},\"service\":{},\"server\":{},\"model\":{},\"urlError\":{},\"staysHere\":{},\"unencrypted\":{},\"testing\":{testing},\"testOk\":{ok},\"testError\":{},\"name\":{},\"nameShort\":{},\"names\":[{}],\"saying\":{},\"news\":{}",
         s.service as usize,
         js(&s.server),
         js(&s.model),
         js(&url_error),
         !s.server.is_empty() && to.stays_here(),
+        to.unencrypted(),
         js(&error),
         js(&s.name),
         !s.name.is_empty() && letters < 3,

@@ -1,5 +1,4 @@
 Close this tip	Закрити пораду
-What’s new in {version}	Що нового в {version}
 Type this	Друкувати це
 Program	Програма
 Remove {what}	Видалити «{what}»
@@ -32,7 +31,7 @@ Choose a language	Виберіть мову
 Getting languages ready…	Готуємо мови…
 Starting…	Запускається…
 Service	Сервіс
-End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this Mac.	Наприкінці диктування скажіть «Hovirka, зроби дружнішим», «коротше» чи «англійською». Усе інше, що ви кажете, залишається на цьому Mac.
+End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you dictate stays on this Mac.	Наприкінці диктування скажіть «Hovirka, зроби дружнішим», «коротше» чи «англійською». Решта продиктованого залишається на цьому Mac.
 At least three letters, or it would be heard by chance.	Щонайменше три літери, щоб ім’я не почулося випадково.
 Say it again	Сказати ще раз
 This address is on your Mac, so the text stays there.	Ця адреса на вашому Mac, тож текст нікуди не надсилається.
@@ -51,8 +50,9 @@ Use {set}	Увімкнути набір «{set}»
 How to write borrowed words	Як писати запозичені слова
 Hide	Сховати
 Why does it need these?	Навіщо вони потрібні?
-Accessibility lets the app notice when you hold a dictation key, and type the words as if on the keyboard. It doesn’t read the screen. The microphone is open only while you hold a key, and what it hears is recognized on this Mac.	Доступність дозволяє програмі помічати, коли ви тримаєте клавішу диктування, і друкувати слова, як на клавіатурі. Екран вона не читає. Мікрофон увімкнено, лише поки ви тримаєте клавішу, а почуте розпізнається на цьому Mac.
+Accessibility lets the app notice when you hold a dictation key, and type the words as if on the keyboard. It doesn’t read the screen. The microphone is open only while you hold a key, test it or record a conversation, and what it hears is recognized on this Mac.	Доступність дозволяє програмі помічати, коли ви тримаєте клавішу диктування, і друкувати слова, як на клавіатурі. Екран вона не читає. Мікрофон увімкнено, лише поки ви тримаєте клавішу, перевіряєте його або записуєте розмову, а почуте розпізнається на цьому Mac.
 No language yet	Ще немає жодної мови
 It works. Hovirka stays in the menu bar.	Працює. Hovirka залишається в рядку меню.
 You can change keys and languages later in Settings.	Клавіші та мови можна змінити пізніше в налаштуваннях.
 macOS asks you to allow these once. Your voice never leaves this Mac.	macOS просить дозволити це один раз. Ваш голос не залишає цей Mac.
+It’s also silent if Hovirka wasn’t allowed to record the computer’s sound.	Тихо й тоді, коли Hovirka не отримала дозволу записувати звук комп’ютера.

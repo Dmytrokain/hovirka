@@ -45,7 +45,8 @@ final class Core: ObservableObject {
             if language {
                 Windows.retitle()
                 // A stage that stands still would keep its old words.
-                for player in [StagePlayer.tour, StagePlayer.news] where player.picture != nil { player.look() }
+                if StagePlayer.tour.picture != nil { StagePlayer.tour.look() }
+                if NewsPlayer.shared.picture != nil { NewsPlayer.shared.look() }
             }
         }
     }

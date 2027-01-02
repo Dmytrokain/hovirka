@@ -15,8 +15,8 @@ struct HelpTab: View {
                 line(tr("See it played, step by step"), tr("Take the tour")) { Windows.openTour() }
                     .found("See it played, step by step")
                 Line()
-                line(tr("What’s new in {version}", ["version": core.state?.news ?? ""]), tr("Show")) { Windows.openNews() }
-                    .found("What’s new in 1.2")
+                line(tr("What’s new"), tr("Show")) { Windows.openNews() }
+                    .found("What’s new")
                 Line()
                 line(tr("Write to us: @jstginger on Telegram"), tr("Open Telegram")) { browse("https://t.me/jstginger") }
                     .found("Write to us: @jstginger on Telegram")

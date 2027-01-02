@@ -21,7 +21,7 @@ fn macos_ui() {
         a => a,
     }
     .to_string();
-    let target = format!("{arch}-apple-macos13.0");
+    let target = format!("{arch}-apple-macos14.6");
     let run = |c: &mut Command| {
         let o = c.output().unwrap_or_else(|e| panic!("can't run {c:?}: {e}"));
         if !o.status.success() {

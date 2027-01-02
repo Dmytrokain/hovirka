@@ -10,14 +10,16 @@ enum Windows {
     static var setup: NSWindow?
     static var tour: NSWindow?
     static var news: NSWindow?
+    static var talks: NSWindow?
 
     /// Without `activate` the window shows, but the keyboard stays where the user is.
-    /// A `tall` window keeps its width, and its height is the user's.
-    static func open(_ window: inout NSWindow?, title: String, plain: Bool, tall: Bool = false, activate: Bool = true, make: () -> AnyView) {
+    /// A `tall` window keeps its width, and its height is the user's. A `sized` one begins at the first size and is never
+    /// smaller than the second.
+    static func open(_ window: inout NSWindow?, title: String, plain: Bool, tall: Bool = false, sized: (start: NSSize, least: NSSize)? = nil, activate: Bool = true, make: () -> AnyView) {
         StatusBar.shared.close()
         if window == nil {
             let host = NSHostingController(rootView: make().modifier(Themed()))
-            host.sizingOptions = tall ? [] : .preferredContentSize
+            host.sizingOptions = tall || sized != nil ? [] : .preferredContentSize
             let w = NSWindow(contentViewController: host)
             w.title = title
             w.styleMask = [.titled, .closable, .miniaturizable]
@@ -33,6 +35,11 @@ enum Windows {
                 w.contentMaxSize = NSSize(width: 860, height: CGFloat.greatestFiniteMagnitude)
                 let room = (NSScreen.main?.visibleFrame.height ?? 800) - 60
                 w.setContentSize(NSSize(width: 860, height: max(560, min(720, room))))
+            }
+            if let sized {
+                w.styleMask.insert(.resizable)
+                w.contentMinSize = sized.least
+                w.setContentSize(sized.start)
             }
             w.isReleasedWhenClosed = false
             w.center()
@@ -55,7 +62,7 @@ enum Windows {
         // A check of the microphone ends with its window.
         MicCheck.shared.forget()
         DispatchQueue.main.async {
-            let open = [settings, setup, tour, news].contains { $0?.isVisible == true }
+            let open = [settings, setup, tour, news, talks].contains { $0?.isVisible == true }
             if !open { NSApp.setActivationPolicy(.accessory) }
         }
     }
@@ -64,6 +71,7 @@ enum Windows {
     static func retitle() {
         settings?.title = tr("Hovirka Settings")
         setup?.title = tr("Set Up Hovirka")
+        talks?.title = tr("Conversations")
     }
 
     /// `slang` opens that set in its section.
@@ -77,6 +85,25 @@ enum Windows {
         open(&settings, title: tr("Hovirka Settings"), plain: false, tall: true) {
             AnyView(SettingsView().environmentObject(Core.shared))
         }
+    }
+
+    static func openTalks() {
+        // So that a summary knows whether it needs a key.
+        tad_read_key()
+        let new = talks == nil
+        open(&talks, title: tr("Conversations"), plain: false, sized: (start: NSSize(width: 900, height: 620), least: NSSize(width: 760, height: 480))) {
+            AnyView(TalksView().environmentObject(Core.shared))
+        }
+        if new {
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: talks, queue: .main) { _ in
+                MainActor.assumeIsolated { Talks.shared.closed() }
+            }
+            // What is typed is kept as the user goes elsewhere.
+            NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: talks, queue: .main) { _ in
+                MainActor.assumeIsolated { Talks.shared.commit() }
+            }
+        }
+        Talks.shared.opened(talks)
     }
 
     static func openSetup() {
@@ -102,17 +129,18 @@ enum Windows {
     }
 
     static func openNews(activate: Bool = true) {
-        if news?.isVisible != true && news?.isMiniaturized != true { StagePlayer.news.go(7, fresh: true) }
+        if news?.isVisible != true && news?.isMiniaturized != true { NewsPlayer.shared.start() }
         open(&news, title: "Hovirka", plain: false, activate: activate) { // not translated
             AnyView(NewsView(close: { Windows.news?.close() }).environmentObject(Core.shared))
         }
-        StagePlayer.news.host = news
+        NewsPlayer.shared.host = news
     }
 }
 
 @_cdecl("tad_ui_start")
 public func uiStart() {
     MainActor.assumeIsolated {
+        NSApp.delegate = Quitting.shared
         Core.shared.start()
         StatusBar.shared.setup()
         Updates.start()
@@ -122,6 +150,11 @@ public func uiStart() {
 @_cdecl("tad_ui_open_settings")
 public func uiOpenSettings() {
     MainActor.assumeIsolated { Windows.openSettings() }
+}
+
+@_cdecl("tad_ui_open_talks")
+public func uiOpenTalks() {
+    MainActor.assumeIsolated { Windows.openTalks() }
 }
 
 @_cdecl("tad_ui_open_setup")

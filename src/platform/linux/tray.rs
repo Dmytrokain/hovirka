@@ -1,5 +1,6 @@
 //! The tray icon. GNOME shows it only with an extension; starting the app again opens the settings anyway.
 
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
 use std::thread::{self, Thread};
 use std::time::{Duration, Instant};
@@ -8,7 +9,7 @@ use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::StandardItem;
 use ksni::{Icon, MenuItem};
 
-use super::{APP, single};
+use super::{APP, quit};
 use crate::{controller, settings};
 use crate::icon::{self, State};
 use crate::tr::tr;
@@ -18,6 +19,8 @@ struct Tray;
 static HANDLE: OnceLock<Handle<Tray>> = OnceLock::new();
 /// What is going on, and since when.
 static STATE: Mutex<(State, Option<Instant>)> = Mutex::new((State::Idle, None));
+/// Whether a conversation's microphone is open.
+static RECORDING: AtomicBool = AtomicBool::new(false);
 /// The thread that redraws the icon, woken for a new state.
 static DRAWER: OnceLock<Thread> = OnceLock::new();
 /// Between two pictures of a moving icon.
@@ -48,6 +51,16 @@ pub fn show_state(state: State) {
     }
     *now = (state, Some(Instant::now()));
     drop(now);
+    wake();
+}
+
+/// May be called from any thread too; the menu is built again with the icon.
+pub fn show_recording(on: bool) {
+    RECORDING.store(on, Relaxed);
+    wake();
+}
+
+fn wake() {
     if let Some(t) = DRAWER.get() {
         t.unpark();
     }
@@ -62,7 +75,10 @@ fn picture(size: usize, state: State, time: f32) -> Icon {
     const BACK: [u8; 3] = [0x16, 0x23, 0x4A];
     let inner = size * 13 / 16;
     let margin = (size - inner) / 2;
-    let drawn = icon::draw(inner, state, time, [255; 3]);
+    let mut drawn = icon::draw(inner, state, time, [255; 3]);
+    if RECORDING.load(Relaxed) {
+        icon::dot(&mut drawn, inner);
+    }
     let (half, radius) = (size as f32 / 2.0, size as f32 * 0.23);
     let mut data = Vec::with_capacity(size * size * 4);
     for y in 0..size {
@@ -106,6 +122,11 @@ impl ksni::Tray for Tray {
         [22, 44].map(|size| picture(size, state, time)).into()
     }
 
+    fn tool_tip(&self) -> ksni::ToolTip {
+        let title = if RECORDING.load(Relaxed) { tr("Hovirka is recording a conversation").into() } else { String::new() };
+        ksni::ToolTip { title, ..Default::default() }
+    }
+
     fn activate(&mut self, _x: i32, _y: i32, _token: Option<String>) {
         controller::open_settings();
     }
@@ -121,7 +142,11 @@ impl ksni::Tray for Tray {
                 controller::type_last_again();
             });
         }));
-        m.push(item(tr("Quit"), true, || single::exit()));
+        m.push(item(tr("Conversations…"), true, controller::open_talks));
+        if controller::recording_talk() {
+            m.push(item(tr("Finish recording the conversation"), true, controller::finish_talk));
+        }
+        m.push(item(tr("Quit"), true, || quit()));
         m
     }
 }

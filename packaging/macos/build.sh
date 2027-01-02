@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-export MACOSX_DEPLOYMENT_TARGET=13.0
+export MACOSX_DEPLOYMENT_TARGET=14.6
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 cargo test --release --locked
 cargo build --release --locked --target aarch64-apple-darwin
