@@ -5,12 +5,13 @@ import SwiftUI
 
 /// The sections, each by the name `search` and `features::Feature::section` give it.
 enum SettingsTab: String, CaseIterable {
-    case languages, dictation, words, slang, snippets, apps, ai, look, help // not translated
+    case languages, dictation, talks, words, slang, snippets, apps, ai, look, help // not translated
 
     var title: String {
         switch self {
         case .languages: return tr("Languages")
         case .dictation: return tr("Dictation")
+        case .talks: return tr("Conversations")
         case .words: return tr("Words")
         case .slang: return tr("Slang")
         case .snippets: return tr("Snippets")
@@ -35,6 +36,7 @@ enum SettingsTab: String, CaseIterable {
         switch self {
         case .languages: return "globe"
         case .dictation: return "mic"
+        case .talks: return "bubble.left.and.bubble.right"
         case .words: return "textformat"
         case .slang: return "bubble.left"
         case .snippets: return "text.alignleft"
@@ -100,18 +102,13 @@ struct PermissionsBlock: View {
     }
 }
 
-/// Lets the arrows choose, with no ring around the menu: the chosen section shows well enough where one is. Before
-/// macOS 14 the ring can't be left out, so there the arrows are.
+/// Lets the arrows choose, with no ring around the menu: the chosen section shows well enough where one is.
 private struct Arrows: ViewModifier {
     let focused: FocusState<Bool>.Binding
     let move: (MoveCommandDirection) -> Void
 
     func body(content: Content) -> some View {
-        if #available(macOS 14, *) {
-            content.focusable().focusEffectDisabled().focused(focused).onMoveCommand(perform: move)
-        } else {
-            content
-        }
+        content.focusable().focusEffectDisabled().focused(focused).onMoveCommand(perform: move)
     }
 }
 
@@ -217,6 +214,7 @@ struct SettingsView: View {
                     switch tabs.tab {
                     case .languages: LanguagesTab()
                     case .dictation: DictationTab()
+                    case .talks: TalksTab()
                     case .words: WordsTab()
                     case .slang: SlangTab()
                     case .snippets: SnippetsTab()

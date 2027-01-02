@@ -12,7 +12,7 @@ struct LanguagesTab: View {
         let binds = s?.binds ?? []
         Page {
             if s?.permitted == false { PermissionsBlock() }
-            Block(title: tr("Languages and their keys"), note: keyHint) {
+            Block(title: tr("Languages and their keys"), note: keyHint + "\n" + tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.")) {
                 if binds.isEmpty {
                     Text(verbatim: tr("No language yet. Add one to start.")).foregroundStyle(.secondary).cardRow()
                     Line()
@@ -31,7 +31,7 @@ struct LanguagesTab: View {
                 .cardRow()
             }
             .found("Languages and their keys")
-            Block(title: tr("Undo key"), note: tr("Hold a language’s key, or all keys of its combination, while you speak. Hands-free: tap them twice.")) {
+            Block(title: tr("Undo key"), note: tr("One press takes the last text back.")) {
                 UndoRow(name: s?.undoName ?? "")
             }
             .found("Undo key")

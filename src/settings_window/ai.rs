@@ -167,7 +167,7 @@ impl Window {
                 ui.label(RichText::new(format!("Hovirka + {}", tr(service.who()))).family(bold())); // not translated
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| _ = switch(ui, &mut self.s.cloud, tr("Rewrite with AI")));
             });
-            note_below(ui, tr("End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you say stays on this computer."));
+            note_below(ui, tr("End what you dictate with “Hovirka, make it friendlier”, or shorter, or in English. Everything else you dictate stays on this computer."));
             line(ui);
             row(ui, |ui| {
                 let names = [
@@ -218,12 +218,15 @@ impl Window {
             Service::Server => {
                 let to = if self.server().stays_here() {
                     "This address is on your computer, so the text stays there."
+                } else if self.server().unencrypted() {
+                    "The text of that dictation goes to the server at this address, and the key too, but not encrypted: others in the same network could read them. If your server can, use https://."
                 } else {
                     "The text of that dictation goes to the server at this address."
                 };
                 caption(ui, &fill("For any server that understands OpenAI’s format, such as Ollama. {where}", &[("where", tr(to))]));
             }
         }
+        caption(ui, tr("The same service makes summaries of conversations and tidies up their text, only when you ask. The switch above doesn’t affect that."));
     }
 
     pub(super) fn key_row(&mut self, ui: &mut Ui, service: Service) {
@@ -303,7 +306,7 @@ impl Window {
 
     /// The chosen languages in which the app can be asked for something, once their model is here.
     pub(super) fn askable(&self) -> Vec<String> {
-        let binds = self.s.binds.iter().zip(self.wanted());
+        let binds = self.s.binds.iter().zip(self.s.models());
         binds.filter(|(b, m)| !ask::names(&b.lang).is_empty() && m.is_some_and(|m| models::find(m).is_some())).map(|(b, _)| b.lang.clone()).collect()
     }
 

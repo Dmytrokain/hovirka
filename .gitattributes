@@ -5,3 +5,4 @@
 *.desktop text eol=lf
 vendor/** linguist-vendored
 *.ttf binary
+*.gz binary

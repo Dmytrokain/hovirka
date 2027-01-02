@@ -150,6 +150,8 @@ pub(super) enum Icon {
     Half,
     Question,
     Find,
+    /// Two things said, one after the other.
+    Talk,
 }
 
 /// Drawn in a 16 by 16 square around `at`, as in the approved design.
@@ -202,6 +204,10 @@ pub(super) fn icon(p: &egui::Painter, at: egui::Pos2, icon: Icon, color: Color32
             path(&[(8.9, 7.95), (8.0, 8.9), (8.0, 9.4)]);
             path(&[(8.0, 11.0), (8.0, 11.5)]);
         }
+        Icon::Talk => {
+            path(&[(2.0, 3.0), (10.0, 3.0), (10.0, 8.5), (6.0, 8.5), (3.8, 10.5), (3.8, 8.5), (2.0, 8.5), (2.0, 3.0)]);
+            path(&[(12.0, 6.0), (14.0, 6.0), (14.0, 11.5), (12.5, 11.5), (12.5, 13.5), (10.3, 11.5), (7.5, 11.5)]);
+        }
         Icon::Find => {
             ring(7.0, 7.0, 4.3);
             path(&[(10.2, 10.2), (14.0, 14.0)]);
@@ -245,9 +251,14 @@ pub(crate) fn card<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
 
 /// One row of a group, at least 44 points high.
 pub(crate) fn row(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
-    ui.allocate_ui_with_layout(vec2(ui.available_width(), 44.0), Layout::left_to_right(Align::Center), |ui| {
+    row_of(ui, 44.0, contents);
+}
+
+/// A row of another height, where there is less room.
+pub(super) fn row_of(ui: &mut Ui, height: f32, contents: impl FnOnce(&mut Ui)) {
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), height), Layout::left_to_right(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 10.0;
-        ui.set_min_height(44.0);
+        ui.set_min_height(height);
         contents(ui)
     });
 }
@@ -407,4 +418,13 @@ pub(crate) fn note_below(ui: &mut Ui, note: &str) {
     let c = colors(ui).quiet;
     ui.add(egui::Label::new(RichText::new(note).size(12.5).color(c)).wrap());
     ui.add_space(10.0);
+}
+
+/// The mark of what AI made: a four-pointed star, 10 across.
+pub(crate) fn spark(p: &egui::Painter, at: egui::Pos2, color: Color32) {
+    for (x, y) in [(5.0, 1.4), (1.4, 5.0)] {
+        // Two thin diamonds, as a star isn't convex.
+        let points = vec![at + vec2(0.0, -y), at + vec2(x, 0.0), at + vec2(0.0, y), at + vec2(-x, 0.0)];
+        p.add(egui::Shape::convex_polygon(points, color, Stroke::NONE));
+    }
 }

@@ -6,6 +6,7 @@ use crate::slang::SETS;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Feature {
+    Talks,
     HandsFree,
     Commands,
     Fillers,
@@ -38,8 +39,9 @@ fn on(yes: bool) -> State {
 }
 
 impl Feature {
-    /// In the order they are shown, two in a row.
-    pub const ALL: [Feature; 12] = [
+    /// In the order they are shown: the first has a row of its own, and the others are two in a row.
+    pub const ALL: [Feature; 13] = [
+        Feature::Talks,
         Feature::HandsFree,
         Feature::Commands,
         Feature::Fillers,
@@ -57,6 +59,7 @@ impl Feature {
     /// Its name in the settings file, for tips that were closed.
     pub fn id(self) -> &'static str {
         match self {
+            Feature::Talks => "talks",
             Feature::HandsFree => "hands-free",
             Feature::Commands => "commands",
             Feature::Fillers => "fillers",
@@ -74,6 +77,7 @@ impl Feature {
 
     pub fn name(self) -> &'static str {
         match self {
+            Feature::Talks => "Conversations",
             Feature::HandsFree => "Hands-free",
             Feature::Commands => "Spoken commands",
             Feature::Fillers => "Leave out “um”",
@@ -93,6 +97,7 @@ impl Feature {
     /// One short line about it.
     pub fn about(self) -> &'static str {
         match self {
+            Feature::Talks => "A call in any program becomes text: who said what, and an AI summary",
             Feature::HandsFree => "Tap the key twice, then just talk",
             Feature::Commands => "“New line”, “undo that”",
             Feature::Fillers => "Hesitation isn’t typed",
@@ -112,6 +117,7 @@ impl Feature {
     /// The tab of the settings it's on, as `--settings` takes it. None if it isn't there.
     pub fn tab(self) -> Option<&'static str> {
         Some(match self {
+            Feature::Talks => "talks",
             Feature::HandsFree | Feature::Commands | Feature::Fillers => "dictation",
             Feature::UndoKey | Feature::Languages => "languages",
             Feature::Words | Feature::Slang | Feature::Snippets | Feature::Rules => "words",

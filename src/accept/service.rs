@@ -90,6 +90,16 @@ fn knows_what_stays_on_this_computer() {
     assert!(!to(Service::Gpt, "http://localhost/v1", "x").stays_here() && !to(Service::Claude, "localhost", "").stays_here());
 }
 
+#[test]
+fn warns_when_others_could_read_it() {
+    for a in ["http://192.168.1.5/v1", "192.168.1.5:11434", "http://nas.local/v1"] {
+        assert!(server(a).unencrypted(), "{a}");
+    }
+    for a in ["https://192.168.1.5/v1", "localhost:11434", "https://ai.example.com/v1", "http://ai.example.com", ""] {
+        assert!(!server(a).unencrypted(), "{a}");
+    }
+}
+
 fn chat(finish: &str, message: Value) -> String {
     json!({"choices": [{"index": 0, "finish_reason": finish, "message": message}]}).to_string()
 }

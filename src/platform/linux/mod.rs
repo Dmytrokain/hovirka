@@ -9,10 +9,14 @@ mod typing;
 mod update;
 
 pub use apps::open_apps;
+use std::ffi::{c_int, c_void};
+use std::io::Read;
+use std::os::fd::IntoRawFd;
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering::Relaxed};
 
 use x11rb::connection::Connection;
 use x11rb::properties::WmClass;
@@ -27,7 +31,7 @@ use crate::{controller, settings};
 use crate::tr::{fill, tr};
 pub use single::quit_running;
 pub use record::{record, recording_elsewhere};
-pub use tray::show_state;
+pub use tray::{show_recording, show_state};
 pub use typing::{backspace, type_text};
 
 /// The connection that watches the keys.
@@ -41,14 +45,51 @@ pub const UI_FONTS: (&str, &str) = ("/usr/share/fonts/truetype/noto/NotoSans-Reg
 type Any<T> = Result<T, Box<dyn std::error::Error>>;
 
 pub fn run(first_run: bool) -> Result<(), String> {
-    if !single::start(|| single::exit())? {
+    if !single::start(|| quit())? {
         return Ok(());
     }
     if std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t == "wayland") { // not translated
         // In the background: it may wait for the user.
         std::thread::spawn(|| message(tr("This is a Wayland session, where dictation only works in some programs. To use it everywhere, choose an X11 (Xorg) session when you sign in.")));
     }
-    watch(first_run).map_err(|e| fill("Can't use the X11 display: {error}", &[("error", &e.to_string())]))
+    quit_on_sigterm();
+    watch(first_run).map_err(|e| {
+        // Signing out can take the display away first.
+        controller::quit_talk();
+        fill("Can't use the X11 display: {error}", &[("error", &e.to_string())])
+    })
+}
+
+/// Ends the app, once a conversation being recorded is written down.
+fn quit() -> ! {
+    controller::quit_talk();
+    single::exit()
+}
+
+/// The write end of the pipe that says the system wants the app gone.
+static TERMINATE: AtomicI32 = AtomicI32::new(-1);
+
+/// Shutting down or signing out sends SIGTERM, which would end the app in the middle of a conversation.
+fn quit_on_sigterm() {
+    const SIGTERM: c_int = 15;
+    unsafe extern "C" {
+        fn signal(signal: c_int, handler: extern "C" fn(c_int)) -> usize;
+        fn write(file: c_int, from: *const c_void, len: usize) -> isize;
+    }
+    // Only a write is safe in a signal's handler, so a thread waits for it.
+    extern "C" fn terminate(_: c_int) {
+        // SAFETY: one byte from a constant, into a pipe that stays open.
+        unsafe { write(TERMINATE.load(Relaxed), b"q".as_ptr().cast(), 1) };
+    }
+    let Ok((mut wait, told)) = UnixStream::pair() else { return };
+    TERMINATE.store(told.into_raw_fd(), Relaxed);
+    std::thread::spawn(move || {
+        if wait.read_exact(&mut [0]).is_ok() {
+            quit();
+        }
+    });
+    // SAFETY: the handler does nothing but the write.
+    unsafe { signal(SIGTERM, terminate) };
 }
 
 fn watch(first_run: bool) -> Any<()> {
@@ -151,6 +192,15 @@ pub fn is_down(code: u32) -> Option<bool> {
     let keys = X.get()?.0.query_keymap().ok()?.reply().ok()?.keys;
     Some(keys[code as usize / 8] & (1 << (code % 8)) != 0)
 }
+
+/// Such as "Ubuntu 24.04.1 LTS, x11".
+pub fn system() -> String {
+    let all = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    let name = all.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=")).map_or("Linux", |n| n.trim_matches('"')); // not translated
+    format!("{name}, {}", std::env::var("XDG_SESSION_TYPE").unwrap_or_default()) // not translated
+}
+
+pub use crate::crash::named_calls as calls;
 
 pub fn message(text: &str) {
     eprintln!("{APP}: {text}");

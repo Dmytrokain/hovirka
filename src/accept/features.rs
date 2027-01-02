@@ -26,9 +26,9 @@ fn new(langs: &[&str]) -> Settings {
 fn each_is_explained_in_a_line() {
     for f in Feature::ALL {
         assert!(!f.name().is_empty() && f.name().chars().count() <= 22, "{f:?}");
-        // Two in a row in the narrowest window.
-        assert!((10..=38).contains(&f.about().chars().count()), "{f:?}: {}", f.about());
-        assert!(f.tab().is_none_or(|t| ["languages", "dictation", "words", "ai", "look", "help"].contains(&t)), "{f:?}");
+        // Two in a row in the narrowest window, but the first has its row for itself.
+        assert!((10..=if f == Feature::ALL[0] { 76 } else { 38 }).contains(&f.about().chars().count()), "{f:?}: {}", f.about());
+        assert!(f.tab().is_none_or(|t| ["talks", "languages", "dictation", "words", "ai", "look", "help"].contains(&t)), "{f:?}");
         assert!(Feature::ALL.iter().all(|g| *g == f || g.id() != f.id()));
     }
 }

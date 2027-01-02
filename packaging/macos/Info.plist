@@ -9,7 +9,7 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>VERSION</string>
     <key>CFBundleVersion</key><string>VERSION</string>
-    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSMinimumSystemVersion</key><string>14.6</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <!-- Updates of the app, with Sparkle. The key checks that an update was made by us. -->
@@ -17,6 +17,7 @@
     <key>SUPublicEDKey</key><string>q+ghG8GzZZuSWIMWqquyp2xakMcELSS2O4Mn2c5uIbQ=</string>
     <key>SUEnableAutomaticChecks</key><true/>
     <key>SUScheduledCheckInterval</key><integer>86400</integer>
-    <key>NSMicrophoneUsageDescription</key><string>To turn your speech into text while you hold a dictation key. It stays on this Mac.</string>
+    <key>NSMicrophoneUsageDescription</key><string>To turn your speech into text while you hold a dictation key or record a conversation. It stays on this Mac.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>To write down what the others say in a conversation you record. The sound stays on this Mac.</string>
 </dict>
 </plist>

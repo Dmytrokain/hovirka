@@ -191,6 +191,7 @@ struct AppState: Decodable, Equatable {
     let model: String
     let urlError: String
     let staysHere: Bool
+    let unencrypted: Bool
     let testing: Bool
     let testOk: Bool
     let testError: String
@@ -200,6 +201,11 @@ struct AppState: Decodable, Equatable {
     // The language whose name is being listened for; empty for none.
     let saying: String
     let news: String
+    // The conversations' language, empty to detect it; the reminder; the echo; how long the texts are kept.
+    let talkLang: String
+    let talkRemind: Bool
+    let talkEcho: Bool
+    let talkKeep: Int
 }
 
 /// How the name is heard in one language.

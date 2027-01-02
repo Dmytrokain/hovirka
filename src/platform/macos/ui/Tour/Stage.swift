@@ -1,4 +1,4 @@
-// The stage of the tour and of "What's new".
+// The stage of the tour. That of "What's new" is in NewsStage.swift.
 
 import AppKit
 import SwiftUI
@@ -6,7 +6,7 @@ import TADCore
 
 struct StageWord: Decodable, Equatable {
     let text: String
-    // 0 plain, 1 a command, 2 may still change, 3 won't be typed, 4 tells of a problem.
+    // 0 plain, 1 a command, 2 may still change, 3 won't be typed.
     let look: Int
 }
 
@@ -24,13 +24,6 @@ struct StagePicture: Decodable, Equatable {
     let lang: String
     let lit: Bool
     let loud: Double
-    // In the news: the points of the line below the words, x and y in turn around its middle, as it becomes a sign.
-    let line: [Double]
-    let color: String
-    // How far it's a spark, how far a check mark, and how far that one has drawn the words in: 0 to 1.
-    let spark: Double
-    let check: Double
-    let pull: Double
     let hint: String
     let moving: Bool
 }
@@ -38,10 +31,8 @@ struct StagePicture: Decodable, Equatable {
 /// Asks the app what to draw, about 30 times a second while something moves and the window can be seen.
 @MainActor
 final class StagePlayer: ObservableObject {
-    static let tour = StagePlayer(window: 0)
-    static let news = StagePlayer(window: 1)
+    static let tour = StagePlayer()
 
-    let window: Int32
     @Published private(set) var picture: StagePicture?
     /// For the wave.
     @Published private(set) var time = 0.0
@@ -53,30 +44,26 @@ final class StagePlayer: ObservableObject {
     private var timer: Timer?
     private var keys: Any?
 
-    init(window: Int32) {
-        self.window = window
-    }
-
-    /// The tour's step, 5 being the list, or 7 for the news. `fresh` when the window opens, `english` for the slang
+    /// The tour's step, 5 being the list. `fresh` when the window opens, `english` for the slang
     /// step in that language.
     func go(_ to: Int, fresh: Bool = false, english: Bool = false) {
         step = to
-        tad_stage_open(window, Int32(to == 3 && english ? 6 : to), NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, fresh)
+        tad_stage_open(Int32(to == 3 && english ? 6 : to), NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, fresh)
         look()
     }
 
     func play(_ demo: Int) {
-        tad_stage_play(window, Int32(demo))
+        tad_stage_play(Int32(demo))
         look()
     }
 
     func press(_ down: Bool) {
-        if down { tad_stage_press(window) } else { tad_stage_release(window) }
+        if down { tad_stage_press() } else { tad_stage_release() }
         look()
     }
 
     func look() {
-        picture = take(say.withCString { s in types.withCString { t in tad_stage_view(window, s, t) } })
+        picture = take(say.withCString { s in types.withCString { t in tad_stage_view(s, t) } })
         if picture?.moving != true {
             timer?.invalidate()
             timer = nil
@@ -129,7 +116,6 @@ enum StageColor {
     static let text = Color(red: 250 / 255, green: 250 / 255, blue: 252 / 255)
     static let pale = Color(red: 170 / 255, green: 188 / 255, blue: 222 / 255)
     static let wave = Color(red: 90 / 255, green: 200 / 255, blue: 250 / 255)
-    static let problem = Color(red: 1, green: 143 / 255, blue: 143 / 255)
     static let chip = Color(red: 23 / 255, green: 38 / 255, blue: 74 / 255)
     static let line = Color(red: 42 / 255, green: 59 / 255, blue: 99 / 255)
     static let ink = Color(red: 0.1, green: 0.1, blue: 0.1)
@@ -155,20 +141,6 @@ struct Wave: Shape {
     }
 }
 
-/// A line through the points that the app gives, around the middle.
-struct SignLine: Shape {
-    let points: [Double]
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        for k in 0..<(points.count / 2) {
-            let point = CGPoint(x: rect.midX + points[2 * k], y: rect.midY + points[2 * k + 1])
-            if k == 0 { path.move(to: point) } else { path.addLine(to: point) }
-        }
-        return path
-    }
-}
-
 /// The program's text box, the words and the wave, with the key or the choices under them.
 struct StageBoard<Under: View>: View {
     @ObservedObject var player: StagePlayer
@@ -177,9 +149,6 @@ struct StageBoard<Under: View>: View {
 
     var body: some View {
         let p = player.picture
-        // What is beside the check mark is drawn into it, and fades only at the end.
-        let left = 1 - (p?.pull ?? 0)
-        let seen = min(1, left / 0.4)
         VStack(spacing: 0) {
             (text(p?.typed ?? []) + Text(verbatim: "|").foregroundColor(StageColor.caret))
                 .font(.system(size: 15))
@@ -197,25 +166,17 @@ struct StageBoard<Under: View>: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .frame(minHeight: 26)
-                    // Around the middle of the line below: 6 points, and half of its 24.
-                    .scaleEffect(max(left, 0.01), anchor: .bottom)
-                    .offset(y: 18 * (1 - left))
-                    .opacity(seen)
                 HStack(spacing: 12) {
-                    beside(Text(verbatim: p?.lang ?? ""), x: 1, left: left, seen: seen)
-                    if let p, !p.line.isEmpty {
-                        sign(p)
-                    } else {
-                        Wave(loud: p?.loud ?? 0, time: player.time)
-                            .stroke(LinearGradient(stops: [
-                                .init(color: StageColor.wave.opacity(0), location: 0),
-                                .init(color: StageColor.wave, location: 0.2),
-                                .init(color: StageColor.wave, location: 0.8),
-                                .init(color: StageColor.wave.opacity(0), location: 1),
-                            ], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                            .frame(width: 200, height: 24)
-                    }
-                    beside(Text(verbatim: keyName).foregroundColor((p?.loud ?? 0) >= 0.2 ? StageColor.wave : StageColor.pale), x: -1, left: left, seen: seen)
+                    Text(verbatim: p?.lang ?? "")
+                    Wave(loud: p?.loud ?? 0, time: player.time)
+                        .stroke(LinearGradient(stops: [
+                            .init(color: StageColor.wave.opacity(0), location: 0),
+                            .init(color: StageColor.wave, location: 0.2),
+                            .init(color: StageColor.wave, location: 0.8),
+                            .init(color: StageColor.wave.opacity(0), location: 1),
+                        ], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        .frame(width: 200, height: 24)
+                    Text(verbatim: keyName).foregroundColor((p?.loud ?? 0) >= 0.2 ? StageColor.wave : StageColor.pale)
                 }
                 .font(.system(size: 13))
                 .foregroundStyle(StageColor.pale)
@@ -233,27 +194,6 @@ struct StageBoard<Under: View>: View {
         .background(StageColor.night)
     }
 
-    /// The language or the key, on its way to the middle, which is about 120 points away. `x` says on which side that is.
-    func beside(_ text: Text, x: Double, left: Double, seen: Double) -> some View {
-        text.scaleEffect(max(left, 0.01))
-            .offset(x: x * 120 * (1 - left))
-            .opacity(seen * (1 - (player.picture?.spark ?? 0)))
-    }
-
-    /// The line as it becomes a sign; its ends are faint only while it's a wave.
-    func sign(_ p: StagePicture) -> some View {
-        let color = Color(hex: p.color)
-        let ends = color.opacity(max(p.spark, p.check))
-        return SignLine(points: p.line)
-            .stroke(LinearGradient(stops: [
-                .init(color: ends, location: 0),
-                .init(color: color, location: 0.2),
-                .init(color: color, location: 0.8),
-                .init(color: ends, location: 1),
-            ], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            .frame(width: 200, height: 24)
-    }
-
     func text(_ parts: [StagePart]) -> Text {
         var all = Text(verbatim: "")
         for part in parts {
@@ -266,7 +206,7 @@ struct StageBoard<Under: View>: View {
     func line(_ words: [StageWord]) -> Text {
         var all = Text(verbatim: "")
         for (i, w) in words.enumerated() {
-            let color = w.look == 4 ? StageColor.problem : w.look == 1 ? StageColor.wave : w.look == 0 ? StageColor.text : StageColor.pale
+            let color = w.look == 1 ? StageColor.wave : w.look == 0 ? StageColor.text : StageColor.pale
             all = all + Text(verbatim: i == 0 ? w.text : " " + w.text).foregroundColor(color).strikethrough(w.look == 3)
         }
         return all
@@ -316,15 +256,16 @@ struct Chip: Identifiable {
 
 /// The choice of what the stage plays.
 struct Chips: View {
-    @ObservedObject var player: StagePlayer
+    let playing: Int?
     let chips: [Chip]
+    let play: (Int) -> Void
 
     var body: some View {
         HStack(spacing: 8) {
             ForEach(chips) { c in
-                let on = player.picture?.demo == c.id
+                let on = playing == c.id
                 Button {
-                    player.play(c.id)
+                    play(c.id)
                 } label: {
                     Text(c.label)
                         .font(.system(size: 13, weight: .semibold))

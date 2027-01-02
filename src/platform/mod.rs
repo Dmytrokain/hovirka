@@ -17,7 +17,10 @@
 //!   elsewhere the keys don't reach the running app, and this is below).
 //! - `show_state`: the picture of the tray or menu bar icon for what is going on (`icon::State`). Any thread may call
 //!   it, often and again; it only passes the state on, and never waits.
+//! - `show_recording`: whether a conversation's microphone is open, for the red dot on the icon. Called on each
+//!   change, also of whether there is a conversation, which the menu shows. Never waits.
 //! - `label`: the `label::Screen` that puts the label on screen. Called on the label's thread.
+//! - `system`: its name and version, for the report of a crash. `calls`: what this thread is calling, the last first.
 //! - `message`: a message box. `show_settings_window`: brings the settings window to the front.
 //! - `autostart`, `set_autostart`: starting when the user signs in.
 //! - `UI_FONTS`: font files for the settings window; without them it uses its own.
@@ -188,6 +191,8 @@ pub const SETTINGS_TITLE: &str = "Hovirka Settings";
 /// Titles of their own, by which Windows finds these windows. Not just the name, which a folder's window may have too.
 pub const TOUR_TITLE: &str = "Hovirka Tour";
 pub const NEWS_TITLE: &str = "New in Hovirka";
+#[cfg(not(target_os = "macos"))]
+pub const TALKS_TITLE: &str = "Hovirka Conversations";
 
 #[cfg(all(test, not(target_os = "linux")))]
 mod tests {

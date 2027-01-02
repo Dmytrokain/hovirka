@@ -8,6 +8,7 @@ mod counts;
 mod flow;
 mod relay;
 mod shown;
+mod talk;
 mod typing;
 mod windows;
 
@@ -18,6 +19,11 @@ use std::time::{Duration, Instant};
 
 use flow::{Card, Effect, Flow, Rank};
 pub use shown::{key_tag, tag};
+#[cfg_attr(target_os = "macos", allow(unused_imports))] // the Mac's native panel opens its window and asks for itself
+pub use talk::{finish_talk, open_talks, recording_talk};
+#[cfg(target_os = "macos")]
+pub use talk::order_talk;
+pub use talk::{quit_talk, talks_folder};
 #[cfg(windows)]
 pub use typing::last_text;
 #[cfg(target_os = "linux")]
@@ -96,9 +102,8 @@ pub fn start(first_run: bool) {
     let news = tx.clone();
     std::thread::spawn(move || {
         crate::models::update_with_app(|m| {
-            let binds = settings::get().binds;
-            let codes: Vec<&str> = binds.iter().map(|b| b.lang.as_str()).collect();
-            let named: Vec<&str> = codes.iter().zip(langs::models_for(&codes)).filter(|(_, u)| u.is_some_and(|u| u.name == m.name)).filter_map(|(c, _)| langs::name(c)).map(|n| tr(n)).collect();
+            let s = settings::get();
+            let named: Vec<&str> = s.binds.iter().zip(s.models()).filter(|(_, u)| u.is_some_and(|u| u.name == m.name)).filter_map(|(b, _)| langs::name(&b.lang)).map(|n| tr(n)).collect();
             if !named.is_empty() {
                 _ = news.send(Msg::Notice(fill("Speech model updated · {languages}", &[("languages", &named.join(", "))])));
             }
@@ -123,6 +128,7 @@ pub fn start(first_run: bool) {
     });
     std::thread::spawn(move || run(rx, audio_tx, tally));
     std::thread::spawn(move || watch_settings(job_tx));
+    talk::start();
 }
 
 fn use_key_settings() {
@@ -215,12 +221,11 @@ pub fn summary() -> Vec<String> {
 /// Picks up what the settings window changed, and models it downloaded.
 fn watch_settings(jobs: Sender<Job>) {
     let state = || {
-        let codes = settings::get().binds;
-        let wanted = langs::models_for(&codes.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>());
+        let s = settings::get();
         // A model that was updated has a newer file.
-        let ready: Vec<_> = wanted.iter().map(|m| m.and_then(crate::models::changed)).collect();
+        let ready: Vec<_> = s.models().iter().map(|m| m.and_then(crate::models::changed)).collect();
         // Why a model failed is kept as a text, so another language of the windows means loading again.
-        (codes, ready, tr::now())
+        (s.binds, ready, tr::now())
     };
     let changed = || std::fs::metadata(settings::path()).and_then(|m| m.modified()).ok();
     let (mut seen, mut had) = (changed(), state());

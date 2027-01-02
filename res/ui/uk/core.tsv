@@ -17,10 +17,13 @@ Copy last text	Копіювати останній текст
 Type last text again	Повторити останній текст
 Check for updates…	Перевірити оновлення…
 Quit	Вийти
+Conversations…	Розмови…
+Finish recording the conversation	Закінчити запис розмови
+Hovirka is recording a conversation	Hovirka записує розмову
 Hovirka Settings	Налаштування Hovirka
 Hovirka Tour	Тур Hovirka
 New in Hovirka	Нове в Hovirka
-Hovirka stopped because of an internal error. Please start it again.\n\n{error}	Hovirka зупинилася через внутрішню помилку. Запустіть її знову.\n\n{error}
+Hovirka stopped because of an internal error. Please start it again.	Hovirka зупинилася через внутрішню помилку. Запустіть її знову.
 Could not create the window.	Не вдалося створити вікно.
 Could not listen for the hotkeys.	Не вдалося стежити за гарячими клавішами.
 Could not listen to the keyboard.	Не вдалося стежити за клавіатурою.

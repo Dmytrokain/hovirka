@@ -52,7 +52,7 @@ $notes
 EOF
 }
 
-feed "$dmg" Hovirka.dmg 'sparkle:os="macos"' '<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>' > dist/appcast-macos.xml
+feed "$dmg" Hovirka.dmg 'sparkle:os="macos"' '<sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>' > dist/appcast-macos.xml
 files="$dmg dist/appcast-macos.xml"
 echo "dist/appcast-macos.xml"
 if [ -n "$exe" ]; then
@@ -61,7 +61,7 @@ if [ -n "$exe" ]; then
     files="$files $exe dist/appcast-windows.xml"
     echo "dist/appcast-windows.xml"
 fi
-for f in dist/*.deb dist/*.tar.gz; do [ -f "$f" ] && files="$files $f"; done
+for f in dist/*.deb dist/*.tar.gz dist/hovirka-windows-symbols.zip; do [ -f "$f" ] && files="$files $f"; done
 
 if [ -n "$publish" ]; then
     if [ -f dist/notes.md ]; then set -- --notes-file dist/notes.md; else set -- --generate-notes --notes-start-tag "$(gh release view --repo "$repo" --json tagName --jq .tagName)"; fi

@@ -1,12 +1,17 @@
 [package]
 name = "hovirka"
-version = "1.2.0"
+version = "1.3.0"
 edition = "2024"
 description = "Offline hold-to-talk dictation"
 license = "GPL-3.0-only"
 publish = false
 
+[features]
+# The developer's checks on the command line, such as `--live` and `--type`. Never in a release.
+checks = []
+
 [dependencies]
+sonora-aec3 = "0.3.0"
 tinyasr = { path = "vendor/tinyasr" }
 cpal = "0.18.2"
 cosmic-text = "0.19.0"
@@ -21,6 +26,7 @@ windows-sys = { version = "0.101.0", features = [
     "Win32_Graphics_Gdi",
     "Win32_Security",
     "Win32_Security_Credentials",
+    "Win32_System_Com",
     "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
@@ -28,6 +34,7 @@ windows-sys = { version = "0.101.0", features = [
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_Globalization",
+    "Win32_UI_Controls_Dialogs",
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
@@ -35,6 +42,8 @@ windows-sys = { version = "0.101.0", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# For the sound of the computer: ALSA has no way to it. It speaks to the server itself, without a system library.
+cpal = { version = "0.18.2", features = ["pulseaudio"] }
 eframe = { version = "0.38.1", default-features = false, features = ["wayland", "x11"] }
 ksni = { version = "0.4.0", features = ["blocking"] }
 x11rb = { version = "0.14.0", features = ["randr", "resource_manager", "shape", "xinput", "xtest"] }

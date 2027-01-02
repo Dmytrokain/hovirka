@@ -34,6 +34,32 @@ impl State {
     }
 }
 
+/// Puts a red dot in the upper right of a picture from `draw`: a conversation is being recorded.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub fn dot(pixels: &mut [u8], size: usize) {
+    const RED: Rgb = [255, 92, 92];
+    let radius = size as f32 * 0.21;
+    // A see-through rim keeps it apart from the drawing under it.
+    let rim = (size as f32 / 20.0).max(1.0);
+    let center = [size as f32 - radius, radius];
+    for (i, p) in pixels.chunks_exact_mut(4).enumerate() {
+        let far = ((i % size) as f32 + 0.5 - center[0]).hypot((i / size) as f32 + 0.5 - center[1]);
+        let cleared = (radius + rim + 0.5 - far).clamp(0.0, 1.0);
+        if cleared == 0.0 {
+            continue;
+        }
+        let red = (radius + 0.5 - far).clamp(0.0, 1.0);
+        let under = p[3] as f32 / 255.0 * (1.0 - cleared);
+        let alpha = red + under * (1.0 - red);
+        if alpha > 0.0 {
+            for (c, r) in p.iter_mut().zip(RED) {
+                *c = (*c as f32 + (r as f32 - *c as f32) * red / alpha).round() as u8;
+            }
+        }
+        p[3] = (alpha * 255.0).round() as u8;
+    }
+}
+
 /// `size` by `size` pixels: red, green, blue and alpha, the colors not multiplied by alpha. `ink` is for the brackets,
 /// white on a dark bar and black on a light one. `time` in seconds.
 #[cfg_attr(target_os = "macos", allow(dead_code))]

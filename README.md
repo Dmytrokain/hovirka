@@ -16,7 +16,7 @@ Offline, private and free. 94 languages, with punctuation.</p>
 
 <p align="center"><a href="README.uk.md">Українською</a> · <a href="#install">Install</a> · <a href="#how-it-compares">Compare</a> · <a href="#how-it-works">How it works</a></p>
 
-<p align="center"><img src="docs/demo.gif" width="860" alt="Holding Right Option and speaking: the words show live at the bottom of the screen over a wave, and on release they are typed into the note"></p>
+https://github.com/user-attachments/assets/e275d18b-7972-42ed-9bd6-6914c4bceed1
 
 ## Why Hovirka
 
@@ -97,7 +97,7 @@ Download the file for your system from the [latest release](../../releases/lates
 
 | System | How |
 |---|---|
-| **macOS 13+** | Open `Hovirka.dmg` and drag the app to Applications. The first setup asks for **Accessibility** (to see the keys and type) and the **microphone**. |
+| **macOS 14.6+** | Open `Hovirka.dmg` and drag the app to Applications. The first setup asks for **Accessibility** (to see the keys and type) and the **microphone**. |
 | **Windows 10 / 11** | Run `Hovirka-Setup.exe`. No administrator rights needed. |
 | **Linux (X11)** | Install the `.deb`, or unpack the `.tar.gz` into `/`. It needs `curl`. |
 
@@ -111,6 +111,8 @@ On first start you choose your languages, and can check that the microphone hear
 ## Use
 
 **Hold** the key of a language, **speak**, **release**. That's all.
+
+<p align="center"><img src="docs/demo.gif" width="860" alt="Holding Right Option and speaking: the words show live at the bottom of the screen over a wave, and on release they are typed into the note"></p>
 
 | | First key | Second key |
 |---|---|---|
@@ -209,8 +211,24 @@ Then end a dictation with a request:
 - **Only that dictation's text is sent**, and with Claude or GPT you pay them for it. The app looks for the request on your computer, and only at the end of what you say. Snippets are left out of what is sent.
 - The undo key brings back what you said; pressed again, it deletes that too.
 - If there is no answer, what you said is typed, and the app tells you why. If you switch windows meanwhile, nothing is typed there: the text is kept as the last text.
-- A server on the internet needs an `https://` address. Plain `http://` works only on your computer and in your own network.
+- A server on the internet needs an `https://` address. Plain `http://` works only on your computer and in your own network, where others could then read the text and the key; the settings say so.
+- In a terminal the answer is typed as one line, as a line break would run it. The terminals inside editors such as VS Code can't be told apart.
 - The keys are kept by the system, a separate one for each service: in the Credential Manager, the Keychain, or on Linux the Secret Service, which needs `secret-tool` (the package `libsecret-tools` or `libsecret`). The key of your own server is only ever sent to the address you saved it for.
+
+### Conversations
+
+Hovirka can write down a whole conversation: an online call in any program. Open **Conversations** from the panel and press **Start recording**.
+
+- **Who said what.** What the microphone hears is you; what the computer plays is the others. Several people on the other side aren't told apart. Without headphones, the echo of the others is taken out of your microphone.
+- **The language** is detected for each phrase, among the languages you have keys for, or is the one you choose.
+- **On your computer.** The recognition works offline, and **the sound is never kept**, only the text. You choose how long: until you delete it, 30 days, or until Hovirka quits.
+- **Afterwards** you can correct the words, name the conversation and the others, copy it, or save it as a file.
+- **Tidy up the text**, only if you ask for it: AI joins sentences that the pauses broke, and mends the punctuation and clear mistakes. What was written down stays beside it. The text goes to the same service as for a summary.
+- **A summary**, only if you ask for one: always what it was about in short and the key points, and, if there was any, what was agreed and who has to do what. For this the text goes to the service chosen under **AI**, and the summary is always marked as made by AI.
+- **While it records** the icon has a red dot, and you can close the window, pause, and dictate as always. A pause closes the microphone.
+- **Tell the others** that you record: in many countries the law asks for it. The window has a message ready to copy.
+
+macOS asks once to allow recording the computer's sound. Linux needs PulseAudio, or PipeWire with its PulseAudio server, as most desktops have.
 
 ### Make it yours
 
@@ -236,9 +254,9 @@ hold key ─► microphone ─► 16 kHz mono ─┬─► live pass ───�
 5. **Typing.** Once no Ctrl, Alt or Shift is down, the text is typed as if on the keyboard. The clipboard isn't touched. The model's own line breaks become spaces, and those you ask for are typed as Shift+Enter, so Enter can't send a half-finished message.
 
 <details>
-<summary><b>Languages, and why there is no automatic detection</b></summary>
+<summary><b>Languages, and why dictation has no automatic detection</b></summary>
 
-tinyasr recognizes one language at a time and never guesses it. It does come with a separate detector, *tinylid*, which this app doesn't use, on purpose:
+tinyasr recognizes one language at a time and never guesses it. It does come with a separate detector, *tinylid*, which this app uses only for [conversations](#conversations). For dictation it doesn't, on purpose:
 
 - **Speed.** Detection has to hear some speech before recognition can start, which delays both the live words and the final text.
 - **Accuracy.** A short phrase often isn't enough to tell similar languages apart, and a wrong guess ruins all of it.
@@ -299,7 +317,7 @@ A few small corrections are made to what tinyasr returns. It gets 0.3 s of silen
 | `src/settings.rs` | The settings file |
 | `src/settings_window.rs`, `src/settings_window/` | The windows on Windows and Linux, a file for each section |
 | `src/platform/` | Everything that differs between systems; `macos/ui/` is the SwiftUI part, and `macos/bridge/` what it asks of the app |
-| `src/cli.rs` | Checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
+| `src/cli.rs` | The command line. Built with `--features checks`, it also has checks without the hotkeys, such as `--live uk speech.wav`, `--type TEXT` or `--mic-test` |
 
 Keys, microphone, recognition and the label each have their own thread, so none holds up another. The label is redrawn 60 times a second (30 on Linux), only while it is visible. On Windows and Linux the settings window is a separate process: it saves a file, and the running app notices.
 
@@ -342,6 +360,7 @@ Keys, microphone, recognition and the label each have their own thread, so none 
 - The last three texts are kept in memory only. For the milestones the app saves **how many** words you dictated, not which ones.
 - To notice the hotkeys the app sees key presses, but **doesn't store them**.
 - By itself the app only connects to **GitHub**: downloading the languages you choose, and once a day asking whether there is a newer version of the app. Nothing about you or what you say is sent there.
+- If the app **crashes**, it shows a report: the version, the system, and where in the code it failed, without your words. It goes nowhere unless you press **Report on GitHub…** and send the message yourself; there everyone can see it.
 - If you switch on [rewriting](#rewriting-with-ai), the **text** of a dictation that ends with a request goes to the service you chose: **Anthropic**, **OpenAI** or your own server. Your voice doesn't, and neither do your other dictations. How long it's kept: [Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), [OpenAI](https://developers.openai.com/api/docs/guides/your-data).
 
 ## If nothing is typed

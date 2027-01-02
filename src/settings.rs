@@ -4,11 +4,13 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::SystemTime;
 
 use crate::cloud::Service;
 use crate::keys::{Bind, Hotkey};
 use crate::look::Look;
 use crate::slang::Chosen;
+use crate::talk::store::Keep;
 use crate::sounds;
 use crate::tr::{self, Ui};
 use crate::{langs, platform, words};
@@ -24,6 +26,10 @@ const DEFAULT: Settings = Settings {
     greet: true,
     sounds: sounds::Set::Drops,
     moving: true,
+    talk_lang: None,
+    talk_remind: true,
+    talk_echo: true,
+    talk_keep: Keep::Always,
     milestones: true,
     fillers: false,
     commands: false,
@@ -44,7 +50,7 @@ const DEFAULT: Settings = Settings {
 };
 
 /// The latest version with something to show in "What's new".
-pub const NEWS: &str = "1.2";
+pub const NEWS: &str = "1.3";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -97,6 +103,14 @@ pub struct Settings {
     pub ui: Option<Ui>,
     /// The tips the user has closed: see `features`.
     pub tips: Vec<String>,
+    /// The only language of conversations; None to recognize it phrase by phrase.
+    pub talk_lang: Option<String>,
+    /// Remind, as a recording begins, to tell the others about it.
+    pub talk_remind: bool,
+    /// Take the computer's sound out of the microphone.
+    pub talk_echo: bool,
+    /// How long conversations are kept.
+    pub talk_keep: Keep,
 }
 
 /// What a hotkey is for: a language, by its place in `binds`, or taking back the last text.
@@ -107,6 +121,22 @@ pub enum Slot {
 }
 
 impl Settings {
+    /// The model for each of the chosen languages, in their order: see `langs::models_for`.
+    pub fn models(&self) -> Vec<Option<&'static langs::Model>> {
+        langs::models_for(&self.binds.iter().map(|b| b.lang.as_str()).collect::<Vec<_>>())
+    }
+
+    /// The codes of the chosen languages, each once: two keys may be for one.
+    pub fn langs(&self) -> Vec<String> {
+        let mut all: Vec<String> = Vec::new();
+        for b in &self.binds {
+            if !all.contains(&b.lang) {
+                all.push(b.lang.clone());
+            }
+        }
+        all
+    }
+
     /// The first of the usual keys that nothing uses yet.
     pub fn free_key(&self) -> Option<Hotkey> {
         Hotkey::firsts().find(|k| self.undo_key != Some(*k) && self.binds.iter().all(|b| b.key != *k))
@@ -194,6 +224,22 @@ pub fn load() -> bool {
     found
 }
 
+/// For a window, a process of its own: reads what another one saved since `seen`, when the file it knows was written.
+/// Whether there was anything new.
+pub fn reload(seen: &mut Option<SystemTime>) -> bool {
+    let at = std::fs::metadata(path()).and_then(|m| m.modified()).ok();
+    if at.is_none() || at == *seen {
+        return false;
+    }
+    let was = get();
+    if !load() {
+        use_for_now(was); // it couldn't be read just now
+        return false;
+    }
+    *seen = at;
+    true
+}
+
 /// Uses the settings without saving them.
 pub fn use_for_now(s: Settings) {
     // The tests choose theirs themselves.
@@ -235,7 +281,7 @@ pub fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn format(s: &Settings) -> String {
+pub fn format(s: &Settings) -> String {
     let mut out = String::new();
     for b in &s.binds {
         out += &format!("hold={}|{}\n", b.key.name(), b.lang);
@@ -244,6 +290,7 @@ fn format(s: &Settings) -> String {
     out += &format!("hands_free={}\nfillers={}\ncommands={}\ncloud={}\n", s.hands_free as u8, s.fillers as u8, s.commands as u8, s.cloud as u8);
     out += &format!("service={}\nserver={}\nmodel={}\nname={}\nseen={}\n", s.service.id(), one_line(&s.server), one_line(&s.model), one_line(&s.name), s.seen);
     out += &format!("greet={}\nsounds={}\nmoving_icon={}\nmilestones={}\n", s.greet as u8, s.sounds.id(), s.moving as u8, s.milestones as u8);
+    out += &format!("talk_lang={}\ntalk_remind={}\ntalk_echo={}\ntalk_keep={}\n", s.talk_lang.as_deref().unwrap_or(""), s.talk_remind as u8, s.talk_echo as u8, s.talk_keep.id());
     if let Some(k) = s.undo_key {
         out += &format!("undo_key={}\n", k.name());
     }
@@ -261,7 +308,7 @@ fn format(s: &Settings) -> String {
 }
 
 /// Leaves out what it doesn't know.
-fn parse(text: &str) -> Settings {
+pub fn parse(text: &str) -> Settings {
     let mut s = DEFAULT;
     for (name, value) in text.lines().filter_map(|l| l.split_once('=')) {
         let (name, value) = (name.trim(), value.trim());
@@ -281,6 +328,10 @@ fn parse(text: &str) -> Settings {
             "model" => s.model = value.into(),
             "name" => s.name = value.into(),
             "seen" => s.seen = value.into(),
+            "talk_lang" => s.talk_lang = langs::name(value).map(|_| value.to_string()),
+            "talk_remind" => s.talk_remind = value != "0",
+            "talk_echo" => s.talk_echo = value != "0",
+            "talk_keep" => s.talk_keep = Keep::ALL.into_iter().find(|v| v.id() == value).unwrap_or_default(),
             "undo_key" => s.undo_key = Hotkey::named(value),
             "word" => s.words.extend(words::lines(value)),
             "snippet" => s.snippets.extend(words::lines(value)),
@@ -346,8 +397,8 @@ mod tests {
     #[test]
     fn news_are_shown_once() {
         let seen = |v: &str| Settings { seen: v.into(), ..DEFAULT };
-        assert!(seen("").has_news("1.2.0") && seen("1.1").has_news("1.2.3") && seen("1.1").has_news("1.10.0"));
-        assert!(!seen("1.2").has_news("1.2.1") && !seen("").has_news("1.1.0") && !seen("2.0").has_news("2.0.0"));
+        assert!(seen("").has_news("1.3.0") && seen("1.2").has_news("1.3.3") && seen("1.2").has_news("1.10.0"));
+        assert!(!seen("1.3").has_news("1.3.1") && !seen("").has_news("1.2.0") && !seen("2.0").has_news("2.0.0"));
     }
 
     #[test]

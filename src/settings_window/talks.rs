@@ -1,0 +1,89 @@
+//! The Conversations section: the language of a conversation, what happens as one is recorded, and how long the texts
+//! are kept.
+
+use eframe::egui::{ComboBox, Label, RichText, Ui};
+
+use super::*;
+use crate::talk::store::Store;
+use crate::tr::{fill, tr};
+use crate::{clock, langs};
+
+/// How often the saved conversations are counted again.
+const COUNT_EVERY: Duration = Duration::from_secs(5);
+
+fn keep_name(keep: Keep) -> &'static str {
+    match keep {
+        Keep::Always => "Until I delete them",
+        Keep::Month => "30 days",
+        Keep::Session => "Until Hovirka quits",
+    }
+}
+
+impl Window {
+    pub(super) fn talks_tab(&mut self, ui: &mut Ui) {
+        section(ui, tr("Conversations"));
+        card(ui, |ui| {
+            self.setting_row(ui, "Conversation language");
+            note_below(ui, tr(if self.s.talk_lang.is_none() { "Hovirka detects it for each phrase, among your languages." } else { "The whole conversation is written down in this language." }));
+            line(ui);
+            self.setting_row(ui, "Remind me to tell the others");
+            note_below(ui, tr("Before each recording, with a message ready for the chat."));
+            line(ui);
+            self.setting_row(ui, "Remove the echo");
+            note_below(ui, tr("Without headphones the microphone hears the others too. Hovirka doesn’t write their words down twice."));
+            line(ui);
+            self.setting_row(ui, "Keep the texts");
+            // Said before they are gone.
+            let doomed = self.doomed();
+            if doomed > 0 {
+                let text = if self.s.talk_keep == Keep::Month { "Conversations older than 30 days will be deleted: {n}" } else { "Saved conversations will be deleted when Hovirka quits: {n}" };
+                let text = RichText::new(fill(text, &[("n", &doomed.to_string())])).size(12.5).color(colors(ui).bad);
+                ui.add(Label::new(text).wrap());
+                ui.add_space(10.0);
+            }
+        });
+        caption(ui, tr("The sound is never kept."));
+    }
+
+    /// How many saved conversations the chosen time to keep them would delete.
+    fn doomed(&mut self) -> usize {
+        let keep = self.s.talk_keep;
+        if keep == Keep::Always {
+            return 0;
+        }
+        if let Some((_, _, n)) = self.doomed.filter(|(k, at, _)| *k == keep && at.elapsed() < COUNT_EVERY) {
+            return n;
+        }
+        let now = wire::now(&self.talks);
+        // The one being recorded stays.
+        let recorded = now.recording.then_some(now.id.as_str());
+        let n = Store { folder: self.talks.clone() }.old(keep, clock::now().days, true, recorded).len();
+        self.doomed = Some((keep, Instant::now(), n));
+        n
+    }
+
+    /// Automatically, or one of the languages that have keys.
+    pub(super) fn talk_lang_choice(&mut self, ui: &mut Ui) {
+        let name = |code: &str| tr(langs::name(code).unwrap_or("?"));
+        let auto = tr("Detect automatically");
+        // One that was since removed from the languages is still shown by its name.
+        let chosen = self.s.talk_lang.as_deref().map_or(auto, name);
+        ComboBox::from_id_salt("talk language").width(220.0).truncate().selected_text(chosen).show_ui(ui, |ui| {
+            compact(ui);
+            ui.selectable_value(&mut self.s.talk_lang, None, auto);
+            for code in self.s.langs() {
+                let shown = name(&code);
+                ui.selectable_value(&mut self.s.talk_lang, Some(code), shown);
+            }
+        });
+    }
+
+    pub(super) fn talk_keep_choice(&mut self, ui: &mut Ui) {
+        ComboBox::from_id_salt("keep texts").width(220.0).selected_text(tr(keep_name(self.s.talk_keep))).show_ui(ui, |ui| {
+            compact(ui);
+            for keep in Keep::ALL {
+                ui.selectable_value(&mut self.s.talk_keep, keep, tr(keep_name(keep)));
+            }
+        });
+    }
+}

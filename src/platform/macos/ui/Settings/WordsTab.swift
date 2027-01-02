@@ -283,7 +283,7 @@ struct AppsTab: View {
         let all = core.state?.rules ?? []
         Page {
             if core.state?.permitted == false { PermissionsBlock() }
-            Block(title: tr("App rules"), note: tr("Choose from the programs that are open: there’s no need to know a file’s name.")) {
+            Block(title: tr("App rules"), note: tr("For a chosen program the text can go without a full stop, without a capital, or in one line.") + "\n" + tr("Choose from the programs that are open: there’s no need to know a file’s name.")) {
                 ForEach(Array(all.enumerated()), id: \.offset) { _, app in
                     HStack(spacing: 8) {
                         Text(verbatim: app.name).fontWeight(.semibold).lineLimit(1)
