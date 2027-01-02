@@ -3,3 +3,6 @@
 # Models that a copy run from the project folder may use
 /models/
 /hovirka.exe
+# The site made by site/build.mjs, and the films, which are too big for git
+/site/out/
+/site/assets/*.mp4
