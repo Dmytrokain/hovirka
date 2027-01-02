@@ -12,44 +12,128 @@ if (os) {
 }
 document.querySelectorAll('.lang a').forEach((a) => a.addEventListener('click', () => { try { localStorage.lang = a.lang; } catch {} }));
 
-const menu = [...$('menu').children], off = {}, choice = {};
+const menu = [...$('menu').children], off = {}, choice = {}, own = {};
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-let now = 0, timer;
-function text(id, value) { $(id).textContent = value; }
-function show() {
-  const f = T.f[now], on = !off[now], pick = choice[now] || 0, talk = !!f.l;
-  menu.forEach((b, i) => { b.setAttribute('aria-pressed', i === now); b.lastChild.hidden = !off[i]; });
-  text('n', f.n); text('w', f.w); text('app', f.a); text('state', on ? T.on : T.off);
-  $('sw').setAttribute('aria-checked', on); $('sw').setAttribute('aria-label', f.n);
-  $('opts').hidden = !f.p || !on;
-  $('opts').replaceChildren(...(f.p || []).map((n, i) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', i === pick);
-    b.onclick = () => { choice[now] = i; show(); $('opts').children[i].focus(); };
-    return b;
-  }));
-  $('stage').hidden = talk; $('lines').hidden = !talk || !on; $('typed').hidden = talk; $('none').hidden = !talk || on;
-  clearInterval(timer);
-  if (talk) {
-    $('lines').replaceChildren(...f.l[pick].flatMap(([who, said]) => {
-      const a = document.createElement('dt'), b = document.createElement('dd');
-      a.textContent = who; b.textContent = said;
-      return [a, b];
-    }));
-    text('heard', on ? '' : T.noTalk);
+let now = 0, timers = [], held = false, phase = '', taps = 0, tried = false;
+const text = (id, value) => { $(id).textContent = value; };
+const later = (f, ms) => timers.push(setTimeout(f, ms));
+const stop = () => { timers.forEach(clearTimeout); timers = []; };
+const plain = (s) => s.replace(/[[\]~]/g, '');
+const el = (name, value) => { const e = document.createElement(name); e.textContent = value; return e; };
+
+// What is said and typed for the chosen example. [..] is marked, ~..~ is struck out.
+function example() {
+  const f = T.f[now], on = !off[now], v = f.v[choice[now] || 0];
+  if (v.l) return { f, on, v };
+  const mine = (own[now] ?? f.i?.[1] ?? '').trim() || '…', before = v.b ? v.b + ' ' : '';
+  return { f, on, v, said: on ? v.s : plain(v.s), typed: on ? v.o.replace('{}', () => mine) : before + plain(v.s), before: v.b || '' };
+}
+function paint(id, s, length = 1e9) {
+  $(id).replaceChildren(...s.split(/(\[[^\]]*\]|~[^~]*~)/).filter(Boolean).map((part) => {
+    const word = plain(part).slice(0, Math.max(0, length));
+    length -= plain(part).length;
+    return part[0] === '[' ? el('mark', word) : part[0] === '~' ? el('del', word) : document.createTextNode(word);
+  }).filter((e) => e.textContent));
+}
+function lines(v, n = 99) {
+  $('lines').replaceChildren(...v.l.slice(0, n).map(([who, said]) => { const d = document.createElement('div'); d.append(el('dt', who), el('dd', said)); return d; }));
+}
+function hint() {
+  const { f, on, v } = example(), twice = f.id === 'free' && on;
+  text('hint', v.l ? '' : phase === 'speak' ? T.hears : phase === 'wait' ? (twice ? T.stop : T.letgo) : twice ? (taps ? T.once : T.twice) : T.hold);
+  $('stage').classList.toggle('live', phase === 'speak' || phase === 'wait');
+  $('stage').classList.toggle('ask', !tried && !phase);
+}
+function done() {
+  const { v, on, said, typed } = example();
+  stop(); phase = ''; $('key').classList.remove('down');
+  if (v.l) { if (on) lines(v); speaker(-1); text('heard', ''); } else { paint('said', said); paint('typed', typed); text('heard', typed.replace(/~[^~]*~/g, '').replace(/[[\]]/g, '')); }
+  hint();
+}
+function speaker(who) { [...$('call').children].forEach((e) => e.classList.toggle('on', e.lastChild.textContent === who)); }
+// The key goes up: the text is typed into the program.
+function type() {
+  const { said, typed, v, on } = example(), length = plain(typed).length;
+  stop(); phase = 'type'; $('key').classList.remove('down'); paint('said', said); hint();
+  if (v.b && on) { later(done, 500); return; }
+  let n = v.b ? v.b.length : 0;
+  const step = () => { paint('typed', typed, ++n); n < length ? later(step, 24) : done(); };
+  later(step, 200);
+}
+// by: the visitor presses the key, or the guide shows it by itself
+function play(by) {
+  const { f, on, v, said, before } = example();
+  stop(); taps = 0;
+  if (still.matches) { done(); return; }
+  if (v.l) {
+    if (!on) { done(); return; }
+    phase = 'speak'; lines(v, 0); hint();
+    v.l.forEach(([who], i) => { later(() => speaker(who), i * 1100); later(() => lines(v, i + 1), i * 1100 + 700); });
+    later(done, v.l.length * 1100 + 300);
     return;
   }
-  const look = looks[f.id === 'look' ? pick : 0];
-  ['--bg', '--fg', '--pale', '--wave'].forEach((v, i) => $('stage').style.setProperty(v, look[i]));
-  text('key', (f.id === 'free' && on ? T.twice : T.hold).replace('{key}', os === 'mac' ? 'Option' : 'Ctrl'));
-  text('said', f.s); $('said').hidden = f.id === 'look' && !on;
-  const out = on ? (Array.isArray(f.o) ? f.o[pick] : f.o) : f.s;
-  text('heard', out);
-  if (still.matches) { text('typed', out); return; }
+  const free = f.id === 'free' && on, words = plain(said).split(/(?<=\s)/);
   let n = 0;
-  text('typed', '');
-  timer = setInterval(() => { text('typed', out.slice(0, ++n)); if (n >= out.length) clearInterval(timer); }, 28);
+  phase = 'speak'; paint('said', ''); paint('typed', before); hint();
+  if (!free) $('key').classList.add('down');
+  const step = () => {
+    paint('said', said, words.slice(0, ++n).join('').length);
+    if (n < words.length) later(step, 190);
+    else if (by && (held || free)) { phase = 'wait'; hint(); if (free) later(type, 4000); } else later(type, 450);
+  };
+  later(step, 250);
 }
+function show(run = true) {
+  const { f, on, v } = example(), talk = !!v.l, i = now;
+  held = false; taps = 0;
+  menu.forEach((b, n) => { b.setAttribute('aria-pressed', n === i); b.lastChild.hidden = !off[n]; });
+  $('box').dataset.f = f.id; $('paper').dataset.k = f.k; $('box').classList.toggle('without', !on);
+  text('n', f.n); text('w', f.w); text('app', f.a); text('state', on ? T.on : T.off);
+  text('from', talk ? T.call : T.say); text('note', on ? f.c : f.x || T.without);
+  $('sw').setAttribute('aria-checked', on); $('sw').setAttribute('aria-label', f.n);
+  $('opts').replaceChildren(...(on && f.v[1] ? f.v : []).map((e, n) => {
+    const b = el('button', e.n);
+    b.type = 'button'; b.setAttribute('aria-pressed', e === v);
+    b.onclick = () => { choice[now] = n; show(); $('opts').children[n].focus(); };
+    return b;
+  }));
+  $('field').hidden = !f.i || !on;
+  $('opts').parentNode.classList.toggle('none', !on || !(f.v[1] || f.i));
+  $('menu').scrollTo({ left: menu[i].offsetLeft - $('menu').offsetLeft - 48 });
+  if (f.i) { text('ask', f.i[0]); $('own').value = own[i] ?? f.i[1]; }
+  $('call').hidden = $('lines').hidden = !talk; $('typed').hidden = $('said').hidden = talk;
+  if (talk && !on) $('lines').replaceChildren();
+  $('key').hidden = talk; $('said').classList.toggle('hide', f.id === 'look' && !on);
+  text('next', T.next + ': ' + T.f[(i + 1) % T.f.length].n); $('next').hidden = false;
+  const look = looks[f.id === 'look' ? choice[i] || 0 : 0];
+  ['--bg', '--fg', '--pale', '--wave'].forEach((name, n) => $('stage').style.setProperty(name, look[n]));
+  run ? play() : done();
+}
+text('cap', os === 'mac' ? '⌥ Option' : 'Ctrl');
 menu.forEach((b, i) => { b.onclick = () => { now = i; show(); }; });
 $('sw').onclick = () => { off[now] = !off[now]; show(); };
-show();
+$('next').onclick = () => { now = (now + 1) % T.f.length; show(); if ($('box').getBoundingClientRect().top < 0) $('box').scrollIntoView(); };
+$('own').oninput = (e) => { own[now] = e.target.value.replace(/[[\]~]/g, ''); done(); };
+
+const key = $('key');
+function press() {
+  tried = true;
+  if (phase === 'wait') { type(); return; }
+  if (T.f[now].id === 'free' && !off[now]) {
+    if (taps) { play(true); return; }
+    stop(); phase = ''; taps = 1; hint(); later(() => { taps = 0; hint(); }, 1500);
+    return;
+  }
+  held = true; play(true);
+}
+function release() { if (!held) return; held = false; if (phase === 'wait') type(); }
+key.onpointerdown = (e) => { if (e.button) return; press(); };
+key.onkeydown = (e) => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) press(); };
+key.onkeyup = key.onblur = release;
+key.oncontextmenu = (e) => e.preventDefault();
+['pointerup', 'pointercancel'].forEach((name) => addEventListener(name, release));
+// A screen reader clicks without a pointer or a key.
+key.onclick = (e) => { if (!e.detail && !phase && !held && !e.pointerType) play(); };
+
+show(false);
+new IntersectionObserver(([e], self) => { if (e.isIntersecting) { self.disconnect(); if (!now && !off[0]) play(); } }, { threshold: .4 }).observe($('stage'));
