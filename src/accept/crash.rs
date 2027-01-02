@@ -1,6 +1,4 @@
-use super::screen::Screen;
-use crate::crash::{Crash, Ended, Report, harmless};
-use crate::crash_window::CrashWindow;
+use crate::crash::{Report, harmless};
 
 fn report() -> Report {
     Report {
@@ -61,8 +59,14 @@ fn the_address_has_all_that_is_shown() {
     assert!(String::from_utf8(bytes).unwrap().contains(&text));
 }
 
+// macOS has a window of its own.
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn the_window_shows_the_report_before_it_goes_anywhere() {
+    use super::screen::Screen;
+    use crate::crash::{Crash, Ended};
+    use crate::crash_window::CrashWindow;
+
     let open = |ended| {
         let r = report();
         let text = r.text("Windows 11 (26300)");
