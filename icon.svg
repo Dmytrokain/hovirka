@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#22366e"/>
+      <stop offset="1" stop-color="#0a1430"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".16"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7fdcff"/>
+      <stop offset="1" stop-color="#3fb4f5"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#back)"/>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#shine)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="55.5" fill="none" stroke="#fff" stroke-opacity=".08"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(128 128) scale(8.4) translate(-12 -12)">
+    <path d="M7.5 5H5v14h2.5M16.5 5H19v14h-2.5" stroke="#fff" stroke-width="1.8"/>
+    <path d="M8 12q1-2.6 2 0t2 0t2 0t2 0" stroke="url(#wave)" stroke-width="1.6"/>
+  </g>
+</svg>
