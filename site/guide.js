@@ -7,6 +7,7 @@ if (os) {
   const link = $(os);
   $('first').href = link.href;
   $('first').textContent += ': ' + link.dataset.name;
+  link.classList.remove('calm');
   link.parentNode.querySelector('.mine').hidden = false;
 }
 document.querySelectorAll('.lang a').forEach((a) => a.addEventListener('click', () => { try { localStorage.lang = a.lang; } catch {} }));
@@ -17,7 +18,7 @@ let now = 0, timer;
 function text(id, value) { $(id).textContent = value; }
 function show() {
   const f = T.f[now], on = !off[now], pick = choice[now] || 0, talk = !!f.l;
-  menu.forEach((b, i) => { b.setAttribute('aria-pressed', i === now); b.classList.toggle('no', !!off[i]); });
+  menu.forEach((b, i) => { b.setAttribute('aria-pressed', i === now); b.lastChild.hidden = !off[i]; });
   text('n', f.n); text('w', f.w); text('app', f.a); text('state', on ? T.on : T.off);
   $('sw').setAttribute('aria-checked', on); $('sw').setAttribute('aria-label', f.n);
   $('opts').hidden = !f.p || !on;

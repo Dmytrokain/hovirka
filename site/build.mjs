@@ -25,7 +25,7 @@ function page(lang) {
   const scripts = lang === 'en' ? [turn, script] : [script];
   const other = (l, name, href) => `<a href="${href}" lang="${l}" hreflang="${l}"${l === lang ? ' aria-current="page"' : ''}>${name}</a>`;
   const row = ([name, ...cells]) => `<tr><th scope="row">${name}</th>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
-  const item = (os) => { const [name, version, how] = t.os[os]; return `<div><div><h3>${name}<span>${version}</span><span class="mine" hidden>${t.yours}</span></h3><p>${esc(how)}${os === 'lin' ? ` <a href="${load + files.tar}">${t.other}</a>` : ''}</p></div><a class="btn" id="${os}" data-name="${name}" aria-label="${t.nav[2]}: ${name}" href="${load + files[os]}">${t.nav[2]}</a></div>`; };
+  const item = (os) => { const [name, version, how] = t.os[os]; return `<div><div><h3>${name}<span>${version}</span><span class="mine" hidden>${t.yours}</span></h3><p>${esc(how)}${os === 'lin' ? ` <a href="${load + files.tar}">${t.other}</a>` : ''}</p></div><a class="btn calm" id="${os}" data-name="${name}" aria-label="${t.nav[2]}: ${name}" href="${load + files[os]}">${t.nav[2]}</a></div>`; };
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -56,13 +56,13 @@ ${lang === 'en' ? `<script>${turn}</script>\n` : ''}<meta name="viewport" conten
 <figure class="win"><figcaption class="bar">${mark}${t.film}</figcaption><video controls playsinline preload="none" width="1280" height="720" poster="${up}film-${lang}.webp" aria-label="${t.film}"><source src="${up}film-${lang}.mp4" type="video/mp4"></video></figure></section>
 <section class="in" id="why"><h2>${t.whyH}</h2>
 <div class="scroll" tabindex="0" role="region" aria-label="${t.whyH}"><table><thead><tr><td></td>${t.table.heads.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.table.rows.map(row).join('')}</tbody></table></div>
-<div class="pair"><div><h3>${t.errH}</h3><div class="err"><i></i><span><b>${t.err[0]}</b> Hovirka</span></div><div class="err"><i></i><span><b>${t.err[1]}</b> Apple</span></div><p class="src">${t.src}</p></div><div><h3>${t.fastH}</h3><p>${t.fastP}</p><h3>${t.keyH}</h3><p>${t.keyP}</p></div></div></section>
+<div class="stats"><div><p class="num">${t.err[0]}</p><h3>${t.errH}</h3><div class="err"><span>Hovirka</span><i></i></div><div class="err"><span>Apple, ${t.err[1]}</span><i></i></div><p class="s">${t.src}</p></div><div><p class="num">${t.fast}</p><h3>${t.fastH}</h3><p>${t.fastP}</p></div><div><p class="num">${t.key}</p><h3>${t.keyH}</h3><p>${t.keyP}</p></div></div></section>
 <section class="in" id="guide"><h2>${t.guideH}</h2><p class="p">${t.guideP}</p>
-<div class="win guide"><div class="bar">${mark}${t.nav[1]}</div><div class="body"><div class="menu" id="menu">${t.features.map((f, i) => `<button type="button" aria-pressed="${!i}">${esc(f.n)}<i></i></button>`).join('')}</div>
-<div class="show"><div class="row"><div><h3 id="n">${first.n}</h3><p class="s" id="w">${first.w}</p></div><button type="button" class="sw" id="sw" role="switch" aria-checked="true" aria-label="${first.n}"><i></i></button></div>
+<div class="win guide"><div class="bar">${mark}Hovirka</div><div class="body"><div class="menu" id="menu">${t.features.map((f, i) => `<button type="button" aria-pressed="${!i}">${esc(f.n)}<small hidden>${t.off}</small></button>`).join('')}</div>
+<div class="show"><div class="row"><div><h3 id="n">${first.n}</h3><p class="s" id="w">${first.w}</p></div><span class="s" id="state" aria-hidden="true">${t.on}</span><button type="button" class="sw" id="sw" role="switch" aria-checked="true" aria-label="${first.n}"><i></i></button></div>
 <div class="opts" id="opts"></div>
 <div class="stage" id="stage" hidden><small id="key"></small><b id="said"></b>${wave}</div>
-<div class="paper"><div class="bar"><span id="app">${first.a}</span><span id="state">${t.on}</span></div><p id="typed" aria-hidden="true" hidden></p><p class="s" id="none" hidden>${t.noTalk}</p><dl id="lines">${first.l[0].map(([who, said]) => `<dt>${who}</dt><dd>${said}</dd>`).join('')}</dl></div><p class="seen" id="heard" aria-live="polite"></p></div></div></div>
+<div class="paper"><div class="bar"><span id="app">${first.a}</span></div><p id="typed" aria-hidden="true" hidden></p><p class="s" id="none" hidden>${t.noTalk}</p><dl id="lines">${first.l[0].map(([who, said]) => `<dt>${who}</dt><dd>${said}</dd>`).join('')}</dl></div><p class="seen" id="heard" aria-live="polite"></p></div></div></div>
 <p class="s more">${t.more}</p></section>
 <section class="in get" id="get"><div><h2>${t.getH}</h2><p class="p">${t.getP}</p><h3 class="uns">${t.unsH}</h3><p>${t.unsP}</p></div><div class="list">${['win', 'mac', 'lin'].map(item).join('')}</div></section>
 </main>
